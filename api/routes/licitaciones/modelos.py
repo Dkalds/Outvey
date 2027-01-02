@@ -161,6 +161,9 @@ class LicitacionDetail(LicitacionSummary):
     #: Última modificación del anuncio en la fuente (ISO 8601), para que la
     #: ficha diga cómo de fresco es lo que enseña.
     fecha_actualizacion_fuente: str | None = None
+    #: Días entre que se publicó y nos llegó, si llegó tarde
+    #: (``services.avisos.dias_de_retraso``): se los quitó a su plazo.
+    llego_dias_tarde: int | None = None
     # Fuente de ingesta (ADR-009): 'placsp', 'ted', 'pscp', 'euskadi_rss'… La
     # ficha etiquetaba su enlace externo como «Ver en PLACSP» pasara lo que
     # pasara, y con TED/PSCP/Euskadi el `url` no lleva a PLACSP: el texto

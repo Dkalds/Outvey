@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict, get_args
 
-from shared.dates import instante_de_plazo, plazo_presentacion
+from db.sql_fragments import cortes_publicacion_noticia
+from shared.dates import fecha_de_plazo, hoy_peninsular, instante_de_plazo, plazo_presentacion
 from shared.estados import ESTADOS_CERRADOS
 from shared.numeric import FLOAT_REL_TOL_HISTORIAL, formatear_euros, values_equal
 
@@ -151,6 +152,40 @@ def _fecha_corta(iso: object) -> str:
 def texto_plazo(fecha: date, hora: str | None, *, corta: bool = False) -> str:
     dia = _fecha_corta(fecha) if corta else fecha.isoformat()
     return f"{dia} a las {hora} (hora peninsular)" if hora else dia
+
+
+#: Con estos días o más entre publicarse y entrar en la base, un anuncio llegó tarde.
+#: Con las fuentes al día el 99 % entra antes (noviembre de 2026); en los parones de
+#: diciembre, el 39 % tardó esto o más.
+DIAS_LLEGADA_TARDE: Final = 3
+
+
+def dias_de_retraso(publicacion: object, primera_vez: object, limite: object) -> int | None:
+    """Los días que tardó en llegar un anuncio que llegó tarde y aún en plazo.
+
+    Una carga de histórico no es un retraso: queda fuera lo que ya había cerrado al llegar
+    y lo publicado hace más de lo que sigue siendo noticia. No se mira ``fuente`` porque
+    lo que recupera un parón entra también por el lote mensual (``bulk_AAAAMM``).
+    """
+    publicada, llegada, cierre = map(fecha_de_plazo, (publicacion, primera_vez, limite))
+    if publicada is None or llegada is None or cierre is None or cierre < llegada:
+        return None
+    _, aun_noticia = cortes_publicacion_noticia(llegada.isoformat())
+    dias = (llegada - publicada).days
+    return dias if dias >= DIAS_LLEGADA_TARDE and publicada.isoformat() >= aun_noticia else None
+
+
+def texto_llegada(licitacion: Mapping[str, object]) -> str:
+    """«Publicada hace 8 días, llegó hoy», o vacío si no llegó tarde."""
+    llegada = fecha_de_plazo(licitacion.get("primera_extraccion"))
+    retraso = dias_de_retraso(
+        licitacion.get("fecha_publicacion"), llegada, licitacion.get("fecha_limite")
+    )
+    if retraso is None or llegada is None:
+        return ""
+    hace = (hoy_peninsular() - llegada).days
+    cuando = {0: "hoy", 1: "ayer"}.get(hace, f"hace {hace} días")
+    return f"Publicada hace {retraso + hace} días, llegó {cuando}"
 
 
 def _cambio_plazo(antes: object, despues: object) -> Aviso | None:

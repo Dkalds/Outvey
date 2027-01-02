@@ -39,6 +39,7 @@ from services.watchlist import (
     reencolar_digests,
 )
 from shared.dates import ahora_peninsular
+from shared.events import FUENTE_PARADA
 from shared.numeric import formatear_euros
 from shared.types import JsonDict
 from shared.user_key import user_key
@@ -267,6 +268,7 @@ def send_pending_digests(
     from collections import defaultdict
 
     from services.app_urls import frontend_base_url
+    from services.avisos_fuentes import avisos_del_correo, paradas_para_el_correo
     from services.email_digest import (
         BloqueDigest,
         asunto_digest,
@@ -279,9 +281,11 @@ def send_pending_digests(
         primero_lo_que_cierra,
         render_digest,
         url_de_baja_alertas,
+        url_de_baja_de_tipo,
     )
 
     base_url = frontend_base_url()
+    paradas = paradas_para_el_correo()
     by_recipient: dict[str, dict[int, list[dict[str, Any]]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -335,6 +339,7 @@ def send_pending_digests(
                                 "estado": r.get("estado"),
                                 "fecha_publicacion": r.get("fecha_publicacion"),
                                 "fecha_limite": r.get("fecha_limite"),
+                                "primera_extraccion": r.get("primera_extraccion"),
                                 "url": r.get("url"),
                             }
                             for r in lics
@@ -343,7 +348,15 @@ def send_pending_digests(
                 )
             )
 
-        avisos = bloques_de_avisos(avisos_de.get(recipient, []), base_url)
+        filas = avisos_de.get(recipient, [])
+        de_fuentes = [f for f in filas if f.get("evento_tipo") == FUENTE_PARADA]
+        fuentes = avisos_del_correo(de_fuentes, paradas)
+        baja_fuentes = (
+            url_de_baja_de_tipo(de_fuentes[0]["user_id"], FUENTE_PARADA, base_url)
+            if de_fuentes
+            else None
+        )
+        avisos = bloques_de_avisos([f for f in filas if f not in de_fuentes], base_url)
         # Lo que ya trae una regla no se repite entre lo que es para ti: la regla dice más.
         vistas = {lic["id_externo"] for b in bloques for lic in b.licitaciones}
         for bloque in (b for b in avisos if b.del_perfil):
@@ -369,6 +382,8 @@ def send_pending_digests(
             base_url=base_url,
             baja_url=baja_url,
             marca=marca_de_correo("resumen", frequency),
+            fuentes=fuentes,
+            baja_fuentes=baja_fuentes,
         )
         # Correo de producto, no alerta de operación: sin prefijo de severidad
         # ni plantilla de monitorización, y no sujeto a ALERT_MIN_LEVEL. La misma
@@ -384,12 +399,16 @@ def send_pending_digests(
                 otros_avisos=n_otros,
                 vencimientos=contar_vencimientos(bloques),
                 urgentes=urgentes,
-            ),
+            )
+            if bloques
+            else f"Outvey · {fuentes[0].titulo}",
             texto=texto,
             html=html,
             # Sin reglas en el correo, la baja del cliente apaga el primer aviso:
             # la cabecera admite una sola, y pausar las reglas no apagaría ninguno.
-            unsubscribe_url=baja_url if by_entry else bloques[0].url_baja,
+            unsubscribe_url=baja_url
+            if by_entry
+            else (bloques[0].url_baja if bloques else baja_fuentes),
             tags=["watchlist-digest"],
             tipo="resumen",
         )

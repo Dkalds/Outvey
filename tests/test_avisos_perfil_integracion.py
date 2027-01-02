@@ -6,6 +6,7 @@ Solo el transporte del correo es un doble.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -158,6 +159,8 @@ def test_lo_caliente_sale_al_momento_y_el_resto_en_el_resumen(equipo, monkeypatc
         "Soporte SAP",
         cpv="72267100",
         organo_contratacion="Ayuntamiento de Pruebas",
+        # Entró hoy y se publicó hace más de una semana: el aviso lo dice.
+        fecha_publicacion=_hace(days=9)[:10],
     )
     emitir_nuevas_para_ti()
     assert _avisados(CALIENTE) == {"P-SAP": [luis]}
@@ -168,6 +171,7 @@ def test_lo_caliente_sale_al_momento_y_el_resto_en_el_resumen(equipo, monkeypatc
     (campana,) = get_user_alerts(user_id=ana, organization_id=org)
     assert campana["title"] == "Nueva para ti: Soporte SAP"
     assert campana["body"].startswith("Ayuntamiento de Pruebas · 200.000 € · cierra el ")
+    assert re.search(r" · llegó \d+ días después de publicarse$", campana["body"])
 
     # Una regla de Ana trae la misma: en el correo sale una vez, en la regla.
     regla = create_rule(ana, WatchlistRule(nombre="Mi SAP", keyword="SAP"), organization_id=org)

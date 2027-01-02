@@ -8,7 +8,16 @@ from unittest.mock import patch
 import pytest
 
 from db.repositories.source_health import SourceHealthRepository
-from services.source_health import SourceFreshness, fuentes_paradas, get_source_freshness
+from services.source_health import (
+    FuenteParada,
+    SourceFreshness,
+    fuentes_paradas,
+    get_source_freshness,
+)
+
+#: Horas que dan PLACSP por parada en cualquier fecha: sus cuatro días hábiles ocupan
+#: hasta diez naturales en el peor puente.
+_PARADA_SIEMPRE = 24 * 12
 
 
 def _hace(horas: float) -> str:
@@ -160,19 +169,108 @@ def test_con_la_pasada_mal_no_se_dice_que_va_bien(
     assert (placsp.warning or "").startswith(empieza_por)
 
 
-def test_fuentes_paradas_nombra_solo_las_del_corpus():
-    """Un fin de semana sin publicar no es una parada, y un carril opcional
-    parado no deja huecos en lo que ve el usuario."""
+def _paradas(*filas: dict[str, object]) -> list[FuenteParada]:
+    with patch.object(SourceHealthRepository, "list_health", return_value=list(filas)):
+        return fuentes_paradas()
+
+
+def test_un_fin_de_semana_sin_publicar_no_es_una_parada():
     filas = [
-        _con_dato("placsp", 24 * 7),
+        _con_dato("placsp", _PARADA_SIEMPRE),
         _con_dato("ted", 24 * 3),
         _con_dato("bulk_202610", 24 * 60),
     ]
-    with patch.object(SourceHealthRepository, "list_health", return_value=filas):
-        (parada,) = fuentes_paradas()
+    (parada,) = _paradas(*filas)
 
     assert "PLACSP" in parada.nombre
     assert parada.ultimo_dato == filas[0]["last_seen_updated"]
+
+
+#: Las que traen licitaciones en plazo, y cuántos días hábiles aguanta cada una. Las tres
+#: últimas no miden la antigüedad del dato: cuenta desde la última pasada buena.
+_HABILES = {
+    "placsp": 4,
+    "ted": 7,
+    "placsp_agregadas": 4,
+    "pscp": 3,
+    "galicia_rss": 7,
+    "euskadi_rss": 7,
+}
+_SIN_ANTIGUEDAD = ("pscp", "galicia_rss", "euskadi_rss")
+
+
+def test_avisa_de_cualquiera_que_traiga_licitaciones_en_plazo():
+    """Que se paren las agregadas, la PSCP o un RSS también deja huecos en el Radar."""
+    de_otra_cosa = ("placsp_watched_company_awards", "placsp_menores", "placsp_consultas")
+    filas = [
+        _fila(source, "failed", 24 * 40, last_seen_updated=_hace(24 * 40))
+        for source in (*_HABILES, *de_otra_cosa)
+    ]
+
+    assert [p.nombre for p in _paradas(*filas)] == [
+        "PLACSP",
+        "TED",
+        "Plataformas autonómicas",
+        "Catalunya",
+        "Galicia",
+        "Euskadi",
+    ]
+    assert _paradas(*(fila | {"status": "disabled"} for fila in filas)) == []
+
+
+@pytest.mark.parametrize("source", _SIN_ANTIGUEDAD)
+def test_sin_medir_el_dato_solo_avisa_si_no_se_consigue_leer(source: str):
+    viejo = {"last_seen_updated": _hace(24 * 40)}
+    # Se lee bien y no hay nada nuevo: no se sabe cuánto es normal.
+    assert _paradas(_fila(source, "success", 1, **viejo)) == []
+    # Un tropiezo no es un parón, ni que la pasada no termine si el cursor avanza.
+    assert _paradas(_fila(source, "failed", 30, **viejo)) == []
+    assert _paradas(_fila(source, "running", 24 * 40, last_seen_updated=_hace(20))) == []
+    # Nunca ha terminado bien: hasta donde llegó el cursor, si hay.
+    (parada,) = _paradas(_fila(source, "failed", None, **viejo))
+    assert parada.ultimo_dato == viejo["last_seen_updated"]
+    assert _paradas(_fila(source, "failed", None)) == []
+
+
+@pytest.mark.parametrize("source", _HABILES)
+@pytest.mark.parametrize(
+    ("ultimo", "vencen"),
+    [
+        # Semana Santa: el Jueves Santo es el 25 y el Viernes Santo no cuenta. Con las
+        # 96 h naturales avisaba el domingo, o el lunes 29, sin que nadie publicara.
+        ("2027-03-24T18:18", {3: "2027-03-30", 4: "2027-03-31", 7: "2027-04-05"}),
+        ("2027-03-25T18:18", {3: "2027-03-31", 4: "2027-04-01", 7: "2027-04-06"}),
+        ("2026-12-11T18:18", {3: "2026-12-16", 4: "2026-12-17", 7: "2026-12-22"}),
+        # El puente de diciembre: el 8 es martes.
+        ("2026-12-04T18:18", {3: "2026-12-10", 4: "2026-12-11", 7: "2026-12-16"}),
+        # Navidad, Año Nuevo y Reyes caen en viernes, viernes y miércoles.
+        ("2026-12-24T12:00", {3: "2026-12-30", 4: "2026-12-31", 7: "2027-01-07"}),
+        # El parón de verdad del 14 de diciembre, lunes: las mismas 96 h en PLACSP.
+        ("2026-12-14T12:00", {3: "2026-12-17", 4: "2026-12-18", 7: "2026-12-23"}),
+    ],
+    ids=["semana_santa", "jueves_santo", "fin_de_semana", "puente", "navidad", "semana_normal"],
+)
+def test_el_plazo_para_dar_una_fuente_por_parada_no_cuenta_los_dias_sin_publicar(
+    monkeypatch: pytest.MonkeyPatch, source: str, ultimo: str, vencen: dict[int, str]
+):
+    vence = datetime.fromisoformat(f"{vencen[_HABILES[source]]}{ultimo[10:]}+00:00")
+    marca = {"last_seen_updated": f"{ultimo}+00:00"}
+    fila = _con_dato(source, 1) | marca
+    if source in _SIN_ANTIGUEDAD:
+        fila = _fila(source, "failed", 1, **marca) | {"last_success_at": f"{ultimo}+00:00"}
+
+    def paradas_a(momento: datetime) -> int:
+        class Reloj(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return momento
+
+        monkeypatch.setattr("services.source_health.datetime", Reloj)
+        return len(fuentes_paradas())
+
+    with patch.object(SourceHealthRepository, "list_health", return_value=[fila]):
+        antes, despues = paradas_a(vence), paradas_a(vence + timedelta(minutes=1))
+    assert (antes, despues) == (0, 1)
 
 
 # Un `partial` (algún aviso no se pudo leer) que ingirió está al día. Mientras sólo

@@ -103,6 +103,15 @@ class RegisteredSource:
     #: de publicar entradas nuevas, cada pasada terminaba en ``success`` con 0
     #: avisos y el healthcheck dio la fuente por «fresca» durante 16 días.
     max_antiguedad_dato_hours: int | None = None
+    #: ¿Trae licitaciones en plazo, las del Radar y los avisos? Si se para, le faltan a quien
+    #: las mira y se le dice (``services.source_health.fuentes_paradas``), sea ``activa`` u
+    #: ``opcional``. De las demás solo se entera quien opera.
+    trae_convocatorias: bool = True
+
+    @property
+    def nombre_corto(self) -> str:
+        """«PLACSP», «TED»: cómo se nombra la fuente a quien mira los datos."""
+        return self.nombre.split(" — ")[0]
 
     @property
     def opcional(self) -> bool:
@@ -244,6 +253,7 @@ REGISTERED_SOURCES: tuple[RegisteredSource, ...] = (
             "podía leer sin esa comprobación solo trae unas pocas resoluciones."
         ),
         estado="fuera_de_alcance",
+        trae_convocatorias=False,
     ),
     RegisteredSource(
         source_id="placsp_watched_company_awards",
@@ -265,10 +275,12 @@ REGISTERED_SOURCES: tuple[RegisteredSource, ...] = (
         estado="opcional",
         dominios_documentos=("contrataciondelestado.es", "*.contrataciondelestado.es"),
         max_antiguedad_dato_hours=_DATO_PLACSP,
+        trae_convocatorias=False,
     ),
     RegisteredSource(
         source_id="placsp_agregadas",
-        nombre="PLACSP — plataformas autonómicas agregadas",
+        # Sin «PLACSP» delante: el aviso de que se ha parado no puede confundirse con el suyo.
+        nombre="Plataformas autonómicas — las que agregan en PLACSP",
         modulo="scraper.connectors.placsp_agregadas",
         max_lag_hours=_LAG_DIARIO_TOLERANTE,
         motivo=(
@@ -326,6 +338,7 @@ REGISTERED_SOURCES: tuple[RegisteredSource, ...] = (
         ),
         estado="opcional",
         max_antiguedad_dato_hours=_LAG_SEMANAL,
+        trae_convocatorias=False,
     ),
     RegisteredSource(
         source_id="placsp_consultas",
@@ -348,6 +361,7 @@ REGISTERED_SOURCES: tuple[RegisteredSource, ...] = (
         ),
         estado="opcional",
         max_antiguedad_dato_hours=_LAG_SEMANAL,
+        trae_convocatorias=False,
     ),
 )
 
