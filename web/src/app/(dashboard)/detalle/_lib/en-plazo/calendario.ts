@@ -5,7 +5,7 @@ import { limiteDe, NUMERO } from "./frase-cifras";
 /** «Lo nuevo de esta semana»: lo que ha salido. El «suministro de novedades editoriales» es otra cosa. */
 export const LO_NUEVO = "lo (?:mas )?(?:nuevo|reciente)|lo ultimo|(?<!(?<![a-z])de (?:las )?)(?:las )?novedades";
 /** «Lo nuevo de la semana», que es esta. */
-const DE_AHORA = `(?<=(?<![a-z])(?:${LO_NUEVO}) de(?:l| la) )`;
+const DE_AHORA = `(?<=(?<![a-z])(?:${LO_NUEVO}|las nuevas) de(?:l| la) )`;
 const MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
 const MES_CORTO = "ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic";
 /** Patrones para una expresión regular, sobre texto ya sin tildes ni mayúsculas. */
@@ -80,6 +80,15 @@ export function diaDelMes(dia: string, mes: string, primero: number): number {
     return suyo < primerDiaDeMes(a, numeroMes(mes) + 1) ? suyo : NaN;
   };
   return en(anio) < primero ? en(anio + 1) : en(anio);
+}
+
+/** De qué día a qué día va «enero»: el del año que se dice; si no, el último que hubo o, hacia delante, el que viene. */
+export function mesDicho(nombre: string, cual: string | undefined, hoy: number, atras: boolean): [number, number] {
+  const [anio, actual] = diaDeNumero(hoy).split("-").map(Number);
+  const mes = numeroMes(nombre);
+  const cercano = atras ? anio - Number(mes >= actual) : anio + Number(mes < actual - 1);
+  const suyo = cual ? elAnio(cual) : cercano;
+  return [primerDiaDeMes(suyo, mes), primerDiaDeMes(suyo, mes + 1) - 1];
 }
 
 /** Lo que dura un plazo de varios días: por dónde se corta y si se queda lo de después. Un «no» se queda con el otro lado. */

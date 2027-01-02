@@ -18,10 +18,14 @@ export const fechaDe = (verbo: string): Fecha =>
   /^(?:adjudic|ganad)/.test(verbo) ? "adjudicacion" : /^ci?err/.test(verbo) ? "cierre" : "publicacion";
 /** «…adjudicadas a» alguien, «…ganadas por», detrás del verbo. */
 export const A_ALGUIEN = /^\s+(?:solo\s+)?(?:al?|por)\s/;
+/** Y el que dice quién las gana: «adjudicadas por» es quien adjudica. */
+export const QUIEN_GANA = /^(?:adjudic[a-z]+\s+(?:solo\s+)?al?|ganad[ao]s\s+(?:solo\s+)?por)\s/;
 /** Un verbo que lleva su propia fecha detrás no se la da a otra: «SAP en 2027 publicadas en diciembre». */
 export const SU_FECHA = new RegExp(
   `^ (?:(?:en|el|del|hace|entre|desde|hasta|antes|de|los) )*(?:\\d|hoy|ayer|est[ea] |ultim|${MES}|${DIA_SEMANA})`,
 );
+/** «Lo nuevo de SAP hasta el 20»: el tope es del cierre, que lo que ha salido va hasta hoy. */
+export const ES_TOPE = /^(?:hasta|antes|como tarde)(?![a-z])/;
 /** «Cierran 15/1», «15/01/2027»: sin verbo ni año, «24/7» puede ser otra cosa. */
 export const SUELTA = `(?:(?<=(?:${VERBOS}) )(?=\\d{1,2}[/-]\\d)|(?=\\d{1,2}[/-]\\d{1,2}[/-](?:\\d{4}|\\d\\d)(?!\\d)))`;
 

@@ -1,14 +1,15 @@
 /** Los importes de una frase: «más de 100 mil», «de 200.000 a 300.000», «medio millón». Funciones puras, sin React. */
 import { conTramo, type Filtros, type Tramo } from "./filtros";
-import { importeDicho, LETRAS, SUELO, TOPE } from "./frase-cifras";
+import { importeDicho, SUELO, TOPE, UNA_EN_LETRA } from "./frase-cifras";
 import type { Comer } from "./frase-columnas";
 
 /** «Con un presupuesto» delante de la cifra, que no se busca como texto. */
 const DE_IMPORTE = "(?:(?:con |de )?(?:(?:un |el )?(?:presupuesto|importe|valor) ))?";
 /** «Licencias 2026 a 2027»: un número suelto que puede ser un año, sin unidad ni moneda, no es un importe. */
 const ANIO = String.raw`(?!(?:19|20)\d\d(?!\d|[.,]\d|\s*(?:mil|millon|millones|k|m|€|eur|euros)(?![a-z])))`;
-/** «Doscientos cincuenta mil», «medio millón»: en letra, solo con su unidad detrás. */
-const EN_LETRA = `medio(?= millon)|(?:(?:${LETRAS}) (?:y )?)*(?:${LETRAS})(?= (?:mil|millon|millones)(?![a-z]))`;
+const LETRA = `(?:(?:ciento|[a-z]+cientos|quinientos) )?${UNA_EN_LETRA}`;
+/** «Doscientos cincuenta mil», «medio millón»: en letra, solo con su unidad detrás, o con la de «entre dos y tres millones». */
+const EN_LETRA = `medio(?= millon)|${LETRA}(?= (?:(?:y|a) ${LETRA} )?(?:mil|millon|millones)(?![a-z]))`;
 const CIFRA = String.raw`(\d[\d.,]*|${EN_LETRA})\s*(mil(?!l)|k|(?:millones|millon)(?: y medio)?|m)?(?:\s*(€|euros|eur))?(?![a-z\d])`;
 const IMPORTE = `${ANIO}${CIFRA}`;
 const AGRUPADA = String.raw`\d{1,3}(?:\.\d{3})+`;

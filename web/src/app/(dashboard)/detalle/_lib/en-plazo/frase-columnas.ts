@@ -136,7 +136,11 @@ export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo, termi
   comer(`(?:las )?calientes?|${ALTO}`, (niega) => acotar("score", niega ? [null, 74] : [75, null]));
 
   // «CPV 72» y «CPV 72000000» son toda la división, y «CPV 72267100-0», su grupo de tres cifras. También «CPV 48 o 72».
-  const cpv = `(?:(?:con|del?|el|grupo|codigo) )*cpv (${CODIGO}(?:(?:,| (?:[yeou¬]|ni)) ${CODIGO}${Y_YA})*)`;
+  // Los de detrás, solo si los hay: el «2026» de «CPV 72, 2026» no se puede perder sin decirlo.
+  const hay = [...new Set(terminos.flatMap(({ d, valor }) => (d === "cpv" ? [valor] : [])))];
+  const division = [...new Set(hay.map((valor) => valor.slice(0, 2)))].join("|");
+  const otro = hay.length ? `(?:(?:${hay.join("|")})\\d{0,5}|(?:${division})(?:0{6})?)(?:-\\d)?${Y_YA}` : "(?!)";
+  const cpv = `(?:(?:con|del?|el|grupo|codigo) )*cpv (${CODIGO}(?:(?:,| (?:[yeou¬]|ni)) ${otro})*)`;
   comer(cpv, (niega, codigos) => {
     const grupos = codigos.match(/\d{2,8}/g)!.map((codigo) => codigo.slice(0, /^\d\d0*$/.test(codigo) ? 2 : 3));
     const suyos = terminos.filter(({ d, valor }) => d === "cpv" && grupos.some((grupo) => valor.startsWith(grupo)));

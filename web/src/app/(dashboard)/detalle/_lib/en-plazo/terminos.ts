@@ -72,14 +72,6 @@ export const dice = (palabra: string): boolean => !PALABRAS_VACIAS.has(palabra) 
 export const puedeSerObjeto = ({ d, nombre }: Termino): boolean =>
   d === "certificaciones" || nombre === "urgente" || nombre === "pliegos";
 
-/** Si lo que hay en `inicio` cuelga de una palabra que no es ningún filtro. «SAP urgente» no: SAP lo es. */
-export function deOtraCosa(texto: string, inicio: number, terminos: readonly Termino[]): boolean {
-  const antes = /([a-z\d]+) (?:(?:del?|al?|el|la|los|las|para) )*$/.exec(texto.slice(0, inicio));
-  if (!antes || !dice(antes[1])) return false;
-  const hasta = texto.slice(0, antes.index + antes[1].length);
-  return !terminos.some(({ nombre }) => hasta.endsWith(nombre) && !/[a-z\d]/.test(hasta.at(-nombre.length - 1) ?? " "));
-}
-
 /** Un valor que completa el final de la frase, y desde dónde lo sustituye: «SAP en Mad» → Madrid. */
 export interface Propuesta {
   d: Dimension;

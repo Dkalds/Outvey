@@ -17,20 +17,21 @@ import {
   EL,
   elAnio,
   MES,
-  numeroMes,
+  mesDicho,
   periodos,
   primerDiaDeMes,
   SIN_LEER,
   sinDiaDeMas,
   UNIDAD,
 } from "./calendario";
-import { diaDeNumero, type Tramo } from "./filtros";
+import type { Tramo } from "./filtros";
 import { LIMITE_DE, NUMERO, numero } from "./frase-cifras";
 import { NEGADO, NIEGA, noDetras, todosLos, type Trozo } from "./frase-negacion";
 import {
   A_ALGUIEN,
   DESDE_HASTA,
   DICHO,
+  ES_TOPE,
   fechaDe,
   laFecha,
   LAS_NUEVAS,
@@ -127,8 +128,8 @@ export function leerFechas(
     }
   };
   /** Los verbos sin fecha: dónde están y si se niegan. Uno negado no la da, salvo que diga a quién no. */
-  const sueltos = () =>
-    [...resto.matchAll(todosLos(`(?<![a-z])(?:${PASADO}|${LAS_NUEVAS})(?![a-z])`))].flatMap(({ 0: verbo, index }) => {
+  const sueltos = (cuales = ES_TOPE.test(resto.slice(aqui)) ? PASADO : `${PASADO}|${LAS_NUEVAS}`) =>
+    [...resto.matchAll(todosLos(`(?<![a-z])(?:${cuales})(?![a-z])`))].flatMap(({ 0: verbo, index }) => {
       const detras = resto.slice(index + verbo.length);
       const negado = NIEGA.test(resto.slice(0, index));
       const sobra = negado && !(fechaDe(verbo) === "adjudicacion" && A_ALGUIEN.test(detras));
@@ -161,7 +162,6 @@ export function leerFechas(
   };
 
   // Primero lo largo: «en los últimos 7 días» antes que «7 días».
-  const [anio, mesActual] = diaDeNumero(hoy).split("-").map(Number);
   // «La última semana de enero» no es la que acaba de pasar.
   comer(
     `${VERBO}(?:en |de |durante )?(?:el |la |los |las )?ultim[oa]s? (?:${NUMERO} )?${UNIDAD}(?!${DE_CUANDO})`,
@@ -247,14 +247,16 @@ export function leerFechas(
     enlazada = { fecha, cerro: yaFue };
     return poner(fecha, dia, null);
   });
-  // «Entre el 15/12 y hoy», «entre hoy y el 20».
-  const UN_DIA = `${DIA}${DE_MES}${DE_ANIO}`;
-  comer(`${VERBO}(?:entre${EL}|${DEL}) +${UN_DIA} (?:y|a|hasta) ${DE_HOY}`, (verbo, d, nombre, cual, al) =>
-    poner(fechaDicha(verbo), elDia(d, nombre, cual, hoy + deHoy(al) - 364), hoy + deHoy(al)),
-  );
-  comer(`${VERBO}entre ${DE_HOY} y${EL} +${UN_DIA}`, (verbo, de, d, nombre, cual) =>
-    poner(fechaDicha(verbo), hoy + deHoy(de), elDia(d, nombre, cual, hoy + deHoy(de))),
-  );
+  // «Entre el 15/12 y hoy», «del lunes a hoy», «entre hoy y el 20 de enero».
+  const UN_DIA = `(?:${DIA_SEMANA}|${DIA}${DE_MES}${DE_ANIO})`;
+  comer(`${VERBO}(?:entre${EL}|${DEL}) +${UN_DIA} (?:y|a|hasta) ${DE_HOY}`, (verbo, semana, d, mes, cual, al) => {
+    const fin = hoy + deHoy(al);
+    return poner(fechaDicha(verbo), semana ? diaDeLaSemana(semana, fin - 6) : elDia(d, mes, cual, fin - 364), fin);
+  });
+  comer(`${VERBO}entre ${DE_HOY} y${EL} +${UN_DIA}`, (verbo, de, semana, d, mes, cual) => {
+    const desde = hoy + deHoy(de);
+    return poner(fechaDicha(verbo), desde, semana ? diaDeLaSemana(semana, desde) : elDia(d, mes, cual, desde));
+  });
   const LIMITE = "(?:(desde|a partir del?|despues del?|hasta|como tarde|antes del?) |en |del? )?(?:el |la )?";
   for (const [cuando, desde, hasta] of periodos(hoy)) {
     comer(`${VERBO}${LIMITE}${cuando}`, (verbo, limite) => {
@@ -285,12 +287,10 @@ export function leerFechas(
   conDia(`antes ${DEL}`, (fecha, dia) => poner(fecha, null, dia - 1), 1);
   conDia(`(?:hasta|como tarde)${EL}`, (fecha, dia) => poner(fecha, null, dia));
   for (const patron of ["(?:el|este)", SUELTA]) conDia(patron, (fecha, dia) => poner(fecha, dia, dia));
-  comer(`(?:${VERBO}en|${DICHO} de) ${MES}${DE_ANIO}`, (conEn, conDe, nombre, cual) => {
+  // «Adjudicadas de Mar Menor» no es marzo.
+  comer(`(?:${VERBO}en|${DICHO} de(?! mar(?![a-z]))) ${MES}${DE_ANIO}`, (conEn, conDe, nombre, cual) => {
     const fecha = fechaDicha(conEn ?? conDe);
-    const m = numeroMes(nombre);
-    const suAnio = miraAtras(fecha) ? anio - Number(m >= mesActual) : anio + Number(m < mesActual - 1);
-    const enAnio = cual ? elAnio(cual) : suAnio;
-    return poner(fecha, primerDiaDeMes(enAnio, m), primerDiaDeMes(enAnio, m + 1) - 1);
+    return poner(fecha, ...mesDicho(nombre, cual, hoy, miraAtras(fecha)));
   });
   // «Lo nuevo de SAP», sin decir de cuándo: los mismos días que el atajo.
   comer(LAS_NUEVAS, () => !niega && (tramos.publicacion != null || poner("publicacion", hoy - 7, null)));

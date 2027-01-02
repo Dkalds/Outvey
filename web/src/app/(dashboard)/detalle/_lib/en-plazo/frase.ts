@@ -26,7 +26,16 @@ import { conDicho, leerColumnas, type Comer } from "./frase-columnas";
 import { empresasDichas, type Visto } from "./frase-empresas";
 import { leerFechas } from "./frase-fechas";
 import { leerImportes } from "./frase-importes";
-import { desdeDonde, desdeSuNombre, finDeLista, noAmbiguo, sigueElNo, sinLeerDetras } from "./frase-listas";
+import {
+  deOtraCosa,
+  desdeDonde,
+  desdeSuNombre,
+  esObjeto,
+  finDeLista,
+  noAmbiguo,
+  sigueElNo,
+  sinLeerDetras,
+} from "./frase-listas";
 import {
   apartarNo,
   apellidoDe,
@@ -43,8 +52,8 @@ import {
   type Trozo,
 } from "./frase-negacion";
 import { plazoDicho, sinLasDeMas } from "./frase-plazo";
-import { A_ALGUIEN, ADJUDICADAS } from "./frase-verbos";
-import { deOtraCosa, dice, puedeSerObjeto, type Termino } from "./terminos";
+import { A_ALGUIEN, ADJUDICADAS, QUIEN_GANA } from "./frase-verbos";
+import { dice, type Termino } from "./terminos";
 
 export interface Lectura {
   filtros: Filtros;
@@ -94,8 +103,11 @@ export function leerFrase(
   const { texto: plegada, detras } = apartarNo(sinCitas);
   const pedido = plazoDicho(plegada, hoy, actual, detras);
   const verbos = [...plegada.matchAll(DE_ADJUDICAR)];
-  // «Adjudicadas, pero no ganadas por Indra»: cuenta el que dice a quién.
-  const verbo = verbos.find(({ 0: dicho, index }) => A_ALGUIEN.test(plegada.slice(index + dicho.length))) ?? verbos[0];
+  // «Adjudicadas por el ayuntamiento, pero no ganadas por Indra»: cuenta el que dice quién gana.
+  const verbo =
+    verbos.find(({ index }) => QUIEN_GANA.test(plegada.slice(index))) ??
+    verbos.find(({ 0: dicho, index }) => A_ALGUIEN.test(plegada.slice(index + dicho.length))) ??
+    verbos[0];
   const adjudicadas = verbo?.index ?? -1;
   const fechas = leerFechas(plegada, hoy, pedido ?? actual, detras);
   // El «no» de «no cerradas» y «no adjudicadas» ya se ha tenido en cuenta; el de otro verbo, no.
@@ -154,7 +166,7 @@ export function leerFrase(
       const fin = inicio + termino.nombre.length + (cola ? cola[0].length : 0);
       const entero = !/[a-z\d]/.test(resto[inicio - 1] ?? " ") && !/[a-z\d]/.test(resto[fin] ?? " ");
       const desde = desdeSuNombre(resto, { d: termino.d, inicio });
-      if (!entero || (puedeSerObjeto(termino) && desde === inicio && deOtraCosa(resto, inicio, terminos))) {
+      if (!entero || esObjeto(resto, termino, inicio, terminos)) {
         inicio = resto.indexOf(termino.nombre, fin);
         continue;
       }

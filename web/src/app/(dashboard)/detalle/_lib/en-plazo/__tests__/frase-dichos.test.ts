@@ -69,6 +69,8 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["ISO 20000", "certificaciones", ["ISO 20000"], []],
     ["con ISO 27001 o ISO 20000", "certificaciones", ["ISO 27001", "ISO 20000"], []],
     ["ISO 27001:2022", "certificaciones", ["ISO 27001"], []],
+    ["que pidan ENS e ISO 27001", "certificaciones", ["ENS", "ISO 27001"], []],
+    ["solvencia ENS", "certificaciones", ["ENS"], []],
     ["ISO/IEC 20000-1", "certificaciones", ["ISO 20000"], []],
     ["pliegos no leídos", "pliegos", ["publicados"], []],
     ["SAP fondos europeos", "fondos", ["si"], []],
@@ -96,6 +98,8 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["pienso para ganados", "pienso ganados"],
     // Lo que se contrata, y no lo que se pide a la empresa ni cómo se tramita.
     ["adecuación al ENS", "adecuación ENS"],
+    ["adecuación al ENS e ISO 27001", "adecuación ENS ISO 27001"],
+    ["implantación de ISO 27001 y ENS", "implantación ISO 27001 ENS"],
     ["implantación ISO 27001", "implantación ISO 27001"],
     ["servicio de atención urgente", "servicio atención urgente"],
     ["redacción de pliegos", "redacción pliegos"],
@@ -105,8 +109,23 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["72000000", "72000000"],
     ["expediente 300000", "expediente 300000"],
     ["contrato 2025/150000", "2025/150000"],
+    // La cifra no se corta por la mitad: serían 6 meses y 5 años de contrato.
+    ["garantía de treinta y seis meses", "garantía treinta seis meses"],
+    ["mayores de sesenta y cinco años", "mayores sesenta cinco años"],
+    ["salidas de mar", "salidas mar"],
   ])("«%s» se busca como texto: no es ningún valor", (frase, q) => {
     expect(lee(frase).filtros).toEqual({ ...SIN_FILTROS, q });
+  });
+
+  it.each(["2026", "99", "50000"])("el «%s» de detrás de un CPV no es otro, y no se pierde", (numero) => {
+    const { filtros } = lee(`cpv 72, ${numero}`);
+    expect(filtros.cortes.cpv.si).toEqual(["721", "726"]);
+    expect(filtros.q || String(filtros.tramos.importe[0])).toBe(numero);
+  });
+
+  it("«adecuación de SAP al ENS» pide SAP, y no el ENS", () => {
+    const { q, cortes } = lee("adecuación de SAP al ENS").filtros;
+    expect([q, cortes.tecnologia.si, cortes.certificaciones.si]).toEqual(["adecuación ENS", ["SAP"], []]);
   });
 
   it("completar escribe algo que se vuelve a leer como ese valor", () => {
@@ -138,6 +157,10 @@ describe("importes, fechas y cifras como se escriben", () => {
     ["más de un millón y medio", [1_500_000, null]],
     ["más de doscientos cincuenta mil euros", [250_000, null]],
     ["entre 100 mil y medio millón", [100_000, 500_000]],
+    ["entre cien y doscientos mil euros", [100_000, 200_000]],
+    ["entre treinta y cuarenta mil euros", [30_000, 40_000]],
+    ["de dos a tres millones", [2_000_000, 3_000_000]],
+    ["más de treinta y cinco mil euros", [35_000, null]],
     ["de 200.000 a 300.000", [200_000, 300_000]],
     ["> 500000", [500_000, null]],
     ["<= 200 mil", [null, 200_000]],
@@ -169,6 +192,7 @@ describe("importes, fechas y cifras como se escriben", () => {
     ["entre el 10/01 y el 20/01", ["2027-01-10", "2027-01-20"]],
     ["del 10/01 al 20/01", ["2027-01-10", "2027-01-20"]],
     ["entre hoy y el 15/1", ["2026-12-31", "2027-01-15"]],
+    ["entre hoy y el lunes", ["2026-12-31", "2027-01-04"]],
   ])("«%s»", (frase, cierre) => {
     const { filtros, noEntiendo } = lee(frase);
     expect([filtros.tramos.cierre.map((d) => d && diaDeNumero(d)), filtros.q, noEntiendo]).toEqual([cierre, "", ""]);
@@ -188,7 +212,14 @@ describe("importes, fechas y cifras como se escriben", () => {
       return [filtros.tramos.publicacion[0], filtros.tramos.cierre, filtros.q];
     };
     const lunes = lee("publicadas esta semana").filtros.tramos.publicacion[0];
-    for (const frase of ["lo nuevo de esta semana", "lo nuevo de SAP de esta semana", "lo nuevo de la semana"])
+    for (const frase of [
+      "lo nuevo de esta semana",
+      "lo nuevo de SAP de esta semana",
+      "lo nuevo de la semana",
+      "las nuevas de la semana",
+      "publicadas entre el lunes y hoy",
+      "publicadas del lunes a hoy",
+    ])
       expect(publicadas(frase), frase).toEqual([lunes, [null, null], ""]);
     const mes = lee("publicadas este mes").filtros.tramos.publicacion[0];
     for (const frase of ["lo nuevo del mes", "las nuevas de SAP de este mes", "lo nuevo de diciembre"])
@@ -197,6 +228,12 @@ describe("importes, fechas y cifras como se escriben", () => {
     for (const frase of ["lo nuevo", "lo último de SAP", "novedades", "las nuevas de SAP", "licitaciones nuevas"])
       expect(publicadas(frase), frase).toEqual([HOY - 7, [null, null], ""]);
     expect(lee("las nuevas tecnologías").filtros.tramos).toEqual(SIN_FILTROS.tramos);
+    // El tope es de lo que queda para presentarse: «publicadas hasta el 20 de enero» serían las de hace un año.
+    const { publicacion, cierre } = lee("novedades de SAP hasta el 20 de enero").filtros.tramos;
+    expect([publicacion, cierre]).toEqual([
+      [HOY - 7, null],
+      [null, HOY + 20],
+    ]);
   });
 
   it.each([
@@ -254,6 +291,8 @@ describe("cómo acabaron", () => {
   it("«ganadas en 2025» acota la fecha de adjudicación, y «adjudicadas por» no es quien gana", () => {
     expect(lee("ganadas en 2025", "cerradas").filtros.tramos.adjudicacion[0]).not.toBeNull();
     expect(lee("adjudicadas por Accenture", "cerradas").filtros.cortes.adjudicatario.si).toEqual([]);
+    const conLosDos = lee("adjudicadas por el Ayuntamiento y ganadas por Indra", "cerradas");
+    expect(conLosDos.filtros.cortes.adjudicatario).toEqual({ si: ["indra"], no: [] });
   });
 
   it.each([
