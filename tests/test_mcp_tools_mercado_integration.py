@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from db.database import connect
 from db.upsert import (
     Adjudicacion,
     Licitacion,
@@ -43,7 +44,7 @@ def _contrato(
     *,
     gana: tuple[str, str | None] | None = None,
     por: float = 100_000.0,
-    adjudicado: str = "2026-02-01",
+    adjudicado: str | None = "2026-02-01",
     **campos: Any,
 ) -> None:
     datos: dict[str, Any] = {
@@ -143,6 +144,37 @@ def test_ficha_empresa_no_se_deja_los_ultimos_anos(tmp_db: Any) -> None:
 
     ficha = ficha_empresa(SL)["ficha"]
     assert [a["anio"] for a in ficha["por_anio"]] == list(range(2015, 2027))
+
+
+def test_ficha_empresa_cuenta_aparte_lo_que_no_tiene_fecha(tmp_db: Any) -> None:
+    _contrato("F-1", gana=("ALFA CONSULTORIA SL", SL), por=100.0, adjudicado="2026-06-01")
+    _contrato("F-2", gana=("ALFA CONSULTORIA SL", SL), por=2_500.0, adjudicado=None)
+    resolve_unlinked_adjudicaciones()
+
+    ficha = ficha_empresa(SL)["ficha"]
+    assert (ficha["totales"]["contratos"], ficha["totales"]["importe_total"]) == (2, 2_600.0)
+    assert ficha["por_anio"] == [
+        {"anio": 2026, "contratos": 1, "importe": 100.0},
+        {"anio": None, "contratos": 1, "importe": 2_500.0},
+    ]
+
+
+def test_ficha_empresa_pone_antes_a_la_que_lleva_el_nombre(mercado: None) -> None:
+    """Un alias de UTE nombra a sus socias: la grande salía delante de la que se buscaba."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO empresa_aliases "
+            "(empresa_id, alias_normalizado, fuente, confianza, created_at) "
+            "SELECT empresa_id, 'UTE ALFA CONSULTORIA SUR', 'test', 1.0, created_at "
+            "FROM empresas WHERE nif_canonico = %s",
+            (SL,),
+        )
+
+    candidatas = ficha_empresa("alfa consultoría sur")["candidatas"]
+    assert [(c["nombre"], c["contratos"]) for c in candidatas] == [
+        ("ALFA CONSULTORIA SUR SL", 1),
+        ("ALFA CONSULTORIA SL", 3),
+    ]
 
 
 def test_ficha_empresa_ambigua_da_las_candidatas_y_no_elige(mercado: None) -> None:
@@ -263,6 +295,22 @@ def test_similares_da_el_contrato_anterior_y_los_parecidos(mercado: None) -> Non
     assert not {"adjudicatario_clave", "adjudicatario_nif"} & set(anterior)
     assert len(similares("M-NUEVA", limite=1)["similares"]) == 1
     assert salida["metodo"] in {"fts", "embedding"}
+    json.dumps(salida)
+
+
+def test_similares_avisa_de_los_posibles_anteriores(mercado: None) -> None:
+    """Sin esto, «no hay contrato anterior» callaba uno del que no consta quién lo ganó."""
+    for n in range(4):
+        _contrato(f"M-SIN-{n}", "Mantenimiento de la red SAP de nóminas", estado="RES")
+    _contrato("M-NUEVA", "Nóminas en red: SAP", fecha_publicacion="2026-11-01")
+
+    salida = similares("M-NUEVA")
+
+    assert salida["contrato_anterior"] is None
+    hallados = salida["posibles_anteriores"]
+    assert len(hallados) == 3
+    assert {f["estado"] for f in hallados} == {"RES"}
+    assert all(f["id_externo"].startswith("M-SIN-") for f in hallados)
     json.dumps(salida)
 
 

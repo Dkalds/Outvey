@@ -100,6 +100,24 @@ def test_lo_que_cierra_en_mercado_no_lee_la_tabla_de_licitaciones(
     assert "Seq Scan on licitaciones " not in obtenido
 
 
+@pytest.mark.parametrize(
+    "ranking", ["mayores_adjudicatarios_por_organo", "top_adjudicatarios_por_organo"]
+)
+def test_quien_gana_en_un_organo_no_lee_la_tabla_de_licitaciones(
+    monkeypatch: pytest.MonkeyPatch, ranking: str
+) -> None:
+    """Se entra por el órgano: con un ``LEFT JOIN`` se leían enteras las dos tablas."""
+    from db.repositories import adjudicaciones
+    from db.repositories.aggregates import LicitacionesFilters
+
+    with connect() as c:
+        espia = MagicMock(wraps=c)
+        monkeypatch.setattr(adjudicaciones, "connect_read", lambda: nullcontext(espia))
+        consulta = getattr(adjudicaciones.AdjudicacionRepository(), ranking)
+        consulta("Ministerio X", LicitacionesFilters(como_ficha=True))
+    assert "idx_lic_organo_norm" in plan(*espia.execute.call_args.args)
+
+
 def test_el_indice_de_la_analitica_es_uno_valido_y_lleva_sus_columnas() -> None:
     """Qué columnas necesitan las consultas lo fija ``tests/test_v144_indices_analitica.py``."""
     from db.alembic.versions.v200_lic_analitica_fuente import COLUMNAS_CUBIERTAS

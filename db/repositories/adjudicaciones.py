@@ -218,9 +218,11 @@ _EMPRESA_KEY_SQL = (
 # Quién sale en un ranking: el grupo de esa empresa, si tiene (`competidor_sql`).
 _COMPETIDOR_SQL = f"COALESCE(g.nombre, {_EMPRESA_KEY_SQL})"
 
+# Solo para consultas de un órgano (`where_de_organo`). `JOIN`, porque un `LEFT` no deja
+# entrar por el índice del nombre y se leían enteras las dos tablas: 1,9 s en vez de 0,1.
 _GRAPH_FROM = (
     "FROM adjudicaciones a "
-    "LEFT JOIN licitaciones l ON l.id_externo = a.licitacion_id "
+    "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
     "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
     "LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id "
 )

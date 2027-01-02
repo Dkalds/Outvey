@@ -1,12 +1,14 @@
 """Tools de análisis del mercado: una empresa, un órgano, los parecidos y lo que vence.
 
 Las cuatro preguntas que se repiten y que en SQL salen mal a la primera (la identidad
-de una empresa, qué contratos cuentan, la fecha de fin estimada). No calculan nada:
-devuelven lo que ya enseñan Competencia, Órganos, la ficha y Renovaciones, con los mismos
-servicios y repositorios. Dos diferencias: Competencia suma las sociedades de un grupo y las
+de una empresa, qué contratos cuentan, la fecha de fin estimada). Devuelven lo que ya
+enseñan Competencia, Órganos, la ficha y Renovaciones, con los mismos servicios y
+repositorios. Cuatro diferencias: Competencia suma las sociedades de un grupo y las
 identidades que parecen la misma empresa aunque el maestro no las haya fusionado, y
-``ficha_empresa`` da una sola; y Renovaciones lista también los contratos acabados que
-pueden seguir en prórroga.
+``ficha_empresa`` da una sola; los contratos sin fecha, que ``ficha_empresa`` junta en una
+fila, faltan en los años de Competencia; Renovaciones lista también los contratos acabados
+que pueden seguir en prórroga; y los ``posibles_anteriores`` de ``similares`` no salen en la
+web.
 
 Como ``mcp_server/tools/dominio.py``, leen con el rol de la aplicación, solo datos
 públicos, y están en los dos perfiles. Una empresa o un órgano que no se identifica
@@ -53,7 +55,7 @@ from services.competitive.renovaciones import (
 )
 from services.pago_administraciones import pagos_de_organos
 from services.segmento_renovaciones import Segmento
-from services.similares import Metodo
+from services.similares import Metodo, posibles_anteriores
 from services.similares import buscar as buscar_similares
 from shared.dto import CompetitiveCompanyProfileDTO
 
@@ -62,7 +64,7 @@ _adjudicaciones = AdjudicacionRepository()
 
 #: Candidatas que se enseñan cuando el nombre no identifica a una sola empresa u órgano.
 _MAX_CANDIDATAS = 10
-# shortcut: el repositorio da estas por orden alfabético y aquí se ordenan por contratos;
+# shortcut: el repositorio da estas por orden alfabético y se ordenan al recibirlas;
 # con más que casen, la grande puede quedarse fuera (y el aviso lo dice). Subirlo a pedir
 # el orden al repositorio cuando el rol del MCP lea la vista `empresas_agregados`.
 _MAX_EMPRESAS_MIRADAS = 200
@@ -84,6 +86,7 @@ class SalidaFichaOrgano(SalidaDeMercado):
 
 class SalidaSimilares(SalidaDeMercado):
     contrato_anterior: _Fila | None
+    posibles_anteriores: list[_Fila]
     similares: list[_Fila]
     comparados: int
     metodo: Metodo
@@ -223,7 +226,8 @@ def ficha_empresa(
     ``contratos_recientes``, las UTE en las que va y cómo puntúa en las actas leídas.
     Importes sin IVA. Cuentan los contratos del sector tecnológico, no todo lo que gana:
     sin contratos menores ni anuncios duplicados, y lo ganado en UTE, aparte, en
-    ``participaciones_ute``.
+    ``participaciones_ute``. En ``por_anio``, el año ``null`` junta los contratos sin fecha
+    de adjudicación válida.
 
     Si el nombre casa con varias empresas, ``ficha`` viene a ``null`` y
     ``candidatas`` las lista: pregunta cuál es, o repite con su ``empresa_id``. No
@@ -247,7 +251,13 @@ def ficha_empresa(
         filas, total = EmpresasReadRepository().list_empresas(
             e.empresa, _MAX_EMPRESAS_MIRADAS, 0, sort="nombre", order="asc"
         )
-        filas.sort(key=lambda f: f["n_adjudicaciones"], reverse=True)
+        # También casa por alias, y el de una UTE lleva el nombre de sus socias.
+        filas.sort(
+            key=lambda f: (
+                plegar(e.empresa) not in plegar(f["nombre_canonico"]),
+                -f["n_adjudicaciones"],
+            )
+        )
         exactas = [f for f in filas if plegar(f["nombre_canonico"]) == plegar(e.empresa)]
         seguras = exactas or (filas if total == 1 else [])
         if len(seguras) == 1:
@@ -258,7 +268,8 @@ def ficha_empresa(
         return {
             "ficha": None,
             "candidatas": [*candidatas],
-            "aviso": f"Casan {total} empresas con {_eco(e.empresa)}: se enseñan las que más "
+            "aviso": f"Casan {total} empresas con {_eco(e.empresa)}: van primero las que lo "
+            "llevan en el nombre (las demás, en el NIF o un alias) y, entre ellas, las que más "
             f"contratos tienen{' de las primeras por orden alfabético' * (total > len(filas))}. "
             "Repite con el empresa_id de la que sea, o con un nombre más completo.",
         }
@@ -279,6 +290,10 @@ def ficha_empresa(
             "prueba con menos palabras del nombre, sin la forma jurídica, o con el NIF",
         )
     dto = CompetitiveCompanyProfileDTO.model_validate(perfil).model_dump(mode="json")
+    totales, anios = dto["totales"], dto["por_anio"]
+    if sin_fecha := totales["contratos"] - sum(a["contratos"] for a in anios):
+        importe = round(totales["importe_total"] - sum(a["importe"] for a in anios), 2)
+        anios.append({"anio": None, "contratos": sin_fecha, "importe": importe})
     ficha = {
         seccion: dto[seccion][:_MAX_DESGLOSE]
         if isinstance(dto[seccion], list) and seccion != "por_anio"
@@ -440,7 +455,11 @@ def similares(
     Es la herramienta para «¿quién lo tiene ahora?» y «¿a cuánto se adjudican
     contratos como este?». ``contrato_anterior`` es el del mismo órgano y objeto, con
     su adjudicatario, importe y baja; ``null`` si ninguno se parece lo bastante: no
-    lo sustituyas por un similar. ``similares`` son de cualquier órgano, del mismo CPV,
+    lo sustituyas por un similar. ``posibles_anteriores``, hasta tres, son concursos
+    anteriores del mismo órgano y CPV que no consta que sigan en plazo, ni quién los ganó o
+    por cuánto (si solo falta el importe, traen ``adjudicatario``). Cada uno puede ser el
+    anterior, un intento que quedó sin contrato o no tener que ver: júzgalo por el título y
+    di que no está confirmado. ``similares`` son de cualquier órgano, del mismo CPV,
     de más a menos parecidos. ``comparados`` dice contra cuántos se miró: con 0, una
     lista vacía no significa que no haya nada parecido. ``metodo`` es cómo se
     ordenaron: ``fts``, por palabras en común, o ``embedding``, por significado.
@@ -460,6 +479,10 @@ def similares(
     anterior = hallados.predecesor
     return {
         "contrato_anterior": _solo(asdict(anterior), _CAMPOS_ANTERIOR) if anterior else None,
+        "posibles_anteriores": _filas(
+            map(asdict, posibles_anteriores(hallados.licitacion_id)),
+            {**_CAMPOS_SIMILAR, "adjudicatario": "adjudicatario"},
+        ),
         "similares": _filas(map(asdict, hallados.similares), _CAMPOS_SIMILAR),
         "comparados": hallados.n,
         "metodo": hallados.metodo,
