@@ -35,6 +35,7 @@ from db.sql_fragments import (
     FOLD_SRC,
     _literal_constante_sql,
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     fold_expr,
     tecnologia_en_csv_sql,
     tecnologia_tokens_sql,
@@ -159,12 +160,18 @@ def test_tecnologia_un_marcador_por_codigo_y_ninguno_sin_codigos() -> None:
 
 def test_tecnologia_en_blanco_no_filtra_en_ninguno_de_los_dos_lados() -> None:
     """Un ``,`` suelto de la barra de ámbito no puede convertirse en un filtro vacío:
-    solo queda la exclusión de duplicados de presentación (ADR-026 D23)."""
-    sin_duplicados = exclude_duplicados_presentacion_sql("licitaciones.id_externo")
+    solo queda la exclusión de los duplicados de presentación (ADR-026 D23) y de los
+    contratos menores."""
+    fuera = {
+        exclude_duplicados_presentacion_sql("licitaciones.id_externo"),
+        excluir_contratos_menores_sql("licitaciones.id_externo"),
+    }
     sql_listado, params_listado = _listado(tecnologia=" , ")
-    assert sql_listado.endswith(f"WHERE {sin_duplicados}")
+    assert set(sql_listado.split("WHERE ", 1)[1].split(" AND ")) == fuera
     assert params_listado == []
-    assert _agregados(tecnologia=" , ") == (f"1 = 1 AND {sin_duplicados}", [])
+    sql_agregados, params_agregados = _agregados(tecnologia=" , ")
+    assert set(sql_agregados.split(" AND ")) == fuera
+    assert params_agregados == []
 
 
 def test_el_export_y_la_agenda_emiten_el_mismo_fragmento(espiar: Any) -> None:

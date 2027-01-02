@@ -70,18 +70,20 @@ class ScraperSettings(EntornoSettings):
     PSCP_DATASET_ID: str = "ybgg-dgi6"
     # App token Socrata opcional (solo necesario si aparece rate limiting).
     PSCP_APP_TOKEN: SecretStr = SecretStr("")
-    # Sindicaciones secundarias de PLACSP (revisión de D16). Vacías = fuente
-    # APAGADA: el conector declara `disabled` y no descarga nada, como PSCP sin
-    # dataset. Menores se enciende fijando la URL documentada en su módulo
-    # (`URL_SINDICACION_1143` en `scraper/connectors/placsp_menores.py`) tras validarla con
-    # `python -m scraper.connectors.<módulo> --check`. Se usa la URL como
-    # interruptor —y no un booleano— porque así viaja por `vars.` en el
+    # Sindicaciones secundarias de PLACSP (revisión de D16), las tres encendidas.
+    # Vacía o con `off`, la fuente está APAGADA: el conector declara `disabled` y
+    # no descarga nada, como PSCP sin dataset (ver `ejecutar_sindicacion`). Se usa
+    # la URL como interruptor —y no un booleano— porque así viaja por `vars.` en el
     # workflow igual que `PSCP_DATASET_ID`: una variable de repo sin definir
     # llega como cadena vacía, que para un booleano es un error de arranque.
-    PLACSP_MENORES_ATOM_URL: str = ""
-    # Encendida el 2026-11-04 (decisión del dueño sobre D16): la URL documentada
-    # de `URL_SINDICACION_1044`, que `config/` no puede importar; un test exige
-    # que coincidan. `off` la apaga (ver `ejecutar_sindicacion`).
+    # Cada una es la documentada en su módulo (`URL_SINDICACION_*`), que `config/`
+    # no puede importar; un test exige que coincidan.
+    # Menores, encendida el 2027-01-02: sin guardar a las personas físicas.
+    PLACSP_MENORES_ATOM_URL: str = (
+        "https://contrataciondelsectorpublico.gob.es/sindicacion/"
+        "sindicacion_1143/contratosMenoresPerfilesContratantes.atom"
+    )
+    # Agregadas, encendida el 2026-11-04 (decisión del dueño sobre D16).
     PLACSP_AGREGADAS_ATOM_URL: str = (
         "https://contrataciondelsectorpublico.gob.es/sindicacion/"
         "sindicacion_1044/PlataformasAgregadasSinMenores.atom"

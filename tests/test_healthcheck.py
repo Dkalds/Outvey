@@ -17,6 +17,7 @@ from db import schema_revision
 from db.database import connect, count_licitaciones
 from scheduler import healthcheck
 from scheduler.healthcheck import main, run_check
+from shared.normalization import PERSONA_FISICA
 from tests.escenarios import sembrar_licitacion
 from tests.recorridos import insertar, sembrar_adjudicacion
 
@@ -322,6 +323,8 @@ def test_healthcheck_counts_pending_review_as_covered(tmp_db):
     _run_ok()
     _adjudicada(1, "Empresa Candidata S.L.", nif=_NIF)
     _en_revision("Empresa Candidata S.L.", "EMPRESA CANDIDATA")
+    # Quien se guarda sin nombre no se enlaza nunca: no es cobertura que falte.
+    _adjudicada(2, PERSONA_FISICA)
 
     result = run_check()
 

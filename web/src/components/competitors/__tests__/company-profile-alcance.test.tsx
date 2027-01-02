@@ -191,11 +191,14 @@ describe("CompanyProfile · alcance", () => {
   it("sin actividad en el ámbito ofrece saltar al histórico", async () => {
     await renderFicha({ search: "?ccaa=Madrid", contratos: 0 });
     expect(await screen.findByText("Sin adjudicaciones dentro de este ámbito")).toBeInTheDocument();
+    // Desde la ficha de un órgano se llega aquí por un contrato menor.
+    expect(screen.getByText(/Los contratos menores no se cuentan aquí/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Ver todo el histórico" }));
     expect((await segundaPeticion()).has("ccaa")).toBe(false);
     // En el histórico el vacío ya no es «de este ámbito»: no hay ámbito.
     expect(await screen.findByText("Sin adjudicaciones propias")).toBeInTheDocument();
+    expect(screen.getByText(/Los contratos menores no se cuentan aquí/)).toBeInTheDocument();
   });
 
   it.each([

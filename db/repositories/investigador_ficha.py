@@ -31,6 +31,7 @@ from db.sql_fragments import (
     dia_plazo_sql,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     fold_expr,
     importe_hasta_sql,
     importe_sql,
@@ -470,7 +471,8 @@ def _base(
     candidatos = (
         f"candidatos AS MATERIALIZED (SELECT {_COLUMNAS_CANDIDATO}, {por.sql} AS orden, "
         f"{posible} AS posible, {clasificado} AS clasificado, "
-        f"NOT ({exclude_duplicados_presentacion_sql()}) AS pendiente FROM licitaciones l {cruce}WHERE {exclude_duplicados_sql()} AND {f.sql})"
+        f"NOT ({exclude_duplicados_presentacion_sql()}) AS pendiente FROM licitaciones l {cruce}WHERE {exclude_duplicados_sql()} "
+        f"AND {excluir_contratos_menores_sql('l.id_externo')} AND {f.sql})"
     )
     params = [*por.params, *params_posible, *params_clasificado, *f.params]
     if not (exige_baja or ficha.orden == "baja" or orden == "distancia"):

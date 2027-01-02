@@ -530,7 +530,7 @@ def test_una_empresa_con_solo_una_fecha_futura_no_dice_desde_cuando(db):
 def test_el_ranking_y_el_perfil_cuentan_los_mismos_contratos(db):
     """El resumen de una empresa decía 69 contratos y su análisis, 41."""
     catalana: dict[str, Any] = {"analysis_universe": "pscp_observed", "ccaa": "Cataluña"}
-    menor = "placsp_menores:1:2026/1"
+    menor = "placsp_menores:20774386"
     for lic_id, campos in (
         ("U-PLACSP", {}),
         ("U-PSCP-TEC", {**catalana, "tecnologia": "SAP"}),

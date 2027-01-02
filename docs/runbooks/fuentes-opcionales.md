@@ -12,28 +12,29 @@ fila: sin ella constarían como «sin registro».
 |---|---|---|---|
 | `pscp` | `PSCP_DATASET_ID` | id del dataset Socrata (`scripts/probe_pscp.py`) | lo decide la variable de repo |
 | `placsp_agregadas` | `PLACSP_AGREGADAS_ATOM_URL` | `URL_SINDICACION_1044` de `scraper/connectors/placsp_agregadas.py` | **encendida** desde el 2026-11-04 (la URL es el valor por defecto de `config/settings.py`; el workflow solo la pisa si la variable de repo está definida); `off` la apaga |
-| `placsp_menores` | `PLACSP_MENORES_ATOM_URL` | `URL_SINDICACION_1143` de `scraper/connectors/placsp_menores.py` | **apagada** (vacía en `config/settings.py`) |
+| `placsp_menores` | `PLACSP_MENORES_ATOM_URL` | `URL_SINDICACION_1143` de `scraper/connectors/placsp_menores.py` | **encendida** desde el 2027-01-02, igual que agregadas; `off` la apaga |
 | `placsp_consultas` | `PLACSP_CONSULTAS_ATOM_URL` | `URL_SINDICACION_1403` de `scraper/connectors/placsp_consultas.py` | **encendida** desde el 2026-12-30, igual que agregadas; `off` la apaga |
 
 Dónde se fija cada variable: en GitHub, *Settings → Secrets and variables →
 Actions → Variables* (el workflow las lee con `vars.`). Si el cron ya vive en el
 worker ([cutover-cron-al-worker.md](cutover-cron-al-worker.md)), además como
-variable de entorno del servicio worker en Render. Apagar es vaciarla, salvo
-`placsp_agregadas` y `placsp_consultas`: su URL va por defecto, así que una variable
-vacía las deja encendidas y se apagan con el valor `off` (en `vars.` y en Render).
+variable de entorno del servicio worker en Render. Apagar PSCP es vaciarla. Las tres
+de PLACSP llevan su URL por defecto y se apagan con el valor `off`, en los dos sitios.
+No las dejes vacías: en GitHub el workflow no exporta una variable vacía y la fuente
+sigue encendida; en Render la vacía llega tal cual y la apaga. Para volver al valor por
+defecto, en Render se borra la variable.
 
 ## Sindicaciones de PLACSP: agregadas (1044) y contratos menores (1143)
 
-Escritas el 2026-10-12 y apagadas por decisión del dueño, que revisa D16 antes
-de encenderlas. **Agregadas se encendió el 2026-11-04** (pasos 1 a 3 hechos en
-el código; queda el 4 tras la primera pasada en producción); menores sigue
-apagada. Qué hace cada una está en el docstring de su módulo; lo operativo:
+Escritas el 2026-10-12. **Agregadas se encendió el 2026-11-04 y menores el
+2027-01-02** (pasos 1 a 3 hechos en el código; queda el 4 tras la primera pasada en
+producción). Qué hace cada una está en el docstring de su módulo; lo operativo:
 
 1. **Decidir.** Las dos tocan exclusiones publicadas en `/cobertura`
-   (`FUERA_DE_ALCANCE`: «Contratos menores» y «Portales autonómicos no
-   integrados»). Al encender, actualizá esa entrada y el `alcance` de la fuente
-   en `REGISTERED_SOURCES`, que hoy dice «escrito y apagado». Para agregadas,
-   medí antes el solape con `make medir-solape`
+   (`FUERA_DE_ALCANCE`: «Contratos menores como oportunidad» y «Portales
+   autonómicos no integrados»). Al encender o apagar, actualizá esa entrada y el
+   `alcance` de la fuente en `REGISTERED_SOURCES`. Para agregadas, medí antes el
+   solape con `make medir-solape`
    ([regional-source-coverage.md](../regional-source-coverage.md)).
 2. **Validar la URL sin escribir nada.** Las dos URL se verificaron el
    2026-10-24 (`GET` 200 `application/atom+xml`; un `HEAD` cierra la conexión, no
@@ -66,27 +67,40 @@ La primera pasada, sin cursor, lee solo la primera página (500 entradas), como
 el feed principal. El histórico viene de los ZIP mensuales de cada sindicación
 (`..._AAAAMM.zip`). Agregadas lo tiene desde el 2026-11-04: `python -m scraper.connectors.placsp_agregadas --desde YYYY-MM --hasta YYYY-MM`, o el workflow manual `historico-agregadas.yml` (hoy `operaciones-datos.yml`, operacion `historico-agregadas`), que después vuelve a pasar TED para emparejar sus avisos; nunca pisa una fila que ya existe ni mueve el cursor del feed. Menores no lo tiene. Volumen medido (20 páginas de
 cada feed, 2026-10-24): menores publican ~2.500 entradas al día (~5 páginas) y
-admite el filtro un 2,4 %; agregadas ~2.300 al día y admite un 7,8 %.
+admite el filtro un 2,4 %; agregadas ~2.300 al día y admite un 7,8 %. Repetido en
+menores al encenderla, con 45 páginas (22.166 entradas, del 18 al 31 de diciembre de
+2026): admite 604, un 2,7 %, y el peor día son unas 4.500 entradas, nueve páginas de 5 a
+14 s cada una. Caben en los seis minutos que tiene para leer
+(`PRESUPUESTO_ATOM_S`), dentro de los diez de su step. No tiene purga, como el resto de
+`licitaciones`: son unas 50 filas al día.
 
-**Identidad de los menores (decidida el 2026-10-24).** El `id_externo` es
-`placsp_menores:<ID_PLATAFORMA>:<ContractFolderID>`, no `...:<ContractFolderID>`:
-en 9.977 entradas, 327 de los 9.563 expedientes distintos los repetían órganos
-distintos y 390 filas se habrían pisado en el `ON CONFLICT(id_externo)`. Nunca se
-encendió, así que no hay filas con la clave vieja que migrar (comprobado:
-`PLACSP_MENORES_ATOM_URL` vacía por defecto y ningún registro en el código que la
-fije). Detalle y números en el docstring de `placsp_menores.py`. **Las agregadas
-y el feed principal (`placsp`, sin prefijo) tienen el mismo defecto** y no se han
-cambiado aquí: ver el backlog.
+**Identidad de los menores (decidida el 2027-01-02).** El `id_externo` es
+`placsp_menores:<número>`, el del `<id>` Atom de la entrada
+(`…/datosAbiertosMenores/<número>`). El de expediente no vale: lo repiten órganos
+distintos (327 de 9.563) y puede traer el NIF de una persona. El de la entrada es uno por
+contrato y no cambia: en 22.663 entradas del 17 al 31 de diciembre de 2026, 22.572 pares
+(órgano, expediente) y otros tantos números, uno a uno, también en las 88
+actualizaciones. Se cambió antes de encenderla, así que no hay filas que migrar. Una
+entrada sin él se descarta y se cuenta en `placsp_menores_sin_id_de_entrada`. El
+conector no lee las bajas del feed (`deleted-entry`): 37 en esa muestra.
 
-**Qué cambia en el producto al encender contratos menores.** Nada en el Radar,
-el listado, la superficie pública, los KPIs ni el clasificador: se guardan
-cerrados, sin plazo, con universo propio y sin etiqueta `tecnologia`. En
-Competencia, los competidores, el análisis de una empresa, las UTE y la pestaña
-Empresas los excluyen (`excluir_contratos_menores_sql`). Sus adjudicaciones sí se
-enlazan al maestro de empresas, así que suman en los movimientos de las
-vigiladas. **Al encender agregadas**, sus convocatorias abiertas entran en el Radar
-como cualquier otra de PLACSP, y las que ya entraban por otra fuente quedan
-marcadas como duplicadas.
+**Qué cambia en el producto al encender contratos menores.** La ficha de un órgano
+enseña aparte, en «Contratos menores», qué empresas trabajan ya con él. Nada en el
+Radar, el listado, la superficie pública ni el clasificador: se guardan cerrados, sin
+plazo, con universo propio y sin etiqueta de tecnología, que ningún paso posterior les
+pone (`UNIVERSOS_SIN_ETIQUETA`). Las consultas sin filtro de universo los apartan una a
+una con `excluir_contratos_menores_sql`: los KPI del Resumen, las exportaciones, la
+búsqueda, Competencia, los movimientos y los avisos de las empresas vigiladas, «Tu
+historial», las referencias sugeridas, los similares, la tasa de anulación, lo que vuelve a
+salir tras quedar desierto, cuándo se espera el concurso siguiente, el nombre de las empresas
+y las muestras de etiquetado. Las alertas no lo necesitan: exigen un expediente abierto o con plazo.
+`tests/test_contratos_menores_fuera.py` prueba una lista escrita a mano: una consulta
+nueva hay que añadirla. Lo que queda: sus adjudicaciones se enlazan al maestro de
+empresas, así que quien solo gana menores tiene ficha, que dice que ahí no se cuentan; y
+quien tenga el identificador de un menor abre la suya. Por el MCP interno se ven todos: el glosario dice cómo apartarlos. **Al encender
+agregadas**, sus
+convocatorias abiertas entran en el Radar como cualquier otra de PLACSP, y las que ya
+entraban por otra fuente quedan marcadas como duplicadas.
 
 **Pliegos de las agregadas.** Ninguna referencia de documento del feed real
 apunta a PLACSP: de 1.057, 544 son de `contractaciopublica.cat` (en la allowlist
@@ -98,9 +112,31 @@ variable a mano, hay que añadirlos allí también: si no, la descarga bajo dema
 de la API los rechaza con «Host no incluido».
 
 **Datos personales en menores.** El adjudicatario de un menor es a menudo una
-persona física: de 241 admitidas, 14 con NIF enmascarado (`***3418**`; esas
-adjudicaciones no se guardan) y 12 con NIF y nombre completos. Antes de encender,
-el propietario decide si se guardan; ver el backlog y
+persona física. Se guarda solo lo de las sociedades: un CIF válido o, sin él, una forma
+societaria en el nombre («S.L.», «S.A.»). Los demás quedan sin nombre ni NIF en ninguna
+tabla, log ni DLQ, con su importe y como «Persona física», si el feed trae un DNI o un
+NIE, o como «Adjudicatario sin identificar». Entre estos van quienes se llaman como sus
+miembros (comunidades de bienes, sociedades civiles, herencias, sociedades colectivas y
+comanditarias: CIF de letra C, D, E o J, u otra si lo dice el nombre), una UTE con algún
+miembro que no sea sociedad, quien figura junto a su representante y la sociedad con alguien
+más en el nombre («ANA RUIZ / ACME SL»). Esto último se lleva alguna marca escrita igual
+(«Acme S.L. - Acme Tecnologías»): cuatro de los 623 de abajo. El título se guarda
+solo si todos los adjudicatarios son sociedades, sin los NIF de persona que traiga; si no,
+es «Contrato menor de tecnología». Ese mismo título fijo lleva el que habla de una
+inscripción o una matrícula, que suele nombrar a quien asiste al curso o al congreso; se
+libran «inscripción registral» y los lectores de matrículas. También lo lleva el que compra
+algo para una persona concreta («tableta para alumna…») o dice qué necesita por su salud o
+para valerse («paciente con nº de expediente…»), aunque no la nombre; los colectivos
+(«alumnado con necesidades educativas») conservan el suyo. Y el que lleva un nombre de persona:
+con tratamiento («D.», «Sra.») o con un nombre de pila de los corrientes y su apellido
+(`_PILA`, en `shared/normalization.py`). Uno poco corriente y sin tratamiento queda, y el de un
+colegio («IES Andrés Laguna») también se tapa. Si una corrección cambia a la sociedad por una persona, se quitan también
+su empresa y los títulos anteriores del historial. El número de expediente no se guarda nunca,
+ni el contacto del anuncio ni la explicación de por qué un lote quedó desierto.
+De los 623 admitidos del 17 al 31 de diciembre de 2026, 97 llevan el título fijo: tres por una
+inscripción, uno por una necesidad, cuatro por el nombre de un sitio y 89 por su adjudicatario
+(entre todos, 31 persona física, 58 sin identificar y un contrato sin ninguno). Se cuentan en
+`placsp_menores_persona_fisica` y `placsp_menores_sin_identificar`. Ver
 [registro-tratamientos.md](../legal/registro-tratamientos.md).
 
 ## Consultas preliminares de mercado (1403)

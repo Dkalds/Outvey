@@ -14,7 +14,12 @@ from db.database import connect, connect_read, now_utc_iso
 from db.repositories.base import rows_to_dicts, typed_rows
 from db.repositories.feedback import FUENTE_REVISION_TI
 from db.repositories.tecnologia_pliego import SENTINELS, SIN_EVIDENCIA_SENTINEL
-from db.sql_fragments import FOLD_TABLE, escape_like, fold_expr
+from db.sql_fragments import (
+    FOLD_TABLE,
+    escape_like,
+    excluir_contratos_menores_sql,
+    fold_expr,
+)
 from observability.logging import get_logger
 
 log = get_logger(__name__)
@@ -366,7 +371,8 @@ class TecnologiasKeywordsRepository:
             fila = c.execute(
                 "SELECT COUNT(*) AS nuevos FROM licitaciones "
                 "WHERE fecha_publicacion >= (CURRENT_DATE - CAST(%s AS INTEGER))::text "
-                "  AND tecnologia IS NULL "
+                # Un contrato menor nunca lleva etiqueta: ninguna keyword lo traería.
+                f"  AND tecnologia IS NULL AND {excluir_contratos_menores_sql('id_externo')} "
                 f"  AND ({fold_expr('titulo')} LIKE %s OR {fold_expr('descripcion')} LIKE %s)",
                 (int(dias), patron, patron),
             ).fetchone()

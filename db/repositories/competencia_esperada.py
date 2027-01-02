@@ -48,6 +48,7 @@ from db.sql_fragments import (
     con_concurrencia_sql,
     cpv4_rango_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     iso_guard,
     organo_normalizado_sql,
     sin_techos_de_marco_sql,
@@ -813,7 +814,8 @@ def historial_propio(
     organización como en :func:`rivales_del_segmento`: por ``empresa_id`` o por
     NIF normalizado. Sin universo analítico ni ventana: es el historial
     completo de la organización, no una muestra de mercado. Un acuerdo marco
-    cuenta como expediente ganado, sin importe.
+    cuenta como expediente ganado, sin importe. Sin contratos menores, que no
+    se ganan en un concurso.
     """
     organo, params_organo = _predicado_organo(segmento)
     cpv = "substr(l.cpv, 1, 4) = %s" if segmento.cpv4 else "FALSE"
@@ -832,7 +834,7 @@ def historial_propio(
         "FROM adjudicaciones a "
         "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
         "LEFT JOIN lotes lo ON lo.id = a.lote_id "
-        f"WHERE {propia} AND a.licitacion_id <> %s "
+        f"WHERE {propia} AND a.licitacion_id <> %s AND {excluir_contratos_menores_sql()} "
         f"  AND {exclude_duplicados_sql('a.licitacion_id')} AND ({organo} OR {cpv}) "
         "ORDER BY a.licitacion_id, a.lote_id, a.importe_adjudicado, a.id"
     )
@@ -909,8 +911,9 @@ def adjudicaciones_propias_desde(
     suma lo adjudicado a la organización en sus lotes del expediente (una
     UTE o dos NIF de la misma organización repiten la fila por lote, así que
     se toma el máximo por lote antes de sumar). Se reconoce a la organización
-    como en :func:`historial_propio`; el órgano sale del maestro cuando está
-    resuelto. Ordenadas por importe: las de más peso acreditan más.
+    como en :func:`historial_propio`, y tampoco van los contratos menores; el
+    órgano sale del maestro cuando está resuelto. Ordenadas por importe: las de
+    más peso acreditan más.
     """
     if not empresa_ids and not nifs:
         return []
@@ -923,6 +926,7 @@ def adjudicaciones_propias_desde(
         f"    AND a.fecha_adjudicacion >= %s AND {iso_guard('a.fecha_adjudicacion')} "
         + ("    AND a.fecha_adjudicacion < %s " if hasta else "")
         + f"    AND {exclude_duplicados_sql('a.licitacion_id')} "
+        f"    AND {excluir_contratos_menores_sql()} "
         "  GROUP BY a.licitacion_id, a.lote_id"
         ") "
         "SELECT p.licitacion_id, "

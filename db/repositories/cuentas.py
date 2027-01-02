@@ -30,6 +30,7 @@ from db.sql_fragments import (
     cortes_publicacion_noticia,
     exclude_duplicados_sql,
     exclude_ted_pendiente_sql,
+    excluir_contratos_menores_sql,
     fecha_fin_origen_sql,
     fecha_fin_sql,
     fold_expr,
@@ -956,7 +957,7 @@ class CuentasRepository:
         Cuenta el corpus entero y no el universo de la ficha: aquí se busca un
         órgano por su nombre, y uno que sólo publica en una fuente regional
         también existe. El número es el que ve el usuario para elegir entre
-        grafías parecidas.
+        grafías parecidas, y no suma los contratos menores.
 
         El primer ``LIKE`` no filtra nada que el segundo deje pasar —el
         patrón llega sin espacios en los bordes, y lo que contiene el nombre
@@ -978,12 +979,13 @@ class CuentasRepository:
                         "FROM ("
                         f"  SELECT {normalizado} AS organo_norm, "
                         "          min(l.organo_contratacion) AS organo_nombre, "
-                        "          COUNT(*) AS expedientes "
+                        "          COUNT(*) FILTER (WHERE "
+                        f"            {excluir_contratos_menores_sql('l.id_externo')}) AS expedientes "
                         "  FROM licitaciones l "
                         f"  WHERE {fold_expr('l.organo_contratacion')} LIKE %s "
                         f"    AND {normalizado} LIKE %s "
                         f"  GROUP BY {normalizado} "
-                        "  ORDER BY COUNT(*) DESC LIMIT %s"
+                        "  ORDER BY expedientes DESC LIMIT %s"
                         ") o "
                         "LEFT JOIN cuenta_organos co "
                         "  ON co.organization_id = %s AND co.organo_norm = o.organo_norm "

@@ -364,10 +364,9 @@ def _filtro_eventos(
         placeholders = ",".join("%s" for _ in tipos)
         clauses.append(f"ev.tipo IN ({placeholders})")
         params.extend(tipos)
-    if filters is not None and not filters.is_empty():
-        lic_where, lic_params = build_licitaciones_where(filters, alias="l")
-        clauses.append(f"({lic_where})")
-        params.extend(lic_params)
+    lic_where, lic_params = build_licitaciones_where(filters or LicitacionesFilters(), alias="l")
+    clauses.append(f"({lic_where})")
+    params.extend(lic_params)
     return " AND ".join(clauses), params
 
 

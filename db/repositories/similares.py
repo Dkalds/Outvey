@@ -16,6 +16,7 @@ from db.sql_fragments import (
     competidor_sql,
     cpv4_rango_sql,
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     organo_normalizado_sql,
     plegar_organo,
 )
@@ -97,6 +98,8 @@ def candidatos_a_predecesor(
         "a.importe_adjudicado IS NOT NULL",
         "l.cpv LIKE %s",
         exclude_duplicados_presentacion_sql("l.id_externo"),
+        # Un contrato menor no es el contrato anterior de una licitación.
+        excluir_contratos_menores_sql("l.id_externo"),
     ]
     params: list[object] = [id_externo, f"{cpv4}%"]
 
@@ -151,7 +154,8 @@ def candidatos_a_similar(
     # recorría la tabla entera. Las columnas anchas, solo de las que quedan.
     comunes = (
         f"{del_cpv} AND l.id_externo <> %s "
-        f"AND {exclude_duplicados_presentacion_sql('l.id_externo')}"
+        f"AND {exclude_duplicados_presentacion_sql('l.id_externo')} "
+        f"AND {excluir_contratos_menores_sql('l.id_externo')}"
     )
     sql = (
         "WITH candidatas AS ("

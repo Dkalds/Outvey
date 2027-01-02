@@ -96,6 +96,12 @@ def test_la_ficha_toma_el_nombre_con_el_que_ya_firma(tmp_db: Any) -> None:
     assert len(_fichas()) == 1
 
 
+def test_los_contratos_menores_no_cambian_el_nombre(tmp_db: Any) -> None:
+    _ganar("EVERIS SPAIN, S.L.U.", EVERIS, "M-0", hace=900)
+    _ganar("TALLERES PRUEBA, S.L.", EVERIS, *(f"placsp_menores:{n}" for n in range(3)))
+    assert _fichas()[EVERIS][0] == "EVERIS SPAIN, S.L.U."
+
+
 def test_sin_nada_que_cambiar_no_escribe(tmp_db: Any) -> None:
     _ganar("EVERIS SPAIN, S.L.U.", EVERIS, "I-0", hace=900)
     _ganar("NTT DATA SPAIN, S.L.U.", EVERIS, "I-1", "I-2", "I-3")

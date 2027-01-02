@@ -51,6 +51,7 @@ from db.search_backend import TS_RANK_NORMALIZATION, TS_RANK_WEIGHTS
 from db.sql_fragments import (
     columna_nucleo_sql,
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     fecha_valida_sql,
     fold_expr,
 )
@@ -294,13 +295,15 @@ def _y(clausulas: Sequence[str]) -> str:
 
 
 def _visibles(ambito: Ambito, alias: str = "l") -> tuple[list[str], list[object]]:
-    """Las cláusulas del ámbito más la que esconde los duplicados marcados.
+    """Las cláusulas del ámbito más las que esconden los duplicados y los contratos menores.
 
     Va aparte de :meth:`Ambito.sql` a propósito: ``Ambito.vacio`` pregunta si el
     usuario acotó algo, y esconder duplicados no es acotar.
     """
     clausulas, valores = ambito.sql(alias)
-    return [*clausulas, exclude_duplicados_presentacion_sql(f"{alias}.id_externo")], valores
+    clave = f"{alias}.id_externo"
+    fuera = [exclude_duplicados_presentacion_sql(clave), excluir_contratos_menores_sql(clave)]
+    return [*clausulas, *fuera], valores
 
 
 def _clave_de_orden(orden: Orden) -> tuple[str, str]:

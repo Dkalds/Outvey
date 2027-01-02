@@ -108,9 +108,10 @@ class TecnologiasMixin(_AgregadosBase):
         que cuenta la segunda subconsulta.
         """
         where, params = _build_where(filters)
+        etiquetadas, _ = _build_where(filters, con_tecnologia=True)
         sql = (
             f"SELECT (SELECT COUNT(*) FROM licitaciones WHERE {where}) AS total, "
-            f"       (SELECT COUNT(*) FROM licitaciones WHERE {where} "
+            f"       (SELECT COUNT(*) FROM licitaciones WHERE {etiquetadas} "
             f"          AND {self._CON_TECNOLOGIA} AND trim(tecnologia) != '') AS clasificadas"
         )
         with connect_read() as c:
@@ -128,7 +129,7 @@ class TecnologiasMixin(_AgregadosBase):
         pueden mapear al mismo label, así que ese re-merge se hace en Python
         sobre el resultado ya agregado (post-procesamiento ligero permitido).
         """
-        where, params = _build_where(filters)
+        where, params = _build_where(filters, con_tecnologia=True)
         sql = (
             "SELECT trim(code) AS code, "
             "       COUNT(*) AS count, "
@@ -145,7 +146,7 @@ class TecnologiasMixin(_AgregadosBase):
     def tecnologias_cross_organo(
         self, filters: LicitacionesFilters, *, top_organos: int, top_techs: int
     ) -> list[TecnologiaOrganoFila]:
-        where, params = _build_where(filters)
+        where, params = _build_where(filters, con_tecnologia=True)
         # C1.2 — la clave del ranking de órganos y el nombre del maestro, elegido
         # una vez por órgano en `top_organos`. El WHERE va en subconsulta porque
         # `organos` también tiene `ccaa` y los predicados no llevan alias.
@@ -179,7 +180,7 @@ class TecnologiasMixin(_AgregadosBase):
     def tecnologias_cross_geo(
         self, filters: LicitacionesFilters, *, top_ccaa: int, top_techs: int
     ) -> list[TecnologiaCcaaFila]:
-        where, params = _build_where(filters)
+        where, params = _build_where(filters, con_tecnologia=True)
         sql = (
             "WITH exploded AS ("
             "  SELECT ccaa, trim(code) AS code "
@@ -204,7 +205,7 @@ class TecnologiasMixin(_AgregadosBase):
     def tecnologias_evolucion(
         self, filters: LicitacionesFilters, *, top_techs: int
     ) -> list[TecnologiaMesFila]:
-        where, params = _build_where(filters)
+        where, params = _build_where(filters, con_tecnologia=True)
         guard = iso_guard("fecha_publicacion")
         sql = (
             "WITH exploded AS ("
@@ -275,7 +276,7 @@ class TecnologiasMixin(_AgregadosBase):
         """
         if not tech_codes:
             return 0, 0.0, 0.0
-        where, params = _build_where(filters)
+        where, params = _build_where(filters, con_tecnologia=True)
         sql = (
             "SELECT COUNT(*) AS n, COALESCE(SUM(l.importe), 0) AS importe_total, "
             "       AVG(l.importe) AS importe_medio "

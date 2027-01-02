@@ -21,6 +21,7 @@ from db.sql_fragments import (
     con_concurrencia_sql,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     fecha_valida_sql,
     importe_select_sql,
     importe_sql,
@@ -204,15 +205,16 @@ class ScoringMixin:
         calculada sobre un puñado de filas. No lo llames directamente desde el
         scoring; el llamante es ``services.analytics.scoring_signals``.
 
-        Sin más filtro que quitar los importes a 0, que son «no informado», y
-        las republicaciones. ``percentile_cont`` interpola linealmente, igual
+        Sin más filtro que quitar los importes a 0, que son «no informado», las
+        republicaciones y los contratos menores. ``percentile_cont`` interpola linealmente, igual
         que ``Series.quantile`` por defecto.
         """
         sql = (
             "SELECT percentile_cont(0.10) WITHIN GROUP (ORDER BY importe), "
             "       percentile_cont(0.90) WITHIN GROUP (ORDER BY importe) "
             "FROM licitaciones WHERE importe > 0 "
-            f"AND {exclude_duplicados_presentacion_sql('id_externo')}"
+            f"AND {exclude_duplicados_presentacion_sql('id_externo')} "
+            f"AND {excluir_contratos_menores_sql('id_externo')}"
         )
         with connect_read() as c:
             row = c.execute(sql).fetchone()

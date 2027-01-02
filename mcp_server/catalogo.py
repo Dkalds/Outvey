@@ -112,7 +112,8 @@ _TABLAS: tuple[tuple[str, Visibilidad, str, str], ...] = (
         _V,
         _LIC,
         "Licitaciones públicas ingeridas (PLACSP y otras fuentes), una fila por fuente y "
-        "expediente: incluye duplicados. Para contar o listar, `licitaciones_unicas`.",
+        "expediente: incluye duplicados y contratos menores. Para contar o listar, "
+        "`licitaciones_unicas` con `fuente <> 'placsp_menores'`.",
     ),
     (
         "adjudicaciones",
@@ -162,7 +163,8 @@ _TABLAS: tuple[tuple[str, Visibilidad, str, str], ...] = (
         _V,
         _LIC,
         "Vista de `licitaciones` ya sin duplicados confirmados: la que hay que usar para "
-        "contar, sumar y listar. Usa los índices de `licitaciones`.",
+        "contar, sumar y listar. Trae los contratos menores, que no son licitaciones: "
+        "`fuente <> 'placsp_menores'` los aparta. Usa los índices de `licitaciones`.",
     ),
     (
         "licitaciones_duplicados",

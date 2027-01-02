@@ -120,10 +120,13 @@ def test_argumentos_fuera_de_rango_se_rechazan(
 
 def test_buscar_licitaciones_encuentra_y_avisa_de_la_cobertura(expedientes: None) -> None:
     res = buscar_licitaciones("sap")
-    # Cubre toda `licitaciones`, incluida la fila sin `tecnologia` asignada.
+    # También la fila sin `tecnologia` asignada.
     assert res["total"] == 2
     assert {r["id_externo"] for r in res["resultados"]} == {ID, "EXP-MCP-SINTEC"}
     assert "ml_tecnologias" in res["aviso"] and "consultar_sql" in res["aviso"]
+    # Lo que no busca, y cómo verlo: también cuando no encuentra nada.
+    assert "fuente = 'placsp_menores'" in res["aviso"]
+    assert "fuente = 'placsp_menores'" in buscar_licitaciones("zurriburri")["aviso"]
     assert all("importe_tipo" in r for r in res["resultados"])
     json.dumps(res)
 

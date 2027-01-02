@@ -14,7 +14,7 @@ from services.normalization import (
     nif_espanol_malformado,
     normalize_nif,
 )
-from shared.normalization import sin_nif
+from shared.normalization import es_sociedad, sin_nif
 
 
 @pytest.mark.parametrize(
@@ -119,3 +119,105 @@ def test_relleno_y_enmascarado_no_identifican_a_nadie(valor: str | None, relleno
 )
 def test_sin_nif_deja_solo_el_nombre(escrito: str, limpio: str) -> None:
     assert sin_nif(escrito) == limpio
+
+
+@pytest.mark.parametrize(
+    ("nombre", "nif", "sociedad"),
+    [
+        # Una comunidad de bienes o una sociedad civil se llama como sus miembros.
+        ("JUAN PEREZ Y ANA RUIZ CB", "E12345674", False),
+        ("JUAN PEREZ Y ANA RUIZ", "ESE12345674", False),
+        ("ANA RUIZ", "J12345674", False),
+        ("ANA RUIZ SCP", "J12345674", False),
+        ("ANA RUIZ Y CIA SRC", "C12345674", False),
+        ("JUAN PEREZ Y ANA RUIZ S.C.", None, False),
+        ("JUAN PEREZ Y ANA RUIZ, C.B.", None, False),
+        ("Juan Pérez y Ana Ruiz, Sociedad Civil Particular", "***1234**", False),
+        # También las hay con CIF de letra G, y entonces lo dice el nombre.
+        ("PEREZ Y RUIZ COMUNIDAD DE BIENES", "G12345674", False),
+        ("PEREZ Y RUIZ, C.B.", "G12345674", False),
+        ("PEREZ Y RUIZ S.C.P.", "G12345674", False),
+        ("Comunidad de Bienes Pérez y Ruiz", "G12345674", False),
+        ("C.B. PEREZ RUIZ", "G12345674", False),
+        ("Sociedad Civil Pérez y Ruiz", "G12345674", False),
+        ("HEREDEROS DE ANA RUIZ LOPEZ", "G12345674", False),
+        ("HDROS. DE ANA RUIZ LOPEZ", "G12345674", False),
+        ("HERENCIA YACENTE ANA RUIZ LOPEZ", "G12345674", False),
+        # Con A, B o F es una S.A., una S.L. o una cooperativa, diga lo que diga el nombre.
+        ("CONSULTORIA S.C.", "B12345674", True),
+        ("S.C. del Campo Acme", "F12345674", True),
+        ("HEREDEROS DE RUIZ SL", "B12345674", True),
+        # Salvo que junto a la del CIF vaya alguien más.
+        ("ANA RUIZ / ACME SL", "B12345674", False),
+        ("ACME, S.L. - Ana Ruiz López", "B12345674", False),
+        ("ANA RUIZ; ACME COOP", "F12345674", False),
+        ("Ana Ruiz + ACME S.A.", "A58431057", False),
+        ("ACME, S.L (ANA R. LOPEZ)", "B12345674", False),
+        ("ACME, S.L. (GRUPO BETA HOLDING)", "B12345674", True),
+        ("ACME, S.L. / BETA S.A.", "B12345674", True),
+        ("ACME SERVICIOS; S.L.", "B12345674", True),
+        ("Técnicos Inventados S.A.U. \u2013 TEINSA", "A58431057", True),
+        ("PROYECTOS Y SERVICIOS, OBRAS & T-SISTEMAS S.L.", "B12345674", True),
+        # «Sá», «Sas», «Sau» y «Ute» también son de persona, y un NIF extranjero no lo aclara.
+        ("JOSE DE SA", "***1234**", False),
+        ("José de Sá", None, False),
+        ("José Sá", "PT123456789", False),
+        ("SOPRA SA", "FR12345678901", False),
+        ("NARCIS SAU", "12345678", False),
+        ("SCHMIDT, UTE", "0", False),
+        ("SCHMIDT UTE", "DE123456789", False),  # pragma: allowlist secret
+        ("SCHMIDT U.T.E.", None, False),
+        # El CIF con el control mal tampoco, sin puntos.
+        ("ACME SA", "A58431050", False),
+        ("ANA RUIZ S.L.", "12345678Z", False),
+        ("ACME SA", "A58431057", True),
+        ("ACME S.A.", "***1234**", True),
+        ("ACME S.A.", "A58431050", True),
+        ("ACME SL", "***1234**", True),
+        ("Amazon EU SARL", "LU20260743", True),
+        # Una UTE lo es si todos sus miembros llevan su forma.
+        ("UTE JUAN PEREZ GARCIA - ANA RUIZ LOPEZ", None, False),
+        ("UTE JUAN PEREZ GARCIA - ANA RUIZ LOPEZ", "U67792143", False),
+        ("UTE JUAN PEREZ GARCIA - ANA RUIZ LOPEZ", "B12345674", False),
+        ("JUAN PEREZ GARCIA - ANA RUIZ LOPEZ", "U67792143", False),
+        ("UTE JUAN PEREZ-ACME SL", "U67792143", False),
+        ("UTE ACME SL, JUAN PEREZ GARCIA", "U67792143", False),
+        ("UTE JOAN PEREZ I ACME SL", "U67792143", False),
+        ("UTE ACME S.L. - BETA S.A. (ANA RUIZ LOPEZ)", "U67792143", False),
+        ("UTE", "U67792143", False),
+        ("UNION TEMPORAL DE EMPRESAS ANA RUIZ LOPEZ - ACME SL", None, False),
+        ("Unión Temporal de Empresas Ana Ruiz López - ACME SL", "B12345674", False),
+        ("ANA RUIZ LOPEZ - ACME SL, UNION TEMPORAL", "U67792143", False),
+        ("Unión Temporal de Empresas ACME SL - BETA, S.A.", None, True),
+        ("ACME S.L. - BETA S.L. UNION TEMPORAL DE EMPRESAS", "U67792143", True),
+        # Acabar en forma societaria no basta si nombra a alguien más.
+        ("ANA RUIZ LOPEZ Y ACME SL", None, False),
+        ("ANA RUIZ LOPEZ, ACME SL", "***1234**", False),
+        ("ANA RUIZ LOPEZ,ACME SL", "***1234**", False),
+        ("ANA RUIZ LOPEZ / ACME SL", None, False),
+        ("ANA RUIZ LOPEZ-ACME, S.L.", None, False),
+        ("ACME SL, ANA RUIZ LOPEZ", None, False),
+        ("PÉREZ Y RUIZ SL", None, False),
+        ("ACME SL Y BETA, S.A.", None, True),
+        ("ANA RUIZ LOPEZ, EN REPRESENTACION DE ACME S.L.", "***1234**", False),
+        ("Ana Ruiz López en representación de ACME S.L.", None, False),
+        ("ANA RUIZ LOPEZ EN NOMBRE DE ACME SL", "B12345674", False),
+        ("ACME SL representada por Ana Ruiz López", "B12345674", False),
+        ("ANA RUIZ LOPEZ Y COMPAÑIA", None, False),
+        ("UTE ACME, S.L. - BETA, S.A.", "U67792143", True),
+        ("UTE ACME S.L. - BETA S.L.U.", None, True),
+        ("ACME S.L. - BETA S.L.U.", "U67792143", True),
+        ("UTECO SL", None, True),
+        ("ACME, S.A.U.", None, True),
+        ("ACME S. COOP.", None, True),
+        ("ACME SCCL", "***1234**", True),
+        ("Acme GmbH", None, True),
+        ("Acme, B.V.", None, True),
+        ("Acme, A/S", None, True),
+        ("Asociación Acme", "G12345674", True),
+        ("Ana Ruiz", None, False),
+        (None, None, False),
+    ],
+)
+def test_es_sociedad_ante_la_duda_no(nombre: str | None, nif: str | None, sociedad: bool) -> None:
+    assert es_sociedad(nombre, nif) is sociedad

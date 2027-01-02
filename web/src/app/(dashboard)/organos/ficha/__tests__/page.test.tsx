@@ -230,6 +230,41 @@ describe("los próximos doce meses", () => {
   });
 });
 
+describe("los contratos menores", () => {
+  const panel = () => within(screen.getByRole("region", { name: "Contratos menores" }));
+
+  it("van aparte, rotulados, con las empresas que ya trabajan ahí", async () => {
+    pintar(deCuenta);
+    await titulo("Aena");
+    expect(panel().getByText(/^6 contratos de tecnología .* No suman en las cifras de arriba/)).toBeInTheDocument();
+    expect(panel().getByRole("link", { name: "Consultora Ejemplo SA" })).toHaveAttribute(
+      "href",
+      "/competencia/empresa/4410",
+    );
+    expect(panel().queryByRole("link", { name: /Estudio Web/ })).toBeNull();
+    expect(panel().getByText(/^2 contratos, .* de personas físicas/)).toBeInTheDocument();
+  });
+
+  it("si hay más empresas de las que caben, las enseña al pedirlo y dice cuántas faltan", async () => {
+    const base = ficha.menores.proveedores[0];
+    ficha.menores.proveedores = Array.from({ length: 50 }, (_, i) => ({ ...base, empresa_id: i + 1 }));
+    ficha.menores.total_proveedores = 619;
+    pintar(deCuenta);
+    await titulo("Aena");
+    expect(panel().getAllByRole("link")).toHaveLength(8);
+    fireEvent.click(panel().getByRole("button", { name: "Ver 42 más" }));
+    expect(panel().getAllByRole("link")).toHaveLength(50);
+    expect(panel().getByText("Se ven las 50 empresas con más importe, de 619.")).toBeInTheDocument();
+  });
+
+  it("sin ninguno no sale el panel: no es que no haya, es que no se conocen", async () => {
+    ficha.menores = { ...ficha.menores, contratos: 0, proveedores: [], total_proveedores: 0, sin_nombre_contratos: 0 };
+    pintar(deCuenta);
+    await titulo("Aena");
+    expect(screen.queryByRole("region", { name: "Contratos menores" })).toBeNull();
+  });
+});
+
 describe("tu equipo", () => {
   const equipo = () => within(screen.getByRole("region", { name: "Tu equipo" }));
 

@@ -1258,7 +1258,7 @@
     },
     "PLACSP_MENORES_ATOM_URL": {
       "alias": "None",
-      "default": "''",
+      "default": "'https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_1143/contratosMenoresPerfilesContratantes.atom'",
       "default_factory": "None",
       "metadata": "[]",
       "tipo": "<class 'str'>",

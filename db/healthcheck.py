@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from db.connection import en_transaccion as en_transaccion
 from db.connection import fila_obligatoria
 from db.database import connect_read, estimar_filas
+from shared.normalization import ADJUDICATARIOS_SIN_NOMBRE
 
 if TYPE_CHECKING:
     from db.connection import _PgConnAdapter
@@ -71,12 +72,16 @@ def dlq_sin_resolver(c: _PgConnAdapter) -> tuple[int, int]:
 
 
 def adjudicaciones_enlazadas(c: _PgConnAdapter) -> tuple[int, int]:
-    """``(total, con_empresa)`` de ``adjudicaciones``: un recorrido completo de la tabla."""
+    """``(total, con_empresa)`` de ``adjudicaciones``: un recorrido completo de la tabla.
+
+    Sin las que se guardan sin nombre («Persona física»): no se enlazan nunca.
+    """
     total, enlazadas = fila_obligatoria(
         c.execute(
             "SELECT COUNT(*), "
             "SUM(CASE WHEN empresa_id IS NOT NULL THEN 1 ELSE 0 END) "
-            "FROM adjudicaciones"
+            "FROM adjudicaciones WHERE nombre <> ALL(%s)",
+            (list(ADJUDICATARIOS_SIN_NOMBRE),),
         )
     )
     return int(total or 0), int(enlazadas or 0)

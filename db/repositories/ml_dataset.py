@@ -73,7 +73,7 @@ from db.sql_fragments import (
     TECHNOLOGY_OBSERVED_SQL,
     TOLERANCIA_SOBRECOSTE,
     UNIVERSO_NEGATIVOS_SEMBRADOS,
-    UNIVERSOS_RETIRADOS,
+    UNIVERSOS_SIN_ETIQUETA,
     UNIVERSOS_TECNOLOGICOS,
     exclude_duplicados_sql,
     fecha_referencia_abierta_sql,
@@ -1227,7 +1227,7 @@ def filas_pendientes_ml_tecnologias(
     :func:`guardar_scores_tecnologia`, así que no vuelve a salir aquí.
 
     Con ``licitacion_ids`` devuelve exactamente esas, puntuadas o no; sin ellos,
-    nunca las retiradas del radar (``UNIVERSOS_RETIRADOS``).
+    nunca las que no se etiquetan (``UNIVERSOS_SIN_ETIQUETA``).
     ``after_id`` y ``limit`` permiten leer por cursor (``id_externo > %s
     ORDER BY id_externo LIMIT %s``) desde :func:`iter_filas_pendientes_ml_tecnologias`.
     """
@@ -1238,7 +1238,7 @@ def filas_pendientes_ml_tecnologias(
         params.append(list(licitacion_ids))
     else:
         clausulas.append("(analysis_universe IS NULL OR analysis_universe <> ALL(%s))")
-        params.append(list(UNIVERSOS_RETIRADOS))
+        params.append(list(UNIVERSOS_SIN_ETIQUETA))
         if not force:
             clausulas.append("ml_proba_max IS NULL")
     if after_id is not None:

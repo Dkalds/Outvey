@@ -78,7 +78,7 @@ def test_clave_placsp_rechaza_lo_que_pisaria(prefijo: str, organo: str, expedien
     "id_externo",
     [
         _EXPEDIENTE,  # PLACSP con la clave vieja
-        "placsp_menores:123:EXP",
+        "placsp_menores:20774386",
         "pscp:38d06b2c-6449-44f1-b47f-60ef10cc0ff6:2026/18",
         "ted:533989-2026",
         "placsp:sin-segundo-separador",
@@ -96,7 +96,7 @@ _NATURAL = {
     # El expediente con ':' se recupera entero con la clave nueva y con la vieja no.
     f"placsp:{_ORGANO_A}:RSC: 2019-00078": "RSC: 2019-00078",
     "RSC: 2019-00078": " 2019-00078",
-    f"placsp_menores:{_ORGANO_A}:{_EXPEDIENTE}": f"{_ORGANO_A}:{_EXPEDIENTE}",
+    "placsp_menores:20774386": "20774386",
     "pscp:38d06b2c-6449-44f1-b47f-60ef10cc0ff6:2026/18": "2026/18",
     "pscp:38d06b2c-6449-44f1-b47f-60ef10cc0ff6": "38d06b2c-6449-44f1-b47f-60ef10cc0ff6",
     "pscp:CTTI-2026-1": "CTTI-2026-1",
