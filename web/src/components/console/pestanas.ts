@@ -17,7 +17,8 @@ export function clasePestana(on: boolean): string {
     "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-tf-meta font-medium transition-colors md:h-7",
     "disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-none",
     on
-      ? "border-primary-line bg-accent text-accent-foreground"
+      ? // El borde, entero: a un 30 % daba 2,2:1, y es lo que dice cuál está elegida.
+        "border-primary bg-accent text-accent-foreground"
       : "border-transparent text-muted-foreground hover:text-foreground",
   );
 }

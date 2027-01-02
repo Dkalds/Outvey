@@ -69,6 +69,8 @@ export function TablaEnPlazo({
   onAbrir,
   onMarcar,
   onMarcarVarias,
+  todasMarcadas,
+  onAlternarTodas,
   onEnfocar,
   columnas,
   conFicha,
@@ -76,6 +78,9 @@ export function TablaEnPlazo({
   perfiles,
   esperando,
 }: PropsLista & {
+  /** Marcadas todas las que se ven. */
+  todasMarcadas: boolean;
+  onAlternarTodas: () => void;
   onEnfocar: (indice: number) => void;
   columnas: readonly Columna[];
   /** La ficha está al lado: menos columnas y más estrechas. */
@@ -116,8 +121,8 @@ export function TablaEnPlazo({
         fuera={fuera}
         perfiles={perfiles}
         abierta={detailId ? mesa.todas.find((fila) => fila.id === detailId) : undefined}
-        marcadas={visibles.length > 0 && visibles.every((fila) => marcadas.has(fila.id))}
-        onMarcarTodas={() => onMarcarVarias(visibles.map((fila) => fila.id))}
+        marcadas={todasMarcadas}
+        onMarcarTodas={onAlternarTodas}
       />
       {esperando && <FilasPorVenir columnas={columnas} fuera={fuera} compacta={compacta} />}
       {lista.tramos.map((tramo) => (

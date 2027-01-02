@@ -3,27 +3,34 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
+import { useAnnounce } from "@/components/live-region";
 import { useModoInspector } from "../../radar/_hooks/use-media-query";
 import { enfocarCursor } from "../_lib/foco";
 import { PARAMETRO_FICHA } from "../_lib/prefetch";
 import { useFichaCompleta } from "./use-ficha-completa";
 import { useTriajeResumen } from "./use-triaje-resumen";
 
-/** Al entrar en la ficha o salir de ella se quita lo que tenía el foco: sin esto se queda en `body`. */
+/** Al entrar en la ficha o salir de ella se quita lo que tenía el foco: sin esto se queda en `body`. Y se dice cuándo se abre al lado. */
 function useFocoDeLaFicha(ahora: { modo: string; detailId: string | null; completa: boolean }) {
   const { modo, detailId, completa } = ahora;
   const antes = useRef(ahora);
+  const anunciar = useAnnounce();
   useEffect(() => {
     const previo = antes.current;
     antes.current = { modo, detailId, completa };
     // Al cargar la página el modo pasa del que supone el servidor al de verdad: ahí no se ha salido de nada.
-    if (previo.modo !== modo || document.activeElement !== document.body) return;
+    if (previo.modo !== modo) return;
+    // Al lado de la tabla no se lleva el foco, para seguir recorriéndola: quien no la ve tiene que saber que está.
+    if (modo === "anclado" && detailId && !previo.detailId && !completa) {
+      anunciar("Ficha abierta al lado. Intro entra en ella y Esc la cierra.");
+    }
+    if (document.activeElement !== document.body) return;
     if (completa && !previo.completa) {
       document.querySelector<HTMLElement>("[data-ficha-completa]")?.focus({ preventScroll: true });
     } else if ((previo.detailId && !detailId) || (previo.completa && !completa)) {
       enfocarCursor({ preventScroll: true });
     }
-  }, [modo, detailId, completa]);
+  }, [modo, detailId, completa, anunciar]);
 }
 
 /** La licitación abierta y cómo se entra y se sale de ella. Lo pinta `DetalleEspacio`. */

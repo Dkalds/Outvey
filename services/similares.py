@@ -41,27 +41,31 @@ log = get_logger(__name__)
 #: Cómo se ordenaron los candidatos.
 Metodo = Literal["embedding", "fts"]
 
-#: Solapamiento mínimo de términos para que dos objetos de contrato se
-#: consideren el mismo trabajo, cuando no hay embeddings.
+#: Solapamiento mínimo de términos entre dos títulos para proponer un
+#: **predecesor**, cuando no hay embeddings.
 #:
-#: 0,35 y no más: los objetos de contrato repiten mucha palabra administrativa
-#: («servicio», «suministro», «mantenimiento») y un listón alto dejaría fuera
-#: renovaciones reales cuyo título cambió de redacción entre convocatorias.
-UMBRAL_SOLAPE_FTS = 0.35
+#: Calibrado leyendo pares de producción (900 expedientes del CPV 72): desde 0,7
+#: casi todos eran el mismo contrato; de 0,6 a 0,7, la mitad, porque el nombre del
+#: comprador y el relleno ya suman eso.
+#:
+#: shortcut: dos contratos que solo cambian en el nombre del producto pasan
+#: (0,88 «SOLARHUB» / «OPTE»); si molesta, pesar cada término por lo raro que es.
+UMBRAL_SOLAPE_FTS = 0.7
 
 #: Similitud mínima del embedding para proponer un **predecesor**.
 #:
 #: Más alto que el de similares porque la afirmación es más fuerte: proponer un
 #: incumbente equivocado hace que alguien prepare su oferta contra un competidor
-#: que no existe.
+#: que no existe. No está calibrado entre títulos: producción no usa embeddings aquí.
 UMBRAL_PREDECESOR = 0.72
 
 #: Parecido mínimo de título para un **posible** anterior, que se enseña sin confirmar.
-#: Medido con 2.500 anuncios abiertos: desde 0,5 casi todos lo son; entre 0,2 y 0,35, pocos,
-#: pero ahí están los que cambiaron de título.
+#: Leídos los más parecidos de 711 anuncios abiertos: desde 0,5 (25), casi todos lo son; entre
+#: 0,2 y 0,5 (51), uno de cada diez, pero ahí están los que cambiaron de título.
 UMBRAL_POSIBLE_ANTERIOR = 0.2
 
-_PALABRA = re.compile(r"[a-záéíóúñü0-9]{4,}", re.IGNORECASE)
+#: Desde dos letras: en «aplicación SAP» y «aplicación GIS», la sigla es lo que cambia.
+_PALABRA = re.compile(r"[a-záéíóúñü0-9]{2,}", re.IGNORECASE)
 
 #: Palabras que aparecen en casi todo objeto de contrato público y por tanto no
 #: distinguen nada. Sin quitarlas, «servicio de mantenimiento» se parece a
@@ -85,6 +89,10 @@ _VACIAS = frozenset(
         "expediente",
         "lote",
         "lotes",
+        # Artículos y preposiciones, también en catalán y gallego.
+        *("al", "con", "de", "del", "el", "en", "la", "las", "lo", "los"),
+        *("por", "que", "se", "su", "sus", "un", "una"),
+        *("amb", "dels", "els", "les", "per", "da", "das", "do", "dos", "na", "no"),
     }
 )
 
@@ -232,7 +240,6 @@ class ExpedienteDePartida(TypedDict):
 
     id_externo: str
     titulo: str
-    descripcion: str | None
     organo_id: int | None
     organo_contratacion: str | None
     cpv: str | None
@@ -242,14 +249,13 @@ class ExpedienteDePartida(TypedDict):
 def predecesor_de(objetivo: ExpedienteDePartida) -> Predecesor:
     """El contrato anterior del mismo objeto, del mismo órgano, si lo hay.
 
-    ``objetivo`` es la fila del expediente: ``id_externo``, ``titulo``,
-    ``descripcion``, ``organo_id``, ``organo_contratacion``, ``cpv`` y
-    ``fecha_publicacion``. Separada de :func:`buscar` porque la competencia
-    esperada de la ficha (``services/competitive/competencia_esperada.py``) solo
-    necesita esta mitad, y la otra —ordenar cien similares de cualquier
-    órgano— es la cara.
+    Compara título con título: con la descripción del expediente por medio, que el
+    anterior no aporta, dos títulos idénticos podían no llegar al umbral.
+
+    Separada de :func:`buscar` porque la competencia esperada de la ficha
+    (``services/competitive/competencia_esperada.py``) solo necesita esta mitad, y
+    la otra —ordenar cien similares de cualquier órgano— es la cara.
     """
-    texto = " ".join(str(objetivo.get(campo) or "") for campo in ("titulo", "descripcion")).strip()
     previos = repo.candidatos_a_predecesor(
         id_externo=str(objetivo["id_externo"]),
         organo_id=objetivo.get("organo_id"),
@@ -257,7 +263,7 @@ def predecesor_de(objetivo: ExpedienteDePartida) -> Predecesor:
         cpv4=_cpv4(objetivo.get("cpv")),
         antes_de=objetivo.get("fecha_publicacion"),
     )
-    puntuados, metodo = _ordenar(texto, previos)
+    puntuados, metodo = _ordenar(str(objetivo.get("titulo") or ""), previos)
     candidato: Candidato | None = None
     if puntuados:
         mejor, score = puntuados[0]

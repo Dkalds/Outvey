@@ -161,8 +161,9 @@ for (const [como, volverAPedir] of [
   });
 }
 
-// El titular dice los filtros y «Quitar todos» aparece con el primero: si algo saltara de línea, la tabla bajaría.
-for (const ancho of [768, 1130, 1280]) {
+// El titular dice los filtros, y «Quitar todos» y «Avísame» salen con el primero: si algo saltara de línea, la tabla
+// bajaría. A 1250 px es donde menos sobra: los mandos acaban de ganar su nombre.
+for (const ancho of [768, 1130, 1250, 1280]) {
   test(`a ${ancho} px, poner filtros no mueve la tabla`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 800 });
     const alto = async (consulta: string, dice: RegExp) => {

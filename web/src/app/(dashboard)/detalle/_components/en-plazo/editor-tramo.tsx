@@ -1,18 +1,27 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { InputImporte } from "@/components/ui/input-importe";
 import { useValorDiferido } from "@/hooks/use-valor-diferido";
+import { toast } from "@/lib/toast";
 import { cn, formatNumber } from "@/lib/utils";
 import { atajosDe } from "../../_lib/en-plazo/atajos";
 import { ladoVacio, MAGNITUD } from "../../_lib/en-plazo/catalogo";
 import type { Unidad } from "../../_lib/en-plazo/columna";
-import { conSinDato, conTramo, diaDeNumero, diaNumero, pasa, type Magnitud } from "../../_lib/en-plazo/filtros";
+import {
+  conSinDato,
+  conTramo,
+  diaDeNumero,
+  diaNumero,
+  pasa,
+  type Magnitud,
+  type Tramo,
+} from "../../_lib/en-plazo/filtros";
 import { importeDicho } from "../../_lib/en-plazo/frase-cifras";
-import { minuscula } from "../../_lib/en-plazo/titular";
+import { enFrase, minuscula } from "../../_lib/en-plazo/titular";
 import type { Mesa } from "../../_hooks/use-mesa";
 import { CAMPO_DE_MENU } from "./columnas";
 import { PerfilTramo } from "./perfil-tramo";
@@ -127,6 +136,64 @@ function Extremo({
   );
 }
 
+const alReves = ([desde, hasta]: Tramo) => desde != null && hasta != null && desde > hasta;
+
+/** «Desde» y «Hasta». Al revés no se aplican, que dejarían la lista vacía: esperan a que se corrija uno. */
+function Extremos({ mesa, m }: { mesa: Mesa; m: Magnitud }) {
+  const { estado, filtrar } = mesa;
+  const puesto = estado.filtros.tramos[m];
+  const [pendiente, setPendiente] = useState<{ tramo: Tramo; sobre: string } | null>(null);
+  // Si el filtro cambia por otro lado (un atajo, quitarlo), lo que esperaba ya no cuenta, ni aunque vuelva a ser el de antes.
+  const caducado = pendiente != null && pendiente.sobre !== puesto.join();
+  if (caducado) setPendiente(null);
+  const tramo = pendiente && !caducado ? pendiente.tramo : puesto;
+  const [desde, hasta] = tramo;
+  // También lo que se aplica al cerrar el menú, cuando ya no se vuelve a pintar.
+  const ultimo = useRef(tramo);
+  const poner = (nuevo: Tramo) => {
+    ultimo.current = nuevo;
+    setPendiente(alReves(nuevo) ? { tramo: nuevo, sobre: puesto.join() } : null);
+    if (!alReves(nuevo)) filtrar(conTramo(estado.filtros, m, nuevo));
+  };
+  const porque = `«Desde» es ${MAGNITUD[m].unidad === "dia" ? "posterior a" : "mayor que"} «Hasta».`;
+  useEffect(() => {
+    ultimo.current = tramo;
+  });
+  const alCerrar = useEffectEvent(() => {
+    // Uno al revés que ya venía puesto, de un enlace, sí está aplicado.
+    if (!alReves(ultimo.current) || ultimo.current.join() === puesto.join()) return;
+    toast.info(`No se ha aplicado el rango de ${enFrase(m)}`, { description: porque });
+  });
+  // En otra tarea: al cerrar, los dos extremos aplican después lo que tuvieran a medio escribir.
+  useEffect(() => () => queueMicrotask(() => alCerrar()), []);
+  const caja = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={caja}>
+      <div className="flex gap-2">
+        <Extremo m={m} rotulo="Desde" mesa={mesa} valor={desde} onCambiar={(v) => poner([v, hasta])} />
+        <Extremo m={m} rotulo="Hasta" mesa={mesa} valor={hasta} onCambiar={(v) => poner([desde, v])} />
+      </div>
+      {alReves(tramo) && (
+        <p role="alert" className="text-tf-micro text-destructive mt-1">
+          {porque}{" "}
+          <Button
+            size="xs"
+            variant="link"
+            className="max-md:diana-tactil h-auto p-0"
+            onClick={() => {
+              // El aviso se va con su botón: sin esto el foco se iría con él.
+              caja.current?.querySelector("input")?.focus();
+              poner([hasta, desde]);
+            }}
+          >
+            Cambiarlos de sitio
+          </Button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Acotar una columna de cifras o fechas: arrastrando el reparto, con un atajo o escribiendo los extremos. */
 export function EditorTramo({ mesa, m, className }: { mesa: Mesa; m: Magnitud; className?: string }) {
   const { filas, estado, filtros, hoy, filtrar } = mesa;
@@ -156,22 +223,7 @@ export function EditorTramo({ mesa, m, className }: { mesa: Mesa; m: Magnitud; c
         })}
       </div>
       {/* Con `key`: lo que queda por aplicar en una columna no puede pasar a la siguiente. */}
-      <div key={m} className="flex gap-2">
-        <Extremo
-          m={m}
-          rotulo="Desde"
-          mesa={mesa}
-          valor={desde}
-          onCambiar={(v) => filtrar(conTramo(estado.filtros, m, [v, hasta]))}
-        />
-        <Extremo
-          m={m}
-          rotulo="Hasta"
-          mesa={mesa}
-          valor={hasta}
-          onCambiar={(v) => filtrar(conTramo(estado.filtros, m, [desde, v]))}
-        />
-      </div>
+      <Extremos key={m} mesa={mesa} m={m} />
       {(sinDato > 0 || conservar) && (
         <label className="text-tf-meta flex cursor-pointer items-center gap-2">
           <Checkbox checked={conservar} onCheckedChange={(si) => filtrar(conSinDato(estado.filtros, m, si))} />

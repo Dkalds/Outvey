@@ -11,10 +11,11 @@ interface VistaTramo {
   m: Magnitud;
   tramo: Tramo;
 }
+type Mirada = Pick<Estado, "orden" | "columnas">;
 /** La que además se mira de otra manera: con su orden y sus columnas. */
 interface VistaMarcos {
   nombre: string;
-  mirada: Pick<Estado, "orden" | "columnas">;
+  mirada: Mirada;
 }
 export type VistaFija = VistaTramo | VistaMarcos;
 
@@ -23,12 +24,17 @@ const GRANDES: VistaFija = { nombre: "De 1 M € o más", m: "importe", tramo: [
 /** Un buen Score, de más a menos exigente: se ofrece el primero que cumple alguna. */
 const SCORES = [75, 60, 50];
 
-const deMarcos = (cifras: readonly Columna[]): readonly Columna[] => ["sistema", ...cifras, "cierre", "score"];
-const CON_ENLACE: readonly Columna[] = ["basados", "basados_organo"];
-const SIN_ENLACE: readonly Columna[] = ["basados_organo"];
+/** Cómo se miran los marcos y SDA: por lo que generan, que los demás contratos no tienen. */
+const miradaDe = (...cifras: readonly Columna[]): Mirada => ({
+  orden: cifras.map((por) => ({ por, desc: true })),
+  columnas: ["sistema", ...cifras, "cierre", "score"],
+});
+const CON_ENLACE = miradaDe("basados", "basados_organo");
+const SIN_ENLACE = miradaDe("basados_organo");
+const MIRADAS = [CON_ENLACE, SIN_ENLACE];
 /** Las columnas que pone «Marcos y SDA», y las que se quedan en una tableta, por prioridad. */
 export const DE_MARCOS: { columnas: readonly (readonly Columna[])[]; enTableta: readonly Columna[] } = {
-  columnas: [deMarcos(CON_ENLACE), deMarcos(SIN_ENLACE)],
+  columnas: MIRADAS.map(({ columnas }) => columnas),
   enTableta: ["cierre", "score", "basados_organo"],
 };
 
@@ -37,13 +43,7 @@ function vistaMarcos(todas: readonly Fila[]): VistaMarcos[] {
   const marcos = todas.filter(({ lic }) => lic.sistema_contratacion === "marco" || lic.sistema_contratacion === "sda");
   if (!marcos.length) return [];
   // Casi ninguna fuente enlaza el contrato con su marco: sin ninguno enlazado, la columna iría vacía entera.
-  const cifras = marcos.some(({ lic }) => lic.negocio_enlazado) ? CON_ENLACE : SIN_ENLACE;
-  return [
-    {
-      nombre: "Marcos y SDA",
-      mirada: { orden: cifras.map((por) => ({ por, desc: true })), columnas: deMarcos(cifras) },
-    },
-  ];
+  return [{ nombre: "Marcos y SDA", mirada: marcos.some(({ lic }) => lic.negocio_enlazado) ? CON_ENLACE : SIN_ENLACE }];
 }
 
 /**
@@ -94,20 +94,29 @@ export function vistaSobre(vista: VistaFija, filtros: Filtros): { puesta: boolea
   return { puesta, con, deja: puesta ? sin : con };
 }
 
+const deSistemas = ({ cortes }: Filtros) => cortes.sistema.si.some((valor) => valor === "marco" || valor === "sda");
+
 /**
- * Lo que cambia pulsarla. Al quitarla, el orden que puso vuelve al de entrada, y las columnas, a las
- * recordadas o a las de entrada: lo que hubiera antes se pierde, y «Deshacer» lo recupera. Si se han
- * tocado, se quedan.
+ * Lo que cambia poner estos filtros. Si se va el de «Marcos y SDA», se pulse donde se pulse, el orden
+ * que puso vuelve al de entrada, y las columnas, a las recordadas o a las de entrada: las demás no
+ * llevan esas cifras. Lo que hubiera antes lo recupera «Deshacer». Si se han tocado, se quedan.
  */
-export function alPulsarVista(vista: VistaFija, estado: Estado, recordadas: ColumnasRecordadas = {}): Partial<Estado> {
-  const { puesta, deja: filtros } = vistaSobre(vista, estado.filtros);
-  if (!("mirada" in vista)) return { filtros };
-  const { orden, columnas } = vista.mirada;
-  if (!puesta) return { filtros, orden, columnas };
-  const deEntrada = leerEstado((param) => (param === "plazo" ? estado.plazo : null), recordadas);
+export function alFiltrar(
+  filtros: Filtros,
+  { plazo, filtros: previos, orden, columnas }: Estado,
+  recordadas: ColumnasRecordadas = {},
+): Partial<Estado> {
+  if (!deSistemas(previos) || deSistemas(filtros)) return { filtros };
+  const deEntrada = leerEstado((param) => (param === "plazo" ? plazo : null), recordadas);
   return {
     filtros,
-    orden: mismoOrden(estado.orden, orden) ? deEntrada.orden : estado.orden,
-    columnas: estado.columnas.join() === columnas.join() ? deEntrada.columnas : estado.columnas,
+    ...(MIRADAS.some((mirada) => mismoOrden(orden, mirada.orden)) && { orden: deEntrada.orden }),
+    ...(MIRADAS.some((mirada) => columnas.join() === mirada.columnas.join()) && { columnas: deEntrada.columnas }),
   };
+}
+
+/** Lo que cambia pulsarla: sus filtros y, si la tiene, su manera de mirarlos. */
+export function alPulsarVista(vista: VistaFija, estado: Estado, recordadas?: ColumnasRecordadas): Partial<Estado> {
+  const { puesta, deja: filtros } = vistaSobre(vista, estado.filtros);
+  return "mirada" in vista && !puesta ? { filtros, ...vista.mirada } : alFiltrar(filtros, estado, recordadas);
 }

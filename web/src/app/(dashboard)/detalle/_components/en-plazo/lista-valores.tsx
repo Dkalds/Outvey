@@ -22,7 +22,7 @@ const LARGO = 24;
 
 /**
  * Todos los valores de una columna, para elegir los que se quieren dentro y los que no.
- * El orden es el del total y no cambia al marcar: el siguiente sigue donde estaba.
+ * El orden no cambia al marcar (`valoresDe`): el siguiente sigue donde estaba.
  */
 export function ListaValores({ mesa, d, className }: { mesa: Mesa; d: Dimension; className?: string }) {
   const { todas, casan, filtros, rotulo, filtrar, estado } = mesa;

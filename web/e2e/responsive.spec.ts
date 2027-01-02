@@ -126,6 +126,26 @@ async function expectUtilidadesALaVista(page: import("@playwright/test").Page) {
   }).toPass({ timeout: 10_000 });
 }
 
+/** En una tableta, de pie o tumbada, y en un portátil pequeño, la tabla de Licitaciones no se desplaza de lado con sus columnas de entrada. */
+function laTablaDeLicitacionesCabe() {
+  for (const [plazo, ordena] of [
+    ["abiertas", "Score"],
+    ["cerradas", "Cierre"],
+    ["todas", "Publicación"],
+  ]) {
+    test(`Licitaciones, «${plazo}»: la tabla cabe y la columna que ordena se ve`, async ({ page }) => {
+      await page.goto(`/detalle?plazo=${plazo}`);
+      const columna = page.getByRole("columnheader", { name: new RegExp(ordena) });
+      await expect(columna).toBeVisible({ timeout: 20_000 });
+      // Lo que pide la tabla y no lo que mide: 10 px menos, los de la barra de desplazamiento de un escritorio.
+      const sobra = await page
+        .getByRole("table")
+        .evaluate((el) => parseFloat(getComputedStyle(el).minWidth) - (el.parentElement!.clientWidth - 10));
+      expect(sobra).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
 /**
  * La superficie pública, a los tres anchos.
  *
@@ -622,22 +642,13 @@ test.describe("Tableta vertical (768×1024)", () => {
     await expect(page.getByRole("dialog", { name: "Ficha de la señal" })).toBeVisible();
   });
 
-  for (const [plazo, ordena] of [
-    ["abiertas", "Score"],
-    ["cerradas", "Cierre"],
-    ["todas", "Publicación"],
-  ]) {
-    test(`Licitaciones, «${plazo}»: la tabla cabe y la columna que ordena se ve`, async ({ page }) => {
-      await page.goto(`/detalle?plazo=${plazo}`);
-      const columna = page.getByRole("columnheader", { name: new RegExp(ordena) });
-      await expect(columna).toBeVisible({ timeout: 20_000 });
-      // Lo que pide la tabla y no lo que mide: 10 px menos, los de la barra de desplazamiento de un escritorio.
-      const sobra = await page
-        .getByRole("table")
-        .evaluate((el) => parseFloat(getComputedStyle(el).minWidth) - (el.parentElement!.clientWidth - 10));
-      expect(sobra).toBeLessThanOrEqual(0);
-    });
-  }
+  laTablaDeLicitacionesCabe();
+});
+
+test.describe("Portátil pequeño (1280×800)", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  laTablaDeLicitacionesCabe();
 });
 
 /**
@@ -648,6 +659,8 @@ test.describe("Tableta vertical (768×1024)", () => {
  */
 test.describe("Tableta horizontal (1024×768)", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
+
+  laTablaDeLicitacionesCabe();
 
   test("las acciones de la fila activa caben en su columna y no pisan Plazo", async ({ page }) => {
     await page.goto("/radar");

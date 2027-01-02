@@ -15,7 +15,7 @@ const CABEN = 3;
 const LARGO = 16;
 
 /**
- * Los valores más frecuentes de una columna, con su recuento y su barra. Se pulsa para
+ * Los valores de los que más quedan en una columna, con su recuento y su barra. Se pulsa para
  * filtrar por ellos; el resto está en el menú de la columna, que abre «Ver los 17».
  */
 export function PerfilValores({ mesa, d }: { mesa: Mesa; d: Dimension }) {

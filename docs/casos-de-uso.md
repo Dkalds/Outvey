@@ -59,12 +59,15 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   puede dejar dentro las que no la publican, o ver solo esas. Al volver, las columnas son
   las que dejó.
 - Pulsa una fila y su ficha se abre al lado, con lo que ya sabía la lista mientras llega;
-  con Ctrl/⌘, o con el botón central en su título, en otra pestaña. Si no llega, lo dice
-  ahí y la reintenta.
+  con Ctrl/⌘, o con el botón central en su título, en otra pestaña. Con el teclado, Intro
+  la abre y, otra vez, entra en ella. Si no llega, lo dice ahí y la reintenta.
 - Ordena por varias columnas, agrupa, deshace —también con «Atrás»— y guarda la vista con
   un nombre; la dirección la lleva entera y se comparte.
-- Marca varias, o un grupo entero, y las exporta con las columnas que ve o las sigue
-  (hasta 50 de una vez); si alguna no se guarda, se lo dice.
+- Marca varias, un grupo entero o la lista entera, y las exporta con las columnas que ve o
+  las sigue (hasta 50 de una vez); si alguna no se guarda, se lo dice. Si al filtrar quedan
+  marcadas que ya no están en la lista, le dice cuántas.
+- Con lo que ha filtrado pide que le avisen de las próximas, haya resultados o no; si sus
+  filtros no caben en un aviso, le dice cuáles sí.
 - Pasa de las abiertas a las cerradas, o a todas, en la misma tabla y con los filtros que
   lleva. «Todas» suma además los anuncios previos y las que no dicen su plazo, y el pie lo
   dice. Si entre las que mira no hay ninguna, busca en todas de un toque. De las cerradas ve quién ganó, por cuánto, con qué baja y contra cuántas ofertas, y
@@ -825,7 +828,7 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   del panel lateral y la sección Competencia de la ficha completa; y Agenda ›
   Renovaciones.
 - Con la vista «Marcos y SDA» ve los que admiten empresas hoy, el que más genera
-  arriba. Un sistema dinámico sigue ahí mientras dura, aunque haya pasado la
+  arriba; si solo quería el filtro, recupera su orden y sus columnas de un toque. Un sistema dinámico sigue ahí mientras dura, aunque haya pasado la
   fecha límite de su primera fase o ya conste adjudicado, y su ficha dice que
   sigue admitiendo empresas; un acuerdo marco, solo mientras se licita. De TED solo
   están los que siguen en plazo: su anuncio no distingue el sistema de un contrato

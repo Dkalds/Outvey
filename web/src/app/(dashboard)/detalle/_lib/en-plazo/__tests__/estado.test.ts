@@ -11,10 +11,11 @@ import {
   loQueAplica,
   paramsComunes,
   vistaDeEstado,
+  type ColumnasRecordadas,
 } from "../estado";
-import { pasa, puestos, type Fila } from "../filtros";
+import { conTramo, pasa, puestos, SIN_FILTROS, sinPuesto, type Fila, type Filtros } from "../filtros";
 import { ordenar } from "../orden";
-import { alPulsarVista, vistasDe, vistaSobre } from "../vistas";
+import { alFiltrar, alPulsarVista, vistasDe, vistaSobre } from "../vistas";
 import { fila, FILAS, HOY, ids, rotulo } from "./fixtures";
 
 const LLENA =
@@ -195,6 +196,19 @@ describe("vistas fijas", () => {
       // El orden que se ha cambiado después se queda.
       const porCierre = { ...puesta, orden: [{ por: "cierre", desc: false }] as const };
       expect(consultaDe(pulsarla([fila("s", delOrgano)], porCierre))).toBe("ccaa=Madrid&orden=cierre");
+    });
+
+    it("se quite donde se quite su filtro, su orden y sus columnas se van con él; con otro filtro más, se quedan", () => {
+      const puesta = pulsarla([fila("s", delOrgano)], estadoDeConsulta("ccaa=Madrid"));
+      const tras = (filtros: Filtros, recordadas?: ColumnasRecordadas) =>
+        consultaDe({ ...puesta, ...alFiltrar(filtros, puesta, recordadas) });
+      expect(tras(sinPuesto(puesta.filtros, { de: "sistema" }))).toBe("ccaa=Madrid");
+      expect(tras(SIN_FILTROS)).toBe("");
+      expect(tras(SIN_FILTROS, { abiertas: "organo,importe" })).toBe("cols=organo%2Cimporte");
+      expect(tras(conTramo(puesta.filtros, "importe", [1e6, null]))).toContain(
+        "orden=basados_organo.desc&cols=sistema",
+      );
+      expect(alFiltrar(SIN_FILTROS, estadoDeConsulta("ccaa=Madrid&cols=organo"))).toEqual({ filtros: SIN_FILTROS });
     });
 
     it("lo enlazado manda sobre lo del órgano, y solo ocupa columna si hay alguno", () => {

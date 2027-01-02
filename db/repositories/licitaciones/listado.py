@@ -342,7 +342,7 @@ class ListadoMixin(FiltrosMixin):
         return dict(zip(claves, typed_rows(DeOtrasTablasRow, filas), strict=True))
 
     def ids_fuera_de_plazo(self, desde: date) -> list[str]:
-        """Todo el universo del listado menos lo que :meth:`list_en_plazo` daría ese día.
+        """Todo el universo del listado menos lo que :meth:`list_en_plazo` daría ese día, por título.
 
         Sin ``AGR``: son avisos que juntan contratos ya hechos, no licitaciones a las que
         alguien pudo presentarse.
@@ -355,7 +355,7 @@ class ListadoMixin(FiltrosMixin):
                 licitaciones.c.estado.is_distinct_from("AGR"),
                 licitaciones.c.id_externo.not_in(en_plazo),
             )
-            .order_by(licitaciones.c.id_externo)
+            .order_by(func.lower(licitaciones.c.titulo), licitaciones.c.id_externo)
         )
         return self._ids(stmt)
 
