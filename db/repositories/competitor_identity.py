@@ -3,9 +3,8 @@ r"""Resolución de identidad de competidores en SQL.
 Qué es esto
 -----------
 ``services/analytics/competitors.py`` (``_prepare_company_identity``) agrupa
-las adjudicaciones por competidor con los componentes conexos de cinco tokens
-por fila: grupo del maestro, grupo curado, ``empresa_id``, NIF normalizado y
-nombre normalizado. Este módulo calcula esa partición en Postgres:
+las adjudicaciones por competidor con los componentes conexos de cuatro tokens
+por fila: grupo del maestro, ``empresa_id``, NIF normalizado y nombre normalizado. Este módulo calcula esa partición en Postgres:
 :func:`resolve_identity_for_rows` sobre las filas que el servicio ya cargó.
 
 Sustituyó el 2026-11-24 al union-find de pandas, que se escribió primero y
@@ -53,13 +52,13 @@ O(log k) rondas, que necesita un bucle en el llamador o una función PL/pgSQL �
 otra decisión, otro gate).
 
 ADR-024: este módulo **no** importa de ``services/``. La política de negocio
-—qué NIFs son placeholder, qué NIFs forman un grupo curado— la inyecta el
-llamador como parámetro; aquí solo vive el SQL (ADR-022).
+—qué NIFs son placeholder— la inyecta el llamador como parámetro; aquí solo vive
+el SQL (ADR-022). Qué sociedades son de un grupo lo dice el maestro.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from db.database import connect_read
@@ -244,13 +243,12 @@ por_fila AS (
 )"""
 
 
-def tokens_sql(*, base_cte: str = "base", curated_cte: str = "curated") -> str:
-    """Los cinco tokens de identidad por fila.
+def tokens_sql(*, base_cte: str = "base") -> str:
+    """Los cuatro tokens de identidad por fila.
 
     ``base_cte`` aporta ``(row_id, grupo_id, empresa_id, nif_key, name_key)``
-    ya normalizados; ``curated_cte`` aporta ``(nif, grupo_key)``. El ``ord`` no
-    influye en la partición (ver docstring del módulo) y se conserva solo para
-    poder depurar qué señal unió dos filas.
+    ya normalizados. El ``ord`` no influye en la partición (ver docstring del
+    módulo) y se conserva solo para poder depurar qué señal unió dos filas.
 
     Igual que :func:`components_sql`, se emite aparte para que el test pueda
     alimentarlo con un ``base`` literal y ejercitar **este** SQL —no una
@@ -260,13 +258,11 @@ def tokens_sql(*, base_cte: str = "base", curated_cte: str = "curated") -> str:
 tokens AS (
     SELECT b.row_id, t.ord, t.tok
     FROM {base_cte} b
-    LEFT JOIN {curated_cte} c ON c.nif = b.nif_key
     CROSS JOIN LATERAL (VALUES
-        (1, CASE WHEN b.grupo_id   IS NOT NULL THEN 'grupo:master:'  || b.grupo_id::text END),
-        (2, CASE WHEN c.grupo_key  IS NOT NULL THEN 'grupo:curated:' || c.grupo_key END),
-        (3, CASE WHEN b.empresa_id IS NOT NULL THEN 'empresa:'       || b.empresa_id::text END),
-        (4, CASE WHEN b.nif_key    IS NOT NULL THEN 'nif:'           || b.nif_key END),
-        (5, CASE WHEN b.name_key   IS NOT NULL THEN 'nombre:'        || b.name_key END)
+        (1, CASE WHEN b.grupo_id   IS NOT NULL THEN 'grupo:'   || b.grupo_id::text END),
+        (2, CASE WHEN b.empresa_id IS NOT NULL THEN 'empresa:' || b.empresa_id::text END),
+        (3, CASE WHEN b.nif_key    IS NOT NULL THEN 'nif:'     || b.nif_key END),
+        (4, CASE WHEN b.name_key   IS NOT NULL THEN 'nombre:'  || b.name_key END)
     ) AS t(ord, tok)
     WHERE t.tok IS NOT NULL
 )"""
@@ -294,9 +290,6 @@ def _identity_for_rows_sql(unaccent_fn: str) -> str:
 WITH RECURSIVE
 pat AS (SELECT %s::text AS re),
 placeholders AS (SELECT unnest(%s::text[]) AS nif),
-curated AS (
-    SELECT * FROM unnest(%s::text[], %s::text[]) AS c(nif, grupo_key)
-),
 base AS (
     SELECT src.pos - 1                                AS row_id,
            src.grupo_id                               AS grupo_id,
@@ -322,7 +315,6 @@ def resolve_identity_for_rows(
     empresa_ids: Sequence[int | None],
     grupo_ids: Sequence[int | None],
     placeholder_nifs: Sequence[str],
-    curated_groups: Mapping[str, str],
 ) -> list[str]:
     """Clave de competidor de cada fila, calculada en Postgres.
 
@@ -335,9 +327,8 @@ def resolve_identity_for_rows(
     ``nombres``/``nifs`` llegan sin normalizar (ya con el maestro preferido
     sobre el crudo y los blancos a ``None``, que es limpieza de pandas y no
     normalización); la normalización de nombre y NIF es SQL.
-    ``placeholder_nifs`` y ``curated_groups`` son política de negocio del
-    servicio: van como parámetros porque ADR-024 prohíbe que ``db/`` los
-    importe. Devuelve una
+    ``placeholder_nifs`` es política de negocio del servicio: va como parámetro
+    porque ADR-024 prohíbe que ``db/`` la importe. Devuelve una
     clave por posición, en el mismo orden. La etiqueta es ``MIN(token)`` del
     componente (ver docstring del módulo): comparar particiones, no strings.
     """
@@ -346,12 +337,9 @@ def resolve_identity_for_rows(
         raise ValueError("resolve_identity_for_rows: arrays de longitudes distintas")
     if n == 0:
         return []
-    curated_nifs = list(curated_groups.keys())
     params: list[object] = [
         SUFFIX_RE_ARE,
         list(placeholder_nifs),
-        curated_nifs,
-        [curated_groups[nif] for nif in curated_nifs],
         list(nombres),
         list(nifs),
         [str(int(v)) if v is not None else None for v in empresa_ids],
@@ -361,3 +349,27 @@ def resolve_identity_for_rows(
         rows = c.execute(_identity_for_rows_sql(unaccent_function(c)), params).fetchall()
     # IDENTITY_TAIL_SELECT ordena por row_id, que aquí es la posición.
     return [str(row[1]) for row in rows]
+
+
+def con_todo_su_grupo(competidores: Sequence[Sequence[int]]) -> list[list[int]]:
+    """Las sociedades de cada competidor: las que ganaron aquí y, detrás, las demás de su grupo.
+
+    Con estos identificadores se abre su ficha. Con solo las que ganaron en un órgano o en un
+    segmento, la ficha llevaba el nombre del grupo y las cifras de una parte. Las que ganaron
+    van primero porque la web sigue o abre la primera.
+    """
+    ids = sorted({empresa_id for uno in competidores for empresa_id in uno})
+    if not ids:
+        return [[] for _ in competidores]
+    with connect_read() as c:
+        filas = c.execute(
+            "SELECT e.empresa_id, array_agg(socia.empresa_id ORDER BY socia.empresa_id) "
+            "FROM empresas e JOIN empresas socia ON socia.grupo_id = e.grupo_id "
+            "WHERE e.empresa_id = ANY(%s) GROUP BY e.empresa_id",
+            [ids],
+        ).fetchall()
+    socias: dict[int, list[int]] = {int(fila[0]): list(fila[1]) for fila in filas}
+    return [
+        list(dict.fromkeys([*uno, *(s for empresa_id in uno for s in socias.get(empresa_id, []))]))
+        for uno in competidores
+    ]

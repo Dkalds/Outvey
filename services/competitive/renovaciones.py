@@ -96,7 +96,8 @@ class Renovacion(EstimacionRelicitacion):
     url: str | None
     #: ``marco`` o ``sda`` cuando lo que vence es un acuerdo marco o un sistema
     #: dinámico: se relicita el marco entero, y la fila es uno de sus admitidos,
-    #: no un contrato con importe propio. ``None`` si la fuente no lo dice.
+    #: no un contrato con importe propio. Si la fuente no lo dice, lo dice el título
+    #: («Acuerdo marco de…»); ``None`` si tampoco.
     sistema_contratacion: SistemaContratacion | None
     empresa_id: int | None
     empresa: str | None
@@ -341,12 +342,12 @@ def _calcular_cartera(months: int, segmento: Segmento = SIN_SEGMENTO) -> Renovac
 
 
 RENOVACIONES = Precalculo(
-    "cm_renovaciones_v3",
+    "cm_renovaciones_v4",
     TypeAdapter(list[FilaListado]),
     lambda: _calcular_filas(FiltrosRenovaciones()),
 )
 CARTERA = Precalculo(
-    "cm_renovaciones_cartera_v2",
+    "cm_renovaciones_cartera_v3",
     TypeAdapter(RenovacionesResumenResult),
     lambda: _calcular_cartera(FiltrosRenovaciones.months),
 )

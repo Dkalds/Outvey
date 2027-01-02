@@ -30,8 +30,8 @@ let etiquetasCaidas: boolean;
 const DETALLE = {
   kpis: { total_licitaciones: 169, con_peso: 0, con_solvencia: 3, modificadas: 0, fin_proximo: 0 },
   mayores_adjudicatarios: [
-    { nombre: "INDRA SOLUCIONES", empresa_id: 88, importe: 132_890_749 },
-    { nombre: "COS MANTENIMIENTO", empresa_id: null, importe: 111_239_005 },
+    { nombre: "INDRA SOLUCIONES", empresa_id: 88, empresa_ids: [70, 88], importe: 132_890_749 },
+    { nombre: "COS MANTENIMIENTO", empresa_id: null, empresa_ids: [], importe: 111_239_005 },
   ],
   top_scored: [],
   ranking_truncado: false,
@@ -358,7 +358,10 @@ describe("cómo contrata", () => {
     pintar(deCuenta);
     const panel = within(await screen.findByRole("region", { name: "Cómo contrata" }));
     expect(await panel.findByText("INDRA SOLUCIONES")).toBeInTheDocument();
-    expect(panel.getByRole("link", { name: /INDRA SOLUCIONES/ })).toHaveAttribute("href", "/competencia/empresa/88");
+    expect(panel.getByRole("link", { name: /INDRA SOLUCIONES/ })).toHaveAttribute(
+      "href",
+      "/competencia/empresa/88?ids=88%2C70",
+    );
     expect(panel.queryByRole("link", { name: /COS MANTENIMIENTO/ })).toBeNull();
     expect(panel.getByText("Sobre todo en marzo y diciembre")).toBeInTheDocument();
   });

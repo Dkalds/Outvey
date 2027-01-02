@@ -12,12 +12,12 @@ import { SeguirBoton } from "@/components/seguir-boton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Pista } from "@/components/ui/pista";
 import { Skeleton } from "@/components/ui/skeleton";
+import { drillDownIds } from "@/lib/empresas";
 import { useScopedHref } from "@/lib/filters";
 import { llevarA } from "@/lib/llevar-a";
 import { nombreCortoOrgano } from "@/lib/organo";
 import { cn, formatCompactCurrency, formatNumber, formatPercent } from "@/lib/utils";
 
-import { drillDownIds } from "../../_hooks/competidores-tabla";
 import type { Competencia } from "../../_hooks/use-competencia";
 import { nombreEmpresa } from "../../_lib/nombre-empresa";
 import type { Empresa } from "../../_lib/preguntas";

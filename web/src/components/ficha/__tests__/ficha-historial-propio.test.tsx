@@ -79,6 +79,13 @@ describe("FichaHistorialPropio", () => {
     expect(screen.getByText(/^mismo órgano y CPV/)).toBeInTheDocument();
   });
 
+  it("de un acuerdo marco no dice «0 €»: cuenta como ganado y no tiene importe", async () => {
+    montar({ con_organo: { expedientes: 1, importe: 0, baja_mediana_pct: null, bajas_n: 0 } });
+
+    expect(await screen.findByText("1 ganada")).toBeInTheDocument();
+    expect(screen.queryByText(/€|adjudicados/)).not.toBeInTheDocument();
+  });
+
   it("concuerda en singular: una presentada, una perdida", async () => {
     montar({
       organo: "Ayuntamiento de Sevilla",

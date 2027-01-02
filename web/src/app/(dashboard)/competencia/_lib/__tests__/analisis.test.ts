@@ -248,6 +248,10 @@ it("titularIdentidad dice si son varios nombres, varias fichas o una", () => {
   expect(titularIdentidad(3, 2).join(" ")).toBe("Firma con 3 nombres. Aquí es una sola empresa.");
   expect(titularIdentidad(1, 2).join(" ")).toBe("Está 2 veces en el registro. Aquí es una sola empresa.");
   expect(titularIdentidad(1, 1)).toEqual(["Firma siempre con el mismo nombre.", null]);
+  expect(titularIdentidad(9, 3, "Indra").join(" ")).toBe(
+    "Son 3 sociedades del grupo Indra. Aquí cuentan como una sola empresa.",
+  );
+  expect(titularIdentidad(3, 1, "Indra")[0]).toBe("Firma con 3 nombres.");
 });
 
 it("titularContraMi cuenta los cruces y cómo acabaron", () => {

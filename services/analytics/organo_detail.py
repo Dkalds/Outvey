@@ -100,6 +100,9 @@ class TopAdjudicatario(BaseModel):
 class MayorAdjudicatario(BaseModel):
     nombre: str
     empresa_id: int | None = None
+    empresa_ids: list[int] = Field(
+        default_factory=list, description="Todas sus sociedades, si es un grupo."
+    )
     importe: float
 
 

@@ -13,8 +13,9 @@ from db.repositories.aggregates.filtros import (
 )
 from db.repositories.base import loose_distinct_count, rows_to_dicts, typed_rows
 from db.sql_fragments import (
+    UNA_VEZ_POR_COMPETIDOR_SQL,
     clave_organo_sql,
-    empresa_key_sql,
+    competidor_sql,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
     fecha_sql,
@@ -22,6 +23,7 @@ from db.sql_fragments import (
     instante_plazo_sql,
     iso_guard,
     nombre_organo_agregado_sql,
+    universo_competencia_sql,
 )
 from shared.dates import hoy_peninsular, instante_de_plazo
 from shared.estados import abierta_sql
@@ -272,15 +274,14 @@ class OverviewMixin:
         Sin filtros a propósito: estos indicadores siempre ignoraron los
         filtros del endpoint (ver docstring de ``services/analytics/overview``).
 
-        La clave de empresa replica ``services/adjudicaciones.py`` (NIF
-        normalizado con fallback a nombre normalizado) usando además
-        ``empresa_id`` — la resolución de entidad ya hecha en ingesta — como
-        primera opción cuando existe.
+        El HHI se mide sobre lo mismo que Competencia (``universo_competencia_sql``) y
+        por quien compite (``competidor_sql``): un grupo es uno y el techo de un
+        acuerdo marco no es de nadie.
 
         Son métricas (ADR-026 D23): las seis cifras excluyen los duplicados
         ``confirmed`` y solo esos.
         """
-        empresa_key = empresa_key_sql("a")
+        competidor = competidor_sql()
         unica = exclude_duplicados_sql("a.licitacion_id")
         adj_guard = iso_guard("a.fecha_adjudicacion")
         pub_guard = iso_guard("l.fecha_publicacion")
@@ -290,9 +291,12 @@ class OverviewMixin:
             "     SELECT SUM(a.importe_adjudicado) "
             "            / NULLIF(SUM(SUM(a.importe_adjudicado)) OVER (), 0) AS cuota "
             "     FROM adjudicaciones a "
+            "     JOIN licitaciones l ON l.id_externo = a.licitacion_id "
+            "     LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
             "     WHERE a.importe_adjudicado IS NOT NULL "
-            f"      AND {empresa_key} IS NOT NULL AND {unica} "
-            f"    GROUP BY {empresa_key} "
+            f"      AND {competidor} IS NOT NULL AND {unica} AND {universo_competencia_sql()} "
+            f"      AND {UNA_VEZ_POR_COMPETIDOR_SQL} "
+            f"    GROUP BY {competidor} "
             "  ) shares) AS hhi, "
             "  (SELECT 100.0 * COUNT(*) FILTER (WHERE n_ofertas_recibidas = 1) "
             "          / NULLIF(COUNT(*) FILTER (WHERE n_ofertas_recibidas IS NOT NULL), 0) "

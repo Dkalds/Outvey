@@ -238,6 +238,16 @@ describe("CompetenciaEsperadaBlock", () => {
     ).toBeInTheDocument();
   });
 
+  it("de un grupo abre todas sus sociedades, y vigilar cualquiera lo marca", async () => {
+    const [alfa] = COMPLETA.rivales.items!;
+    const grupo = { ...alfa, nombre: "ALFA", empresa_ids: [101, 303] };
+    responder({ ...COMPLETA, rivales: { ...COMPLETA.rivales, items: [grupo] } }, [303]);
+    renderBloque();
+    const lista = within(await screen.findByRole("list", { name: "Rivales del segmento" }));
+    expect(lista.getByRole("link", { name: "ALFA" })).toHaveAttribute("href", "/competencia/empresa/101?ids=101%2C303");
+    expect(await lista.findByText("Vigilada")).toBeInTheDocument();
+  });
+
   it("sin el NIF de tu organización avisa de que podría colarse entre los rivales, y la muestra corta la dice", async () => {
     responder({
       ...COMPLETA,

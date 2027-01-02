@@ -716,3 +716,67 @@ que ningún detector los juntaba.
   de ellos en 2026. Se leyeron unas 130 parejas, empezando por las de título menos
   parecido y las de más importe, y ninguna era de dos contratos.
 - No ve los que difieren en la fecha o en un céntimo, ni los del mismo órgano.
+
+## Addendum 2027-01-02 — El techo de un acuerdo marco no es una venta
+
+La cuarta adjudicataria de 2026 era una UTE con un solo contrato: un acuerdo marco de 444 M€
+(`ted:391586-2026`). Ese importe es lo máximo que se podrá pedir, entre todos los que lo
+ganan; lo que se vende son sus contratos basados, que llegan aparte. La ficha de empresa ya
+los dejaba fuera al sumar; los rankings, no.
+
+- `sin_techos_de_marco_sql` (`db/sql_fragments.py`) es la regla. Manda
+  `sistema_contratacion`: `marco` y `sda` fuera, los basados cuentan. Si la fuente no lo
+  dice, el título que **empieza** por «acuerdo marco», con o sin su código de expediente
+  delante. «Acuerdo Marco 02/2023, para el suministro…» es un pedido a ese marco y cuenta,
+  igual que los que solo lo mencionan.
+- Lo llevan la cuota y su denominador, el HHI (también el del Resumen), el ranking y el
+  análisis de una empresa, los socios para una UTE, la pestaña UTE, quién gana en un
+  órgano, la competencia esperada y los importes del directorio de empresas.
+- El directorio y la pestaña UTE cuentan además el mismo universo que el ranking y la ficha
+  (`ADJUDICACION_QUE_COMPITE_SQL`): ni lo que el radar retira por ser de otro sector, ni las
+  modificaciones de TED, ni las listas agregadas de menores.
+- En Renovaciones, en los movimientos de las empresas vigiladas y su correo, en «Tu
+  historial aquí» y en el Investigador el marco se sigue contando como contrato, porque
+  vence o se gana, pero su importe no suma. El correo dice «Acuerdo marco» en vez de una
+  cifra.
+- Los movimientos y su correo no llevan el universo del ranking, porque los contratos
+  menores sí son un movimiento. Solo dejan fuera lo retirado del radar (`NO_RETIRADA_SQL`).
+- El que solo lo dice en su título sale como acuerdo marco también en Renovaciones, Cartera
+  y Agenda (`DATOS_PRORROGA_SQL`), que no le estiman prórroga.
+- **Medido el 2027-01-02:** 94 expedientes sin el dato de la fuente, 12.215 M€ en todos los
+  años. Se leyeron 45 títulos de los dos lados de la regla y los 45 estaban bien.
+- Quedan fuera la baja, que tiene su propia regla
+  ([ADR-049](ADR-049-cada-umbral-tiene-consecuencia.md)), los modelos, y lo que suma un
+  expediente o la cartera propia. Un SDA no se reconoce por el título.
+
+## Addendum 2027-01-02 — Un grupo empresarial es un competidor
+
+En 2026 NTT DATA salía en cuatro filas, una de ellas «EVERIS SPAIN», e Indra en siete. El
+maestro tenía `grupo_id` y `grupos_empresariales` desde el principio, vacíos.
+
+- `services/maestro_empresas.py` tiene el catálogo: 25 grupos y 106 sociedades. Cada NIF
+  sale de la base, y la pertenencia, de la marca en la razón social o de una operación
+  publicada, con su fuente al lado. Lo dudoso no está.
+- Se aplica al final de cada resolución de empresas, así que una sociedad nueva entra en su
+  grupo al nacer su ficha. Una UTE no es de ningún grupo, y quien sale del catálogo se queda
+  sin el suyo.
+- `competidor_sql` dice quién compite: el grupo o, si no tiene, la empresa. Por él suman
+  las mismas cuentas del addendum anterior. Las sociedades siguen a la vista: la fila trae
+  en `empresa_ids` las del grupo entero, aunque en ese órgano, segmento o periodo solo
+  ganaran algunas (`con_todo_su_grupo`), y el análisis se abre con todas. Con una parte, la
+  ficha se titulaba «Indra» y daba otras cifras.
+- **Cada importe cuenta una vez por competidor, licitación y lote** (`una_vez_sql`), también
+  en el denominador. PLACSP repite el importe entero en cada socio de una UTE, y dos pueden
+  ser del mismo grupo. Lo más frecuente es otra cosa: la misma empresa con dos NIF en el
+  mismo contrato, 25 filas y 59 M€ en todos los años. Los socios que son competidores
+  distintos siguen sumando cada uno el importe entero.
+- El directorio y la ficha de empresa siguen siendo de una sociedad, con su grupo al lado. El
+  puesto que da la ficha es el del grupo entero y dice de quién es («Indra, n.º 1»); la
+  cuota y las demás cifras, de la sociedad abierta.
+- **El nombre** de la ficha era el primero que se vio y nadie lo cambiaba. Ahora es el que
+  más usa en el último año con su NIF, si lo lleva en tres contratos o más y en más del
+  doble que el nombre actual. El antiguo queda de alias. Solo S.A. y S.L.: en un organismo o
+  una persona, el nombre que acompaña al NIF es a veces el de otro.
+
+Con los cuatro addendums de este día, lo adjudicado en 2026 pasa de 9.227 a 5.533 M€ y el
+primero es Telefónica (615 M€, el 11,1 %), no Airbus.

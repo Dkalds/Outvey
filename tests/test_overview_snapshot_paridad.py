@@ -265,6 +265,31 @@ def test_un_duplicado_confirmado_no_mueve_los_indicadores_de_competencia(
     assert {k for k in antes if antes[k] != despues[k]} == (set(antes) if cuenta else set())
 
 
+def test_el_hhi_es_el_de_competencia(snapshot_db):
+    """Un grupo es un competidor, y el techo de un marco no es de nadie."""
+    with snapshot_db.connect() as conn:
+        conn.execute("INSERT INTO grupos_empresariales (grupo_id, nombre) VALUES (7, 'Grupo')")
+        conn.execute(
+            "INSERT INTO empresas (empresa_id, nombre_canonico, grupo_id) "
+            "VALUES (901, 'Uno', 7), (902, 'Dos', 7), (903, 'Rival', NULL)"
+        )
+        for i, (empresa_id, importe, sistema) in enumerate(
+            ((901, 50.0, None), (902, 50.0, None), (903, 100.0, None), (903, 9e6, "marco"))
+        ):
+            conn.execute(
+                "INSERT INTO licitaciones (id_externo, titulo, fecha_extraccion, "
+                "sistema_contratacion) VALUES (%s, 'T', '2026-01-01', %s)",
+                (f"HHI-{i}", sistema),
+            )
+            conn.execute(
+                "INSERT INTO adjudicaciones (licitacion_id, nombre, empresa_id, "
+                "importe_adjudicado, fecha_extraccion) VALUES (%s, 'X', %s, %s, '2026-02-01')",
+                (f"HHI-{i}", empresa_id, importe),
+            )
+
+    assert AggregateRepository().overview_adjudicaciones_indicadores()["hhi"] == 5000.0
+
+
 def test_los_plazos_vivos_se_guardan_y_quitan_el_recorrido(snapshot_db, monkeypatch):
     """Lo leído es lo que da la consulta, y ni el Resumen ni el Radar la repiten."""
     from db.repositories.kpi_snapshots import read_overview_snapshot

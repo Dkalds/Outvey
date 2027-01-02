@@ -9,8 +9,8 @@
  * del periodo —es el registro, no la actividad—, así que no los lee.
  *
  * Cuando la ficha suma varias identidades del maestro, dice cuáles. Competencia
- * agrupa como un solo competidor las que comparten NIF o nombre normalizado
- * (`_prepare_company_identity` en `services/analytics/competitors.py`), sin
+ * agrupa como un solo competidor las del mismo grupo y las que comparten NIF o nombre
+ * normalizado (`_prepare_company_identity` en `services/analytics/competitors.py`), sin
  * fusionarlas en el maestro, que las conserva por separado. Sin esta pestaña,
  * las cifras del dossier y las de cada fila del maestro no cuadraban y nada
  * explicaba por qué.
@@ -42,6 +42,8 @@ export function CompanyIdentidad({ empresaIds }: { empresaIds: number[] }) {
   // Cada fallo se dice en su tarjeta (PanelError).
   const consultas = useIdentidadesEmpresa(empresaIds);
   const nombres = new Set(consultas.flatMap((c) => c.data?.aliases.map((a) => a.alias_normalizado) ?? []));
+  const grupos = new Set(consultas.map((c) => c.data?.grupo));
+  const grupo = grupos.size === 1 ? [...grupos][0] : null;
 
   return (
     <>
@@ -51,14 +53,14 @@ export function CompanyIdentidad({ empresaIds }: { empresaIds: number[] }) {
             ? null
             : // Con una sin cargar, la cuenta de nombres se quedaría corta.
               consultas.every((c) => c.data)
-              ? titularIdentidad(nombres.size, empresaIds.length)
+              ? titularIdentidad(nombres.size, empresaIds.length, grupo)
               : ["Quién es en el registro", null]
         }
       >
         {empresaIds.length > 1 && (
           <p className="text-tf-body text-rail-foreground max-w-3xl">
             Esta ficha suma {formatNumber(empresaIds.length)} identidades del maestro. Competencia las cuenta como un
-            solo competidor porque comparten NIF o nombre normalizado; el maestro las conserva por separado.
+            solo competidor porque son del mismo grupo o comparten NIF o nombre; el maestro las conserva por separado.
           </p>
         )}
       </CompanyBanda>

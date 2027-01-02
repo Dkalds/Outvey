@@ -27,7 +27,6 @@ from db.repositories.competitor_identity import (
 )
 from services.analytics.competitors import (
     _COLUMNAS,
-    _CURATED_GROUPS_BY_NIF,
     _GROUP_KEY,
     _prepare_company_identity,
 )
@@ -177,15 +176,6 @@ _Senales = tuple[str | None, str | None, str | None, str | None]
             id="grupo_del_maestro",
         ),
         pytest.param(
-            [
-                (None, "66", "B81690471", "DELOITTE"),
-                (None, "551", "B16436099", "DELOITTE TECHNOLOGY TRANSFORMATION"),
-                (None, "116", "B86466448", "DELOITTE ADVISORY"),
-            ],
-            [{0, 1, 2}],
-            id="grupo_curado_deloitte",
-        ),
-        pytest.param(
             [(None, None, None, None), (None, None, None, None), (None, "9", None, "SOLA")],
             [{0}, {1}, {2}],
             id="fila_sin_señales",
@@ -203,14 +193,11 @@ def test_componentes_sql_reparten_por_identidad(filas: list[_Senales], esperado:
         "WITH RECURSIVE base AS ("  # noqa: S608
         "SELECT * FROM unnest(%s::bigint[], %s::text[], %s::text[], %s::text[], %s::text[]) "
         "AS b(row_id, grupo_id, empresa_id, nif_key, name_key)),"
-        " curated AS (SELECT * FROM unnest(%s::text[], %s::text[]) AS c(nif, grupo_key)),"
         f"{tokens_sql()},{components_sql()}{IDENTITY_TAIL_SELECT}"
     )
     params = [
         list(range(len(filas))),
         *(list(columna) for columna in zip(*filas, strict=True)),
-        list(_CURATED_GROUPS_BY_NIF),
-        [grupo[0] for grupo in _CURATED_GROUPS_BY_NIF.values()],
     ]
     with connect_read() as c:
         rows = c.execute(sql, params).fetchall()

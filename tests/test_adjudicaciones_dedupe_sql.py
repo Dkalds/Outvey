@@ -15,7 +15,7 @@ import pytest
 from db.repositories.adjudicaciones import AdjudicacionRepository
 
 # Con licitacion_id NULL, `<>` solo da NULL y la fila caería en silencio.
-_MENORES = "(a.licitacion_id IS NULL OR split_part(a.licitacion_id, ':', 1) <> 'placsp_menores')"
+_MENORES = "(a.licitacion_id IS NULL OR substr(a.licitacion_id, 1, 15) <> 'placsp_menores:')"
 
 
 def _capture(method: str, **kwargs: Any) -> tuple[str, list[Any]]:

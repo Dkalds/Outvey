@@ -78,6 +78,17 @@ describe("CompanyIdentidad", () => {
     );
   });
 
+  it("las sociedades de un grupo lo dicen, y cada una sale con la suya", async () => {
+    renderIdentidad({
+      7: detalle(7, "Ejemplo Sistemas", { grupo: "Ejemplo" }),
+      8: detalle(8, "Ejemplo Digital", { grupo: "Ejemplo" }),
+    });
+
+    expect(await screen.findByText("Son 2 sociedades del grupo Ejemplo.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ejemplo Sistemas" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ejemplo Digital" })).toBeInTheDocument();
+  });
+
   it("el fallo de una identidad es suyo: las demás se siguen viendo", async () => {
     renderIdentidad({
       7: detalle(7, "Ejemplo Digital"),

@@ -102,7 +102,7 @@ class Candidato:
     fecha_adjudicacion: str | None = None
     baja_pct: float | None = None
     #: Identidad del adjudicatario del predecesor, para uso interno: la clave
-    #: de competidor de ``db.sql_fragments.empresa_key_sql`` (marca al
+    #: de competidor de ``db.sql_fragments.competidor_sql`` (marca al
     #: incumbente entre los rivales de la competencia esperada), su
     #: ``empresa_id`` (enlace al dossier) y su NIF (reconocer a la propia
     #: organización). ``SimilarOut`` no los declara, así que `/similares` no

@@ -27,6 +27,7 @@ from services.analytics.organo_detail import (
     _adj_lookup_for,
     get_organo_detail,
 )
+from services.entity_resolution import resolve_all_unlinked
 from tests.escenarios import sembrar_licitacion
 from tests.recorridos import sembrar_adjudicacion
 
@@ -119,6 +120,34 @@ def test_mayores_adjudicatarios_igual_que_pandas(muestra: Muestra) -> None:
     mayores = _REPO.mayores_adjudicatarios_por_organo(ORGANO, muestra.filtros, limit=2)
 
     assert [(f["nombre"], f["importe"]) for f in mayores] == list(referencia.head(2).items())
+
+
+def test_quien_gana_suma_por_grupo_y_sin_el_techo_de_un_marco(tmp_db: Any) -> None:
+    sembrar_licitacion("V", "Servicio", organo_contratacion=ORGANO, estado="ADJ")
+    sembrar_licitacion("M", "Acuerdo marco de servicios", organo_contratacion=ORGANO, estado="ADJ")
+    sembrar_adjudicacion("V", "Indra Sistemas SA", nif="A28599033", importe_adjudicado=50.0)
+    sembrar_adjudicacion("V", "Indra Soluciones TI", nif="B88018098", importe_adjudicado=40.0)
+    sembrar_adjudicacion("V", "RIVAL SA", importe_adjudicado=60.0)
+    # Una UTE de las dos: cada fila trae los 10 enteros.
+    sembrar_licitacion("U", "Soporte", organo_contratacion=ORGANO, estado="ADJ")
+    sembrar_adjudicacion("U", "Indra Sistemas SA", nif="A28599033", importe_adjudicado=10.0)
+    sembrar_adjudicacion("U", "Indra Soluciones TI", nif="B88018098", importe_adjudicado=10.0)
+    sembrar_adjudicacion("M", "RIVAL SA", importe_adjudicado=9_000_000.0)
+    resolve_all_unlinked()
+
+    detalle = get_organo_detail(ORGANO, OrganoDetailFilters())
+
+    assert [(a.nombre, a.count, a.importe) for a in detalle.top_adjudicatarios] == [
+        ("Indra", 3, 100.0),
+        ("RIVAL SA", 1, 60.0),
+    ]
+    with connect_read() as c:
+        ids = dict(c.execute("SELECT nombre_canonico, empresa_id FROM empresas").fetchall())
+    rival = ids.pop("RIVAL SA")
+    assert [(a.nombre, a.importe, a.empresa_ids) for a in detalle.mayores_adjudicatarios] == [
+        ("Indra", 100.0, sorted(ids.values())),
+        ("RIVAL SA", 60.0, [rival]),
+    ]
 
 
 def test_un_organo_grande_no_pierde_a_quien_gana_una_vez_pero_mucho(tmp_db: Any) -> None:

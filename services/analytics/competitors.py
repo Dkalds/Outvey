@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from db.repositories.adjudicaciones import LIMITE_COMPETIDORES
 from db.repositories.base import csv_values
+from db.repositories.competitor_identity import con_todo_su_grupo
 from db.sql_fragments import TOLERANCIA_SOBRECOSTE
 from observability.logging import get_logger
 from services.adjudicaciones import load_for_competitors
@@ -198,21 +199,12 @@ class CompetitorResult(BaseModel):
 
 #: Lo que se usa de cada adjudicación; una columna que la carga no traiga queda vacía.
 _COLUMNAS = (
-    *("licitacion_id", "nombre", "nif", "empresa_id", "es_pyme", "importe_adjudicado"),
+    *("licitacion_id", "lote_id", "nombre", "nif", "empresa_id", "es_pyme", "importe_adjudicado"),
     *("fecha_adjudicacion", "ccaa", "n_ofertas_recibidas", "organo_contratacion", "tecnologia"),
     *("estado", "importe_licitacion", "cpv", "titulo", "presupuesto_efectivo"),
     *("empresa_nombre_master", "empresa_nif_master", "empresa_grupo_id", "empresa_grupo_master"),
 )
 _INVALID_NIF_KEYS = NIF_TEXTOS_DE_RELLENO | {"000000000"}
-
-# Curated fallback while the ``grupos_empresariales`` master is populated.
-# Only verified tax IDs are grouped: a shared word in a company name is not a
-# sufficiently safe signal for joining distinct legal entities.
-_CURATED_GROUPS_BY_NIF: dict[str, tuple[str, str]] = {
-    "B81690471": ("deloitte", "Deloitte"),  # Deloitte Consulting, S.L.U.
-    "B16436099": ("deloitte", "Deloitte"),  # Deloitte Technology & Transformation, S.L.U.
-    "B86466448": ("deloitte", "Deloitte"),  # Deloitte Advisory, S.L.
-}
 
 
 def _clean_text(values: pd.Series) -> pd.Series:
@@ -228,17 +220,6 @@ def _normalise_nif_keys(values: pd.Series) -> pd.Series:
     return normalised.mask(normalised.isin(_INVALID_NIF_KEYS))
 
 
-def _corporate_group_name(df: pd.DataFrame) -> pd.Series:
-    """Preferred display name of the row's corporate group, if any.
-
-    The company master is authoritative. The small tax-ID map above only fills
-    gaps while those same relationships are absent from the master.
-    """
-    curated = {nif: nombre for nif, (_key, nombre) in _CURATED_GROUPS_BY_NIF.items()}
-    curated_names = df["_nif_key"].map(curated).astype("string")
-    return _clean_text(df["empresa_grupo_master"]).combine_first(curated_names)
-
-
 def _optional_ints(values: pd.Series) -> list[int | None]:
     return [int(value) if pd.notna(value) else None for value in values]
 
@@ -249,11 +230,10 @@ def _sql_identity_keys(
     """Clave de competidor de cada fila: componentes conexos de sus señales.
 
     Dos filas son el mismo competidor si comparten, transitivamente, grupo del
-    maestro o curado, ``empresa_id``, NIF o nombre normalizado. Se calcula en
-    Postgres (``unaccent`` y CTE recursiva en
-    ``db/repositories/competitor_identity.py``) sobre **las mismas filas** que
-    ya se cargaron; la política —qué NIF es placeholder, qué NIF es de un grupo
-    curado— viaja como parámetro: ``db/`` no importa de ``services/``. Nombre
+    maestro, ``empresa_id``, NIF o nombre normalizado. Se calcula en Postgres
+    (``unaccent`` y CTE recursiva en ``db/repositories/competitor_identity.py``)
+    sobre **las mismas filas** que ya se cargaron; la política —qué NIF es
+    placeholder— viaja como parámetro: ``db/`` no importa de ``services/``. Nombre
     preferido, NIF canónico y trazabilidad siguen saliendo de pandas.
 
     Sustituyó al union-find de pandas el 2026-11-24, medido antes en
@@ -269,7 +249,6 @@ def _sql_identity_keys(
         empresa_ids=_optional_ints(df["_empresa_id_key"]),
         grupo_ids=_optional_ints(pd.to_numeric(df["empresa_grupo_id"], errors="coerce")),
         placeholder_nifs=sorted(_INVALID_NIF_KEYS),
-        curated_groups={nif: key for nif, (key, _nombre) in _CURATED_GROUPS_BY_NIF.items()},
     )
 
 
@@ -329,7 +308,7 @@ def _prepare_company_identity(df: pd.DataFrame) -> pd.DataFrame:
     de_relleno = effective_nif.map(lambda v: isinstance(v, str) and nif_de_relleno(v))
     effective_nif = effective_nif.mask(de_relleno.astype(bool))
     prepared["_nif_key"] = _normalise_nif_keys(effective_nif)
-    prepared["_corporate_group_name"] = _corporate_group_name(prepared)
+    prepared["_corporate_group_name"] = _clean_text(df["empresa_grupo_master"])
 
     prepared["_empresa_id_key"] = pd.to_numeric(df["empresa_id"], errors="coerce").astype("Int64")
     prepared[_GROUP_KEY] = pd.Categorical(
@@ -398,7 +377,13 @@ def _load_df(
     """
     df, truncado = _cargar_filas(filters, cpv_prefijo=cpv_prefijo)
     # Una sola clave analítica combina maestro, CIF y nombre normalizados.
-    return (df if df.empty else _prepare_company_identity(df)), truncado
+    return (df if df.empty else _una_vez(_prepare_company_identity(df))), truncado
+
+
+def _una_vez(df: pd.DataFrame, *aparte: str) -> pd.DataFrame:
+    """La regla de ``db.sql_fragments.una_vez_sql``, que aquí espera a la identidad."""
+    contrato = [_GROUP_KEY, "licitacion_id", "lote_id", "importe", *aparte]
+    return df[df["importe"].isna() | ~df.duplicated(contrato)].copy()
 
 
 def _cargar_filas(
@@ -458,6 +443,7 @@ def _cargar_con_anterior(
             ignore_index=True,
         )
     )
+    todas = _una_vez(todas, "_previa")
     todas["_baja"] = _baja(todas)
     # Señal de "oferta única" basada en el número REAL de ofertantes
     # (``n_ofertas_recibidas``), no en el nº de adjudicatarios: la tabla
@@ -497,10 +483,15 @@ def _con_ofertas(df: pd.DataFrame) -> pd.Series:
     return df.drop_duplicates("licitacion_id")["_ofertas_licitacion"].dropna()
 
 
-def _entrada(grupo: pd.DataFrame, cuota: float) -> CompetitorEntry:
+def _entradas(grupos: list[pd.DataFrame], cuotas: list[float]) -> list[CompetitorEntry]:
+    """Las filas del ranking, cada una con todas las sociedades de su grupo."""
+    sociedades = con_todo_su_grupo([_unique_ints(grupo["_empresa_id_key"]) for grupo in grupos])
+    return [_entrada(*fila) for fila in zip(grupos, cuotas, sociedades, strict=True)]
+
+
+def _entrada(grupo: pd.DataFrame, cuota: float, empresa_ids: list[int]) -> CompetitorEntry:
     """Fila del ranking de un competidor, a partir de sus adjudicaciones."""
     count, importe = len(grupo), float(grupo["importe"].sum())
-    empresa_ids = _unique_ints(grupo["_empresa_id_key"])
     nifs = _unique_strings(grupo["_nif_key"])
     variantes = _unique_strings(grupo["_raw_name"])
     fechas = grupo["fecha_adjudicacion"].dropna()
@@ -647,7 +638,9 @@ def _calcular_competidores(
     grupos = df[df[_GROUP_KEY].isin(top)].groupby(_GROUP_KEY, observed=True)
 
     result = CompetitorResult(
-        competitors=[_entrada(grupos.get_group(key), float(cuotas[key])) for key in top],
+        competitors=_entradas(
+            [grupos.get_group(key) for key in top], [float(cuotas[key]) for key in top]
+        ),
         hhi=indice_hhi(ranking["importe"]),
         pct_oferta_unica=float((con_ofertas <= 1).mean() * 100) if len(con_ofertas) else 0.0,
         # Misma base que el porcentaje: licitaciones distintas, no filas.
@@ -673,7 +666,7 @@ def _calcular_competidores(
 _FILTROS_DE_ENTRADA = CompetitorFilters(limit=500, orden="importe")
 
 COMPETIDORES = Precalculo(
-    "cm_competidores_v5",
+    "cm_competidores_v6",
     TypeAdapter(CompetitorResult),
     lambda: _calcular_competidores(_FILTROS_DE_ENTRADA),
 )

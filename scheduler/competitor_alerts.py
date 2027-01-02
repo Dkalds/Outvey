@@ -86,6 +86,9 @@ _VENTANA_VENCIMIENTO_DIAS = 90
 #: Filas de cada lista que caben en el correo; las demás se cuentan.
 _MAX_POR_LISTA = 10
 
+#: Los de ``web/src/lib/sistema-contratacion.ts``.
+_ROTULO_MARCO = {"marco": "Acuerdo marco", "sda": "Sistema dinámico de adquisición"}
+
 
 def _vencimientos_proximos(empresa_id: int) -> list[FilaRenovacion]:
     """Contratos de la empresa a los que les quedan 90 días o menos.
@@ -131,6 +134,11 @@ def _recien_en_ventana(
     ]
 
 
+def _marco(fila: AdjudicacionNueva | FilaRenovacion) -> str:
+    """Qué es, si es un marco: su importe es un techo y el correo no lo da por adjudicado."""
+    return _ROTULO_MARCO.get(fila.get("sistema_contratacion") or "", "")
+
+
 def _build_body(secciones: list[_Seccion]) -> str:
     lines: list[str] = []
     for nombre, nuevas, vencimientos in secciones:
@@ -144,7 +152,7 @@ def _build_body(secciones: list[_Seccion]) -> str:
                 if adj.get("cpv_nuevo"):
                     marcas.append("⚑ CPV nuevo")
                 marca_str = f"  [{' · '.join(marcas)}]" if marcas else ""
-                importe = formatear_euros(adj.get("importe_adjudicado") or None)
+                importe = _marco(adj) or formatear_euros(adj.get("importe_adjudicado") or None)
                 lines.append(
                     f"  • [{adj.get('fecha_adjudicacion', '?')}] {adj['titulo']}\n"
                     f"    {adj.get('organo_contratacion') or '—'} | {importe}{marca_str}"
@@ -159,7 +167,7 @@ def _build_body(secciones: list[_Seccion]) -> str:
         if vencimientos:
             lines.append(f"\n  Contratos que vencen en 90 días ({len(vencimientos)}):")
             for v in vencimientos[:_MAX_POR_LISTA]:
-                importe = formatear_euros(v.get("importe_adjudicado") or None)
+                importe = _marco(v) or formatear_euros(v.get("importe_adjudicado") or None)
                 lines.append(
                     f"  • vence {v.get('fecha_fin_efectiva', '?')} "
                     f"({v.get('dias_restantes', '?')} días): {v['titulo']} | {importe}"
@@ -198,6 +206,10 @@ def _html_empresa(
         if motivo := adj.get("_motivo_segmento"):
             avisos.append(f"Te toca: {_motivo_legible(motivo)}")
         ganado, dia = adj.get("importe_adjudicado"), _el_dia(adj.get("fecha_adjudicacion"))
+        marco = _marco(adj)
+        sin_cifra = (
+            f"{marco}, adjudicado {dia}" if marco else f"Adjudicado {dia}, importe no publicado"
+        )
         adjudicaciones.append(
             fila_expediente(
                 adj["titulo"],
@@ -205,15 +217,15 @@ def _html_empresa(
                 subtitulo=adj.get("organo_contratacion") or "Órgano no publicado",
                 avisos=tuple(avisos),
                 detalle=linea_importe(formatear_euros(ganado), f"adjudicados {dia}")
-                if ganado
-                else linea_importe("", f"Adjudicado {dia}, importe no publicado"),
+                if ganado and not marco
+                else linea_importe("", sin_cifra),
                 primera=i == 0,
                 nivel=4,
             )
         )
     contratos = []
     for i, v in enumerate(vencimientos[:_MAX_POR_LISTA]):
-        importe, dias = v.get("importe_adjudicado"), v.get("dias_restantes")
+        importe, dias, marco = v.get("importe_adjudicado"), v.get("dias_restantes"), _marco(v)
         faltan = f", en {contar(dias, 'día', 'días')}" if dias else ""
         contratos.append(
             fila_expediente(
@@ -221,8 +233,8 @@ def _html_empresa(
                 url=enlace_ficha({"id_externo": v["licitacion_id"]}, base_url),
                 subtitulo=f"Vence {_el_dia(v.get('fecha_fin_efectiva'))}{faltan}",
                 detalle=linea_importe(formatear_euros(importe))
-                if importe
-                else linea_importe("", "Importe no publicado"),
+                if importe and not marco
+                else linea_importe("", marco or "Importe no publicado"),
                 primera=i == 0,
                 nivel=4,
             )

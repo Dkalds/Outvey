@@ -59,7 +59,7 @@ export default function RenovacionesView() {
       <TitularRenovaciones
         totales={renovaciones.totales}
         meses={renovaciones.meses}
-        detalle={`Los tuyos se preparan desde Oportunidades › Contratos.${
+        detalle={`Los tuyos se preparan desde Oportunidades › Contratos. El importe no suma los acuerdos marco.${
           renovaciones.segmento.hayFiltros
             ? ""
             : " Filtra por tecnología, comunidad o importe para pedir un aviso cuando venza alguno."

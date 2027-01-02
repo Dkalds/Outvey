@@ -14,15 +14,34 @@ from typing import Any
 import pytest
 
 from db.database import connect
+from db.kpi_precompute import compute_and_persist_snapshots
+from db.repositories.adjudicaciones import AdjudicacionRepository
+from db.repositories.aggregates import AggregateRepository
+from db.repositories.competencia_esperada import (
+    Segmento,
+    rivales_del_segmento,
+    segmentos_grandes,
+)
+from db.repositories.empresas import EmpresasReadRepository, refrescar_agregados_empresas
 from db.repositories.mercado import concentracion_hhi, cuota_mercado
+from services.analytics.competitors import CompetitorFilters, get_competitors
 from services.competitive.mercado import (
+    IMPORTE_POR_EMPRESA,
     listar_adjudicaciones_empresa,
     metric_scope,
     perfil_empresa,
 )
+from services.competitive.renovaciones import (
+    proximas_renovaciones,
+    resumen_renovaciones,
+    totales_renovaciones,
+)
+from services.competitive.socios import socios_del_segmento
 from services.entity_resolution import resolve_all_unlinked
+from services.precalculo import filas_precalculadas
 from shared.cache import reset_cache
-from tests.analitica_comun import dia, sembrar, sembrar_adjudicaciones
+from shared.sistema_contratacion import MARCOS
+from tests.analitica_comun import NO_COMPITEN, dia, sembrar, sembrar_adjudicaciones
 
 
 @pytest.fixture(autouse=True)
@@ -108,6 +127,288 @@ def test_dossier_agrupado_suma_las_identidades_antes_de_rankear(tmp_db):
     listado = listar_adjudicaciones_empresa(uno, empresa_ids=[dos])
     assert listado["total"] == 2
     assert set(_licitaciones(listado)) == {"G-UNO", "G-DOS"}
+
+
+@pytest.fixture
+def grupo_frente_a_rival(tmp_db) -> list[int]:
+    """Dos sociedades de Indra suman 600k; por separado, las dos van detrás del rival (500k)."""
+    _adjudicar("S-UNO", "Indra Sistemas SA", "A28599033", 350_000)
+    _adjudicar("S-DOS", "Indra Soluciones TI SLU", "B88018098", 250_000)
+    _adjudicar("S-RIVAL", "Rival SA", "B30000038", 500_000)
+    return _empresas("A28599033", "B88018098", "B30000038")
+
+
+def test_las_sociedades_de_un_grupo_suman_juntas(grupo_frente_a_rival):
+    """Cuota, HHI, ranking y posición: el grupo es un competidor, con sus sociedades a la vista."""
+    uno, dos, rival = grupo_frente_a_rival
+
+    primera, segunda = cuota_mercado()
+    assert (primera["empresa"], primera["importe"], primera["cuota_pct"]) == (
+        "Indra",
+        600_000,
+        pytest.approx(54.55, abs=0.005),
+    )
+    assert (primera["empresa_id"], primera["empresa_ids"]) == (None, sorted([uno, dos]))
+    assert (segunda["empresa_id"], segunda["empresa_ids"]) == (rival, [rival])
+
+    (segmento,) = concentracion_hhi(segment_by="cpv", min_contratos=1)
+    assert segmento["empresas"] == 2
+    assert segmento["hhi"] == pytest.approx(5041, abs=1)
+
+    ranking = get_competitors(CompetitorFilters())
+    assert [(c.nombre, c.importe) for c in ranking.competitors] == [
+        ("Indra", 600_000),
+        ("Rival SA", 500_000),
+    ]
+    assert perfil_empresa(rival)["posicion_mercado"]["rank"] == 2
+
+
+def test_la_ficha_de_varias_sociedades_lleva_el_nombre_de_su_grupo(grupo_frente_a_rival):
+    """Con las cifras de todas, el nombre de una sola le atribuiría lo de las demás."""
+    uno, dos, rival = grupo_frente_a_rival
+
+    juntas = perfil_empresa(uno, empresa_ids=[uno, dos])
+    assert (juntas["empresa"]["nombre"], juntas["totales"]["importe_total"]) == ("Indra", 600_000)
+    sola = perfil_empresa(uno)
+    assert (sola["empresa"]["nombre"], sola["empresa"]["grupo"]) == ("Indra Sistemas SA", "Indra")
+    # Con una de fuera no hay un nombre que valga para todas: manda la pedida.
+    assert perfil_empresa(uno, empresa_ids=[uno, rival])["empresa"]["nombre"] == "Indra Sistemas SA"
+
+
+def test_abrir_un_grupo_es_abrir_todas_sus_sociedades(grupo_frente_a_rival):
+    """La tercera no ganó en el órgano, en el CPV ni en el periodo de la pantalla que enlaza.
+
+    Con solo las dos que sí, la ficha se titulaba «Indra» y sumaba 600k de 1,5 M€.
+    """
+    uno, dos, rival = grupo_frente_a_rival
+    _adjudicar(
+        "S-TRES",
+        "Indra BPO Servicios SL",
+        "B60096435",
+        900_000,
+        fecha="2024-03-01",
+        organo_contratacion="Otro órgano",
+        cpv="48000000",
+    )
+    (tres,) = _empresas("B60096435")
+    desde = "2025-01-01"
+    del_segmento = {
+        "desde_rivales": desde,
+        "desde_ofertas": desde,
+        "limite": 5,
+        "min_adjudicaciones": 1,
+    }
+    por_pantalla = {
+        "cuota": cuota_mercado(cpv_prefix="72"),
+        "ranking": [
+            c.model_dump()
+            for c in get_competitors(CompetitorFilters(fecha_desde=date(2025, 1, 1))).competitors
+        ],
+        "órgano": AdjudicacionRepository().mayores_adjudicatarios_por_organo("Ministerio X"),
+        "competencia esperada": rivales_del_segmento(
+            Segmento(cpv4="7200"), "cpv4", excluir="", desde_iso=desde, limite=5
+        )["rivales"],
+        "la misma, precalculada": segmentos_grandes(**del_segmento)["7200"]["cpv4"]["rivales"],
+        "la misma, en su comunidad": segmentos_grandes(**del_segmento)["7200"]["por_ccaa"][
+            "Madrid"
+        ]["rivales"],
+    }
+
+    for pantalla, (grupo, suelta) in por_pantalla.items():
+        # Las que ganaron ahí van primero: la web sigue a la primera.
+        assert (sorted(grupo["empresa_ids"][:2]), grupo["empresa_ids"][2:]) == (
+            sorted([uno, dos]),
+            [tres],
+        ), pantalla
+        assert (suelta["empresa_id"], suelta["empresa_ids"]) == (rival, [rival]), pantalla
+        ficha = perfil_empresa(grupo["empresa_ids"][0], empresa_ids=grupo["empresa_ids"])
+        assert (ficha["empresa"]["nombre"], ficha["totales"]["importe_total"]) == (
+            "Indra",
+            1_500_000,
+        ), pantalla
+    # Una sociedad abierta por su cuenta sigue siendo solo ella.
+    assert perfil_empresa(tres)["totales"]["importe_total"] == 900_000
+
+
+def _adjudicar_a_varios(
+    lic_id: str, adjudicado: float, *socios: tuple[str, str], **licitacion: Any
+) -> None:
+    """Una licitación con una fila por socio, todas con el importe entero, como PLACSP."""
+    _adjudicar(lic_id, *socios[0], adjudicado, **licitacion)
+    sembrar_adjudicaciones(
+        *(
+            {
+                "licitacion_id": lic_id,
+                "nombre": nombre,
+                "nif": nif,
+                "importe_adjudicado": adjudicado,
+                "fecha_adjudicacion": "2025-06-01",
+            }
+            for nombre, nif in socios
+        )
+    )
+    _empresas()
+
+
+def test_una_ute_entre_sociedades_de_un_grupo_suma_una_vez(grupo_frente_a_rival):
+    uno, dos, rival = grupo_frente_a_rival
+    _adjudicar_a_varios(
+        "S-UTE",
+        100_000,
+        ("Indra Sistemas SA", "A28599033"),
+        ("Indra Soluciones TI SLU", "B88018098"),
+        # El socio de fuera es otro competidor: suma lo suyo.
+        ("Rival SA", "B30000038"),
+        fecha_fin=dia(60),
+    )
+
+    cuotas = cuota_mercado()
+    assert [(f["empresa"], f["importe"], f["contratos"]) for f in cuotas] == [
+        ("Indra", 700_000, 3),
+        ("Rival SA", 600_000, 2),
+    ]
+    assert sum(f["cuota_pct"] for f in cuotas) == pytest.approx(100, abs=0.01)
+    scope = metric_scope()
+    assert (scope.denominator_amount_eur, scope.denominator_records) == (1_300_000, 5)
+    (segmento,) = concentracion_hhi(segment_by="cpv", min_contratos=1)
+    assert (segmento["contratos"], segmento["hhi"]) == (5, pytest.approx(5030, abs=1))
+    ranking = get_competitors(CompetitorFilters()).competitors
+    assert [(c.nombre, c.importe, c.count) for c in ranking] == [
+        ("Indra", 700_000, 3),
+        ("Rival SA", 600_000, 2),
+    ]
+    mandan = socios_del_segmento(cpv="72")
+    assert [(e.empresa, e.importe_total, e.n_contratos) for e in mandan.lideres] == [
+        ("Indra", 700_000, 3),
+        ("Rival SA", 600_000, 2),
+    ]
+    assert mandan.n_adjudicaciones == 5
+    indicadores = AggregateRepository().overview_adjudicaciones_indicadores()
+    assert indicadores["hhi"] == pytest.approx(5030, abs=1)
+    # Lo que vence: una fila de Indra y otra del rival, no tres.
+    en_juego = {f["empresa"]: f["importe_en_juego"] for f in resumen_renovaciones()}
+    assert en_juego == {"Indra": 100_000, "Rival SA": 100_000}
+    vencen = totales_renovaciones()
+    assert (vencen["contratos_venciendo"], vencen["importe_en_juego"]) == (2, 200_000)
+
+    # Cada puesto, consultado y luego leído de lo que guarda la ingesta. Una sociedad
+    # suelta tiene el de su grupo; sus cifras, con la UTE entera, son suyas.
+    def puestos() -> list[tuple[Any, ...]]:
+        return [
+            (
+                p["totales"]["importe_total"],
+                p["posicion_mercado"]["cuota_pct"],
+                p["posicion_mercado"]["rank"],
+                p["posicion_mercado"]["empresas"],
+                p["posicion_mercado"]["importe_segmento"],
+            )
+            for p in (
+                perfil_empresa(uno, empresa_ids=[dos]),
+                perfil_empresa(uno),
+                perfil_empresa(dos),
+                perfil_empresa(rival),
+            )
+        ]
+
+    en_vivo = puestos()
+    assert en_vivo == [
+        (700_000, 53.85, 1, 2, 1_300_000),
+        (450_000, 34.62, 1, 2, 1_300_000),
+        (350_000, 26.92, 1, 2, 1_300_000),
+        (600_000, 46.15, 2, 2, 1_300_000),
+    ]
+    compute_and_persist_snapshots(filas_precalculadas([IMPORTE_POR_EMPRESA]))
+    assert puestos() == en_vivo
+
+
+def test_la_misma_empresa_con_dos_nif_en_un_contrato_suma_una_vez(tmp_db):
+    """Firma con su NIF y con el de la UTE, o con él escrito de dos maneras."""
+    _adjudicar_a_varios(
+        "R-1",
+        100_000,
+        ("Repetida SL", "B30000012"),
+        ("Repetida SL", "B-30000012"),
+        fecha_fin=dia(60),
+    )
+    with connect() as c:
+        filas = c.execute("SELECT COUNT(*), COUNT(DISTINCT empresa_id) FROM adjudicaciones")
+        assert tuple(filas.fetchone()) == (2, 1)
+    (empresa,) = _empresas("B30000012")
+
+    assert [f["importe"] for f in cuota_mercado()] == [100_000]
+    assert metric_scope().denominator_amount_eur == 100_000
+    assert [c.importe for c in get_competitors(CompetitorFilters()).competitors] == [100_000]
+    assert perfil_empresa(empresa)["totales"]["importe_total"] == 100_000
+    assert perfil_empresa(empresa)["posicion_mercado"]["importe_segmento"] == 100_000
+    assert [c["importe_en_juego"] for c in resumen_renovaciones()] == [100_000]
+    for vista_poblada in (False, True):
+        if vista_poblada:
+            refrescar_agregados_empresas()
+        ((fila,), _total) = EmpresasReadRepository().list_empresas(None, 10, 0)
+        assert (fila["n_adjudicaciones"], fila["importe_total"]) == (1, 100_000)
+
+
+@pytest.mark.parametrize(
+    ("campos", "cuenta"),
+    [
+        pytest.param({"sistema_contratacion": "marco"}, False, id="lo-dice-la-fuente"),
+        pytest.param({"sistema_contratacion": "sda"}, False, id="sda"),
+        pytest.param({"titulo": "ACUERDO MARCO para servicios TI"}, False, id="lo-dice-el-titulo"),
+        pytest.param(
+            {"titulo": "2023/113. Acuerdo marco de servicios"}, False, id="tras-su-codigo"
+        ),
+        pytest.param(
+            {"titulo": "EXP 12/2024 - Acuerdo marco de servicios"}, False, id="tras-su-expediente"
+        ),
+        pytest.param({"titulo": "Acuerdo  marco de servicios"}, False, id="con-dos-espacios"),
+        pytest.param({"titulo": "Acord marc de serveis"}, False, id="en-catalan"),
+        pytest.param(
+            {"titulo": "Acuerdo marco de servicios", "sistema_contratacion": "basado_marco"},
+            True,
+            id="basado",
+        ),
+        pytest.param(
+            {"titulo": "Acuerdo Marco 02/2023: portátiles"}, True, id="pedido-de-un-marco"
+        ),
+        pytest.param({"titulo": "Pedido 50: Acuerdo Marco de portátiles"}, True, id="un-pedido"),
+        pytest.param({"titulo": "Basado en el acuerdo marco 5"}, True, id="lo-menciona"),
+    ],
+)
+def test_el_techo_de_un_marco_no_es_de_nadie(tmp_db, campos, cuenta):
+    """La misma respuesta en la cuota, su denominador, el HHI, el ranking y el dossier."""
+    _adjudicar("M-VENTA", "Vendedora SL", "B30000012", 100_000)
+    _adjudicar("M-DUDA", "Del marco SL", "B30000020", 900_000, fecha_fin=dia(60), **campos)
+    vendedora, _ = _empresas("B30000012", "B30000020")
+    empresas = 2 if cuenta else 1
+
+    assert len(cuota_mercado()) == empresas
+    assert metric_scope().denominator_amount_eur == (1_000_000 if cuenta else 100_000)
+    assert concentracion_hhi(segment_by="cpv", min_contratos=1)[0]["empresas"] == empresas
+    assert len(get_competitors(CompetitorFilters()).competitors) == empresas
+    assert perfil_empresa(vendedora)["posicion_mercado"]["empresas"] == empresas
+    # Cuando vence, la web dice «lo tiene» o «acuerdo marco» según este campo.
+    (vence,) = proximas_renovaciones(months_ahead=6)
+    assert (vence["sistema_contratacion"] in MARCOS) is not cuenta
+
+
+@pytest.mark.parametrize("campos", NO_COMPITEN)
+def test_el_directorio_suma_lo_mismo_que_la_ficha(tmp_db, campos):
+    """Las dos cifras se ven a la vez: el directorio al lado y el análisis al abrirla."""
+    _adjudicar("N-UNO", "Directorio SL", "B30000012", 500_000)
+    _adjudicar("N-FUERA", "Directorio SL", "B30000012", 900_000, **campos)
+    (empresa,) = _empresas("B30000012")
+    totales = perfil_empresa(empresa)["totales"]
+    assert (totales["contratos"], totales["importe_total"]) == (1, 500_000)
+
+    for vista_poblada in (False, True):
+        if vista_poblada:
+            refrescar_agregados_empresas()
+            with connect() as c:
+                orden = c.execute("SELECT n_adjudicaciones, importe_total FROM empresas_ventas")
+                assert [tuple(f) for f in orden.fetchall()] == [(1, 500_000)]
+        for sort in ("importe", "nombre"):
+            ((fila,), _total) = EmpresasReadRepository().list_empresas(None, 10, 0, sort)
+            assert (fila["n_adjudicaciones"], fila["importe_total"]) == (1, 500_000)
 
 
 def test_la_base_de_comparacion_llega_fuera_de_la_ventana(tmp_db):
@@ -310,6 +611,8 @@ def test_metric_scope_declara_universo_y_linaje(tmp_db):
     assert alcance.filter_versions == ["keywords-v1"]
     assert alcance.model_versions == ["model-v2"]
     assert "no representa todo el mercado" in alcance.universe
+    # El ranking sí suma lo que solo publica PSCP: sin decirlo, las dos cuotas se contradicen.
+    assert "PSCP" in alcance.caveat
 
 
 def test_hhi_segmenta_por_ccaa(tmp_db):

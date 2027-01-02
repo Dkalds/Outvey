@@ -81,9 +81,9 @@ cambiado aquí: ver el backlog.
 **Qué cambia en el producto al encender contratos menores.** Nada en el Radar,
 el listado, la superficie pública, los KPIs ni el clasificador: se guardan
 cerrados, sin plazo, con universo propio y sin etiqueta `tecnologia`. En
-Competencia, los competidores, el análisis de una empresa y las UTE los excluyen
-(`excluir_contratos_menores_sql`). Sus adjudicaciones sí se enlazan al maestro de
-empresas, así que suman en la pestaña Empresas y en los movimientos de las
+Competencia, los competidores, el análisis de una empresa, las UTE y la pestaña
+Empresas los excluyen (`excluir_contratos_menores_sql`). Sus adjudicaciones sí se
+enlazan al maestro de empresas, así que suman en los movimientos de las
 vigiladas. **Al encender agregadas**, sus convocatorias abiertas entran en el Radar
 como cualquier otra de PLACSP, y las que ya entraban por otra fuente quedan
 marcadas como duplicadas.

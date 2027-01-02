@@ -1,7 +1,7 @@
 """Job de pre-cálculo de agregados al cierre de cada pasada.
 
 Refresca la vista materializada ``licitaciones_canonicas`` (de la que lee toda
-la superficie pública) y ``empresas_agregados`` (el orden de ``/empresas``,
+la superficie pública) y ``empresas_ventas`` (el orden de ``/empresas``,
 ``v190``), y recalcula ``tasas_anulacion_organo`` (F1.4) y ``relanzamientos``.
 Este último va aquí porque el paso corre antes que las reglas y los avisos, que
 lo leen.

@@ -119,6 +119,7 @@ def _rival(clave: str, importe: float, **campos: Any) -> dict[str, Any]:
     return {
         "clave": clave,
         "empresa_id": None,
+        "empresa_ids": [],
         "nifs": [],
         "nombre": clave,
         "expedientes": 1,
@@ -164,17 +165,20 @@ def _rivales(
 
 
 def test_la_cuota_es_sobre_lo_adjudicado_en_el_segmento_y_marca_al_incumbente() -> None:
-    rivales = _rivales(_rival("A", 600.0), _rival("B", 150.0), incumbente="B")
-    assert [(r.nombre, r.cuota_pct, r.es_incumbente) for r in rivales.items] == [
-        ("A", 60.0, False),
-        ("B", 15.0, True),
+    rivales = _rivales(
+        _rival("A", 600.0, empresa_id=2, empresa_ids=[2, 5]), _rival("B", 150.0), incumbente="B"
+    )
+    assert [(r.nombre, r.cuota_pct, r.es_incumbente, r.empresa_ids) for r in rivales.items] == [
+        ("A", 60.0, False, [2, 5]),
+        ("B", 15.0, True, []),
     ]
     assert rivales.importe_total == 1000.0
 
 
 def test_la_propia_organizacion_sale_de_la_lista_sin_recalcular_las_cuotas() -> None:
     rivales = _rivales(
-        _rival("7", 500.0, empresa_id=7),
+        # De un grupo, la propia puede no ser la sociedad que más gana.
+        _rival("grupo 1", 500.0, empresa_id=8, empresa_ids=[7, 8]),
         # El NIF de la fila llega sin normalizar: guion, punto y minúscula.
         _rival(_NIF_PROPIO, 100.0, nifs=["b-1234567.8"]),
         _rival("C", 250.0),
@@ -222,7 +226,7 @@ def test_baja_y_fecha_de_cada_rival() -> None:
 
 def test_si_solo_gana_la_propia_organizacion_lo_dice() -> None:
     rivales = _rivales(
-        _rival("1", 10.0, empresa_id=1),
+        _rival("1", 10.0, empresa_id=1, empresa_ids=[1]),
         identidad=IdentidadFiscal(nifs=frozenset({"B1"}), empresa_ids=frozenset({1})),
         propia_expedientes=1,
         propia_importe=10.0,

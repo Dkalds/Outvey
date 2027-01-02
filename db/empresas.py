@@ -16,18 +16,19 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
 from db.connection import en_transaccion as en_transaccion
 from db.database import connect, now_utc_iso
 from db.repositories.base import rows_to_dicts, typed_rows
-from db.sql_fragments import es_ute_sql
+from db.sql_fragments import es_ute_sql, exclude_duplicados_sql
 from shared.normalization import (
     nif_de_relleno,
     nif_de_ute,
     nif_identificador,
+    normalize_company,
     normalize_nif,
     parse_ute_members,
     sin_prefijo_pais,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from db.connection import _PgConnAdapter
 
@@ -361,6 +362,86 @@ def set_nif_canonico_if_null(conn: _PgConnAdapter, empresa_id: int, nif: str) ->
         (nif, de_ute, ahora, *destino, grafias),
     )
     return cur.fetchone() is not None
+
+
+def aplicar_grupos(conn: _PgConnAdapter, grupo_por_nif: Mapping[str, str]) -> int:
+    """Deja ``empresas.grupo_id`` como dice el catálogo ``{nif: grupo}``; cuántas cambió.
+
+    Una UTE no es de ningún grupo, y quien sale del catálogo se queda sin el suyo.
+    """
+    conn.execute(
+        "INSERT INTO grupos_empresariales (nombre, created_at) "
+        "SELECT DISTINCT c.nombre, %s FROM unnest(%s::text[]) AS c(nombre) "
+        "WHERE c.nombre NOT IN (SELECT nombre FROM grupos_empresariales) "
+        "ON CONFLICT (nombre) DO NOTHING",
+        (now_utc_iso(), list(grupo_por_nif.values())),
+    )
+    por_grafia = {g: grupo for nif, grupo in grupo_por_nif.items() for g in _grafias(nif)}
+    return conn.execute(
+        "UPDATE empresas e SET grupo_id = d.grupo_id, updated_at = %s FROM ("
+        "  SELECT x.empresa_id, g.grupo_id FROM empresas x "
+        "  LEFT JOIN unnest(%s::text[], %s::text[]) AS c(nif, nombre) "
+        f"    ON c.nif = x.nif_canonico AND NOT {es_ute_sql('x')} "
+        "  LEFT JOIN grupos_empresariales g ON g.nombre = c.nombre"
+        ") d WHERE d.empresa_id = e.empresa_id AND e.grupo_id IS DISTINCT FROM d.grupo_id",
+        (now_utc_iso(), list(por_grafia), list(por_grafia.values())),
+    ).rowcount
+
+
+class NombreVisto(NamedTuple):
+    """Un nombre con el que firma una sociedad, con su NIF, y en cuántos contratos."""
+
+    empresa_id: int
+    canonico: str
+    nombre: str
+    contratos: int
+
+
+def nombres_recientes(
+    conn: _PgConnAdapter, *, desde: str, hasta: str, minimo: int
+) -> list[NombreVisto]:
+    """Con qué nombres firman las sociedades con al menos ``minimo`` contratos en ese plazo.
+
+    Solo S.A. y S.L. y solo lo que trae su NIF canónico: en un organismo o una persona, el
+    nombre que acompaña al NIF es a veces el de otro. Ordenados por empresa.
+    """
+    filas = conn.execute(
+        "SELECT empresa_id, nombre_canonico, nombre, contratos FROM ("
+        "  SELECT e.empresa_id, e.nombre_canonico, a.nombre, "
+        "         COUNT(DISTINCT a.licitacion_id) AS contratos, "
+        "         SUM(COUNT(DISTINCT a.licitacion_id)) OVER (PARTITION BY e.empresa_id) AS todos "
+        "  FROM adjudicaciones a JOIN empresas e ON e.empresa_id = a.empresa_id "
+        "  WHERE a.nif = e.nif_canonico AND e.nif_canonico ~ '^[AB][0-9]{8}$' AND e.es_ute = 0 "
+        "    AND a.fecha_adjudicacion BETWEEN %s AND %s "
+        f"   AND {exclude_duplicados_sql('a.licitacion_id')} "
+        "  GROUP BY e.empresa_id, e.nombre_canonico, a.nombre"
+        ") v WHERE todos >= %s ORDER BY empresa_id",
+        (desde, hasta, minimo),
+    ).fetchall()
+    return [NombreVisto(int(e), str(c), str(n), int(k)) for e, c, n, k in filas]
+
+
+def renombrar(conn: _PgConnAdapter, cambios: Sequence[tuple[int, str]]) -> None:
+    """Cambia el nombre de esas fichas: ``(empresa_id, nombre)``. El que tenían queda de alias."""
+    if not cambios:
+        return
+    fichas = conn.execute(
+        "SELECT empresa_id, nombre_canonico, nif_canonico FROM empresas WHERE empresa_id = ANY(%s)",
+        ([empresa_id for empresa_id, _ in cambios],),
+    ).fetchall()
+    add_aliases(
+        conn,
+        [
+            (int(e), alias, nif, "renombrada")
+            for e, n, nif in fichas
+            if (alias := normalize_company(n))
+        ],
+    )
+    ahora = now_utc_iso()
+    conn.executemany(
+        "UPDATE empresas SET nombre_canonico = %s, updated_at = %s WHERE empresa_id = %s",
+        [(nombre, ahora, empresa_id) for empresa_id, nombre in cambios],
+    )
 
 
 def _grafias(nif: str) -> list[str]:

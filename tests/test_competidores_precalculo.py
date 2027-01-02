@@ -184,8 +184,23 @@ def test_una_empresa_posterior_a_la_ingesta_tiene_posicion(corpus) -> None:
 
 
 def test_posicion_con_empate_y_empresa_ausente() -> None:
-    importes = {1: 10.0, 2: 30.0, 3: 10.0, 4: 50.0}
-    filas = mercado._posicion([1], importes)
-    assert filas is not None
-    assert (filas[0]["rank"], filas[0]["empresas"], filas[0]["cuota_pct"]) == (3, 4, 10.0)
+    importes = {
+        i: mercado.mercado_repo.ImporteDeEmpresa(competidor, importe, repetido)
+        # La 4 y la 5 son del mismo grupo y socias en una UTE de 5: un solo competidor de 50.
+        for i, competidor, importe, repetido in (
+            (1, "1", 10.0, 0.0),
+            (2, "2", 30.0, 0.0),
+            (3, "3", 10.0, 0.0),
+            (4, "grupo 7", 5.0, 0.0),
+            (5, "grupo 7", 50.0, 5.0),
+        )
+    }
+    assert mercado._posicion([1], importes) == [
+        {"rank": 3, "empresas": 4, "importe_segmento": 100.0}
+    ]
+    # Cualquiera de las dos sociedades del grupo, o las dos: el puesto es el del grupo.
+    for pedidas in ([4], [5], [4, 5]):
+        assert mercado._posicion(pedidas, importes) == [
+            {"rank": 1, "empresas": 4, "importe_segmento": 100.0}
+        ]
     assert mercado._posicion([1, 9], importes) is None

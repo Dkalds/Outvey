@@ -99,7 +99,10 @@ def _fila_resumen(etiqueta: str, resumen: ResumenPropio) -> tuple[str, str]:
     if resumen.expedientes == 0:
         return etiqueta, "Ninguna adjudicación"
     ganadas = "ganada" if resumen.expedientes == 1 else "ganadas"
-    texto = f"{resumen.expedientes} {ganadas} · {formatear_euros(resumen.importe, decimales=2)}"
+    texto = f"{resumen.expedientes} {ganadas}"
+    # Un acuerdo marco cuenta como ganado y no tiene importe adjudicado.
+    if resumen.importe:
+        texto += f" · {formatear_euros(resumen.importe, decimales=2)}"
     if resumen.baja_mediana_pct is not None:
         texto += f" · baja mediana {resumen.baja_mediana_pct:.1f} % (n={resumen.bajas_n})"
     return etiqueta, texto

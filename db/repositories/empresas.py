@@ -19,6 +19,7 @@ from typing import Literal, NotRequired, TypedDict
 from db.database import connect_read
 from db.repositories.base import refrescar_vista, rows_to_dicts, typed_rows, vista_poblada
 from db.sql_fragments import (
+    ADJUDICACION_QUE_COMPITE_SQL,
     FOLD_TABLE,
     es_ute_sql,
     escape_like,
@@ -78,9 +79,9 @@ class EmpresaDetalle(_EmpresaFicha):
     participa_en_utes: list[EmpresaRelacionada]
 
 
-#: Contratos e importe por empresa son métricas (ADR-026 §D23): el duplicado
-#: confirmado no suma. La vista lleva la misma condición congelada en ``v221``.
-_ADJ_UNICA = exclude_duplicados_sql("a.licitacion_id")
+#: Contratos e importe por empresa son métricas (ADR-026 §D23): cuenta lo mismo que en su
+#: ficha de Competencia. La vista lleva la misma condición, congelada en su migración.
+_ADJ_CUENTA = f"{exclude_duplicados_sql('a.licitacion_id')} AND {ADJUDICACION_QUE_COMPITE_SQL}"
 
 _LISTA_SELECT = (
     "SELECT e.empresa_id, e.nombre_canonico, e.nif_canonico, e.es_ute, e.es_pyme, "
@@ -89,7 +90,7 @@ _LISTA_SELECT = (
     "       COALESCE(SUM(a.importe_adjudicado), 0) AS importe_total "
     "FROM empresas e "
     "LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id "
-    f"LEFT JOIN adjudicaciones a ON a.empresa_id = e.empresa_id AND {_ADJ_UNICA} "
+    f"LEFT JOIN adjudicaciones a ON a.empresa_id = e.empresa_id AND {_ADJ_CUENTA} "
 )
 
 # Una rama por índice trigram de ``v172``, unidas por ``UNION`` dentro del ``IN``:
@@ -136,7 +137,7 @@ _ORDEN_EXPR: dict[str, str] = {
 #: ``idx_adj_empresa``), en vez de agrupar todas las adjudicaciones del maestro
 #: para tirar todo menos ``limit`` filas. ``contratos`` e ``importe`` necesitan
 #: el agregado de todas para saber cuáles van primero: lo dan la vista
-#: :data:`VISTA_AGREGADOS` (``v190``) y :data:`_PAGINA_POR_AGREGADO`.
+#: :data:`VISTA_AGREGADOS` y :data:`_PAGINA_POR_AGREGADO`.
 _ORDEN_SIN_AGREGADOS: dict[str, str] = {
     "nombre": "LOWER({t}.nombre_canonico)",
     "nif": "{t}.nif_canonico",
@@ -152,14 +153,14 @@ _PAGINA_PRIMERO = (
     "CROSS JOIN LATERAL ("
     "  SELECT COUNT(a.id) AS n_adjudicaciones, "
     "         COALESCE(SUM(a.importe_adjudicado), 0) AS importe_total "
-    f"  FROM adjudicaciones a WHERE a.empresa_id = p.empresa_id AND {_ADJ_UNICA}"
+    f"  FROM adjudicaciones a WHERE a.empresa_id = p.empresa_id AND {_ADJ_CUENTA}"
     ") agg "
     "{orden_p}"
 )
 
-#: Agregado precalculado por empresa (``v190``, cuerpo de ``v221``), que refresca
+#: Agregado precalculado por empresa, que refresca
 #: ``scheduler/aggregates_precompute.py`` tras cada pasada.
-VISTA_AGREGADOS = "empresas_agregados"
+VISTA_AGREGADOS = "empresas_ventas"
 
 #: La página de los órdenes ``contratos`` e ``importe``: se elige sobre la vista
 #: y sus filas se agregan en vivo, como en :data:`_PAGINA_PRIMERO`. Las cifras
@@ -178,7 +179,7 @@ _PAGINA_POR_AGREGADO = (
     "CROSS JOIN LATERAL ("
     "  SELECT COUNT(a.id) AS n_adjudicaciones, "
     "         COALESCE(SUM(a.importe_adjudicado), 0) AS importe_total "
-    f"  FROM adjudicaciones a WHERE a.empresa_id = p.empresa_id AND {_ADJ_UNICA}"
+    f"  FROM adjudicaciones a WHERE a.empresa_id = p.empresa_id AND {_ADJ_CUENTA}"
     ") agg "
     "ORDER BY p.orden {direccion} NULLS LAST, p.empresa_id ASC"
 )
@@ -189,7 +190,7 @@ _COUNT_SELECT = "SELECT COUNT(*) FROM empresas e "
 def refrescar_agregados_empresas() -> int:
     """Refresca :data:`VISTA_AGREGADOS` y devuelve cuántas empresas tiene.
 
-    El índice único de ``v190`` es el que permite el ``CONCURRENTLY`` con el que
+    Su índice único es el que permite el ``CONCURRENTLY`` con el que
     ``/empresas`` sigue leyendo la versión anterior mientras se construye la nueva.
     """
     from db.database import connect

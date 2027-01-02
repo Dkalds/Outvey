@@ -29,9 +29,12 @@ from db.repositories.aggregates import AggregateRepository
 from db.repositories.competencia_esperada import (
     Segmento,
     expedientes_por_nivel,
+    historial_propio,
     ofertas_del_segmento,
     ofertas_guardadas,
+    propia_del_segmento,
     rivales_del_segmento,
+    segmentos_grandes,
 )
 from db.repositories.licitaciones import LicitacionRepository
 from db.repositories.organization_nifs import OrganizationNifRepository
@@ -258,6 +261,95 @@ def test_rivales_cuota_sobre_el_segmento_y_parte_propia() -> None:
     assert (alfa["empresa_id"], alfa["expedientes"], alfa["bajas_n"]) == (101, 2, 2)
     assert alfa["baja_mediana_pct"] == pytest.approx(12.5)
     assert str(alfa["ultima_adjudicacion"]).startswith("2025-06-10")
+
+
+@pytest.mark.usefixtures("muestra")
+def test_una_ute_entre_sociedades_de_un_grupo_suma_una_vez() -> None:
+    """ALFA y BETA son del mismo grupo y ganaron H2 juntas: una fila cada una, con los 170k."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO grupos_empresariales (grupo_id, nombre, created_at) "
+            "VALUES (1, 'ALFABETO', '2026-01-01')"
+        )
+        c.execute(
+            "INSERT INTO empresas (empresa_id, nif_canonico, nombre_canonico, es_ute, "
+            "created_at, updated_at) VALUES (102, 'B20000002', 'BETA SL', 0, '2026', '2026')"
+        )
+        c.execute("UPDATE empresas SET grupo_id = 1")
+        c.execute(
+            "INSERT INTO adjudicaciones (licitacion_id, nombre, nif, importe_adjudicado, "
+            "fecha_adjudicacion, fecha_extraccion) "
+            "SELECT licitacion_id, 'BETA SL', 'B20000002', importe_adjudicado, "
+            "fecha_adjudicacion, fecha_extraccion FROM adjudicaciones WHERE licitacion_id = 'H2'"
+        )
+        c.execute("UPDATE adjudicaciones SET empresa_id = 102 WHERE nif = 'B20000002'")
+
+    en_vivo = rivales_del_segmento(
+        SEGMENTO,
+        "cpv4",
+        excluir="NINGUNO",
+        desde_iso=CORTE_RIVALES,
+        limite=10,
+        propias_empresa_ids=[102],
+    )
+    guardado = segmentos_grandes(
+        desde_ofertas=CORTE_OFERTAS, desde_rivales=CORTE_RIVALES, limite=10, min_adjudicaciones=1
+    )["7226"]["cpv4"]
+
+    for datos in (en_vivo, guardado):
+        # Los 741k de antes, más OBJ (300k), O1 (300k) y O2 (450k).
+        assert datos["total"]["importe_total"] == pytest.approx(1_791_000.0)
+        grupo = next(r for r in datos["rivales"] if r["nombre"] == "ALFABETO")
+        assert (grupo["importe"], grupo["expedientes"]) == (309_000.0, 3)
+        assert grupo["empresa_ids"] == [101, 102]
+
+    # Lo que ganó BETA es suyo entero, también lo que firmó con su hermana.
+    propia = {"propia_expedientes": 2, "propia_importe": 219_000.0}
+    assert propia.items() <= en_vivo["total"].items()
+    assert (
+        propia_del_segmento(
+            SEGMENTO,
+            "cpv4",
+            excluir="NINGUNO",
+            desde_iso=CORTE_RIVALES,
+            empresa_ids=[102],
+            nifs=[],
+        )
+        == propia
+    )
+
+
+@pytest.mark.usefixtures("muestra")
+def test_tu_historial_no_suma_techos_ni_repite_importes() -> None:
+    """H2 figura con dos NIF propios y H1 es un marco: cuentan los dos, suman solo los 170k."""
+    with connect() as c:
+        c.execute(
+            "INSERT INTO adjudicaciones (licitacion_id, nombre, nif, importe_adjudicado, "
+            "fecha_adjudicacion, fecha_extraccion) "
+            "SELECT licitacion_id, 'BETA SL', 'B20000002', importe_adjudicado, "
+            "fecha_adjudicacion, fecha_extraccion FROM adjudicaciones WHERE licitacion_id = 'H2'"
+        )
+        c.execute("UPDATE licitaciones SET sistema_contratacion = 'marco' WHERE id_externo = 'H1'")
+        c.execute("UPDATE licitaciones SET cpv = '79510000' WHERE id_externo = 'H3'")
+
+    datos = historial_propio(
+        Segmento(cpv4="7226", organo_id=ORGANO_ID),
+        organization_id=1,
+        empresa_ids=[101],
+        nifs=["B20000002"],
+        excluir="H0",
+    )
+
+    resumen = {
+        f["ambito"]: (f["expedientes"], f["importe"], f["bajas_n"]) for f in datos["resumen"]
+    }
+    # Del órgano, además, H3 (49k), que ya no es del CPV.
+    assert resumen == {"cpv4": (2, 170_000.0, 2), "organo": (3, 219_000.0, 3)}
+    assert [(f["licitacion_id"], f["importe_adjudicado"]) for f in datos["recientes"]] == [
+        ("H3", 49_000.0),
+        ("H2", 170_000.0),
+        ("H1", None),
+    ]
 
 
 @pytest.mark.usefixtures("muestra")

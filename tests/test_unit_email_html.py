@@ -356,12 +356,12 @@ def test_los_avisos_de_seguridad_dicen_donde_estan_los_dos_pasos(caso: str) -> N
         assert "en Mi cuenta, dentro de Mi perfil." in cuerpo
 
 
-def _enviar_vigiladas(monkeypatch: pytest.MonkeyPatch, *secciones: Any) -> str:
+def _enviar_vigiladas(monkeypatch: pytest.MonkeyPatch, *secciones: Any) -> dict[str, Any]:
     monkeypatch.setattr("config.settings.CORS_ALLOWED_ORIGINS", _BASE)
     monkeypatch.setattr(competitor_alerts, "hoy_peninsular", lambda: date(2026, 12, 31))
     with patch.object(competitor_alerts, "enviar_email_transaccional") as enviar:
         competitor_alerts._enviar("ana@empresa.example", 7, list(secciones))
-    return str(enviar.call_args.kwargs["html"])
+    return dict(enviar.call_args.kwargs)
 
 
 def test_el_correo_de_empresas_vigiladas_dice_que_pasa_y_por_que_te_toca(
@@ -389,7 +389,7 @@ def test_el_correo_de_empresas_vigiladas_dice_que_pasa_y_por_que_te_toca(
 
     html = _enviar_vigiladas(
         monkeypatch, ("Rival <SL>", [adjudicacion, sin_datos], []), ("Otra SA", [], [contrato] * 12)
-    )
+    )["html"]
 
     _comprobar_html(html)
     assert "Rival &lt;SL&gt;" in html and "Oficina &lt;TIC&gt;" in html
@@ -404,6 +404,29 @@ def test_el_correo_de_empresas_vigiladas_dice_que_pasa_y_por_que_te_toca(
     assert "Te toca: en Consejería, que sigues" in texto
     assert texto.count("Vence el 1 de marzo, en 60 días") == 10
     assert "… y 2 más." in texto
+
+
+def test_el_correo_de_empresas_vigiladas_no_da_por_adjudicado_el_techo_de_un_marco(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fila = {"licitacion_id": "A-1", "titulo": "Servicios TI", "importe_adjudicado": None}
+    adjudicado = {**fila, "fecha_adjudicacion": "2026-12-29", "sistema_contratacion": "marco"}
+    vence = {
+        **fila,
+        "fecha_fin_efectiva": "2027-03-01",
+        "dias_restantes": 60,
+        # El listado de vencimientos sí trae el techo.
+        "importe_adjudicado": 444_000_000.0,
+        "sistema_contratacion": "sda",
+    }
+
+    correo = _enviar_vigiladas(monkeypatch, ("Rival SL", [adjudicado], [vence]))
+
+    html = texto_desde_html(correo["html"])
+    assert "Acuerdo marco, adjudicado el 29 de diciembre" in html
+    for cuerpo in (html, correo["texto"]):
+        assert "Acuerdo marco" in cuerpo and "Sistema dinámico de adquisición" in cuerpo
+        assert "€" not in cuerpo and "mporte no publicado" not in cuerpo
 
 
 @pytest.mark.parametrize(("pendientes", "esperado"), [(1, "1 solicitud "), (4, "4 solicitudes ")])

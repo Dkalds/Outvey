@@ -8645,7 +8645,7 @@ export interface components {
              * Tipo
              * @enum {string}
              */
-            tipo: "organismos_sin_clasificar" | "tecnologia_posible" | "baja_no_calculable" | "baja_dudosa" | "avisos_agregados" | "pliegos_leidos" | "posibles_repetidos" | "sin_fecha" | "presupuesto_no_declarado" | "duracion_desconocida";
+            tipo: "organismos_sin_clasificar" | "tecnologia_posible" | "baja_no_calculable" | "baja_dudosa" | "avisos_agregados" | "pliegos_leidos" | "posibles_repetidos" | "techos_de_marco" | "sin_fecha" | "presupuesto_no_declarado" | "duracion_desconocida";
         };
         /**
          * AvisoRepasado
@@ -10169,7 +10169,9 @@ export interface components {
         };
         /**
          * CompetitiveCompanyPositionDTO
-         * @description Market position inside the currently selected segment.
+         * @description Puesto en el segmento elegido: el de su grupo, si es de uno (``empresa.grupo``).
+         *
+         *     La cuota, como ``totales``, es solo de las sociedades pedidas.
          */
         CompetitiveCompanyPositionDTO: {
             /** Cuota Pct */
@@ -11653,7 +11655,10 @@ export interface components {
              */
             presentadas_sin_importe: number;
         };
-        /** CuotaEmpresa */
+        /**
+         * CuotaEmpresa
+         * @description Un competidor: una empresa o todas las sociedades de su grupo.
+         */
         CuotaEmpresa: {
             /** Contratos */
             contratos: number;
@@ -11663,6 +11668,8 @@ export interface components {
             empresa: string | null;
             /** Empresa Id */
             empresa_id: number | null;
+            /** Empresa Ids */
+            empresa_ids: number[];
             /** Es Ute */
             es_ute: number;
             /** Importe */
@@ -16030,6 +16037,11 @@ export interface components {
         MayorAdjudicatario: {
             /** Empresa Id */
             empresa_id?: number | null;
+            /**
+             * Empresa Ids
+             * @description Todas sus sociedades, si es un grupo.
+             */
+            empresa_ids?: number[];
             /** Importe */
             importe: number;
             /** Nombre */
@@ -22487,6 +22499,8 @@ export interface components {
             cuota_pct: number;
             /** Empresa Id */
             empresa_id?: number | null;
+            /** Empresa Ids */
+            empresa_ids?: number[];
             /**
              * Es Incumbente
              * @default false

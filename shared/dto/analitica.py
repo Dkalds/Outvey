@@ -117,7 +117,10 @@ class CompetitiveCompanyYearDTO(BaseModel):
 
 
 class CompetitiveCompanyPositionDTO(BaseModel):
-    """Market position inside the currently selected segment."""
+    """Puesto en el segmento elegido: el de su grupo, si es de uno (``empresa.grupo``).
+
+    La cuota, como ``totales``, es solo de las sociedades pedidas.
+    """
 
     rank: int | None = Field(default=None, ge=1)
     empresas: int = Field(default=0, ge=0)

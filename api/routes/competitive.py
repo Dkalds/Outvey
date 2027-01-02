@@ -276,7 +276,11 @@ class BajaReferencia(BaseModel):
 
 
 class CuotaEmpresa(BaseModel):
+    """Un competidor: una empresa o todas las sociedades de su grupo."""
+
+    #: ``None`` si son varias sociedades o la adjudicación no está identificada.
     empresa_id: int | None
+    empresa_ids: list[int]
     empresa: str | None
     es_ute: int
     contratos: int

@@ -198,6 +198,13 @@ describe("textoAviso", () => {
     );
   });
 
+  it("el techo de un acuerdo marco se dice: el contrato se cuenta y el importe no", () => {
+    expect(textoAviso({ tipo: "techos_de_marco", n: 1 }, "suma_adjudicado")).toBe(
+      "El importe no suma 1 acuerdo marco: es un máximo, no un contrato.",
+    );
+    expect(textoAviso({ tipo: "techos_de_marco", n: 2 }, "ranking_empresas")).toMatch(/2 acuerdos marco: son/);
+  });
+
   it("un repetido se esconde de la lista y cuenta en la cifra", () => {
     expect(textoAviso({ tipo: "posibles_repetidos", n: 1 }, "listado")).toMatch(/^No se enseña 1 contrato/);
     expect(textoAviso({ tipo: "posibles_repetidos", n: 3 }, "recuento")).toMatch(/^3 contratos .* dos veces/);

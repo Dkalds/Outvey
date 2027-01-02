@@ -37,12 +37,15 @@ from db.repositories.relicitacion import DatosProrroga
 from db.sql_fragments import (
     CON_FECHA_FIN_SQL,
     DATOS_PRORROGA_SQL,
+    UNA_VEZ_POR_COMPETIDOR_SQL,
+    competidor_sql,
     en_prorroga_sql,
     exclude_duplicados_sql,
     exclude_ted_pendiente_sql,
     fecha_fin_origen_sql,
     fecha_fin_sql,
     importe_hasta_sql,
+    sin_techos_de_marco_sql,
     tecnologia_en_csv_sql,
 )
 
@@ -366,7 +369,10 @@ def resumen_por_empresa(
     max_importe: float | None = None,
     segmento: Sequence[Clausula] = (),
 ) -> list[CarteraEmpresaFila]:
-    """Vencimientos de la ventana agregados por empresa (top 100 por importe).
+    """Vencimientos de la ventana agregados por competidor (top 100 por importe).
+
+    Un grupo es una fila, con la sociedad que más contratos tiene en
+    ``empresa_id``. Un acuerdo marco que vence se cuenta, pero su techo no suma.
 
     SQL de ``services.competitive.renovaciones.resumen_renovaciones``, que bajó
     aquí el 2026-10-25 junto con :func:`totales_ventana` (ADR-022).
@@ -374,15 +380,17 @@ def resumen_por_empresa(
     months_ahead = max(1, min(int(months_ahead), HORIZONTE_RENOVACIONES_MAX_MESES))
     fecha_fin = fecha_fin_sql()
     sql = f"""
-        SELECT a.empresa_id,
-               COALESCE(e.nombre_canonico, a.nombre) AS empresa,
+        SELECT mode() WITHIN GROUP (ORDER BY a.empresa_id) AS empresa_id,
+               COALESCE(MIN(g.nombre), MIN(e.nombre_canonico), MIN(a.nombre)) AS empresa,
                COUNT(*) AS contratos_venciendo,
-               COALESCE(SUM(a.importe_adjudicado), 0) AS importe_en_juego,
+               COALESCE(SUM(a.importe_adjudicado) FILTER (WHERE {sin_techos_de_marco_sql()}), 0)
+                   AS importe_en_juego,
                MIN({fecha_fin}) AS proximo_vencimiento
         FROM adjudicaciones a
         JOIN licitaciones l ON l.id_externo = a.licitacion_id
         LEFT JOIN empresas e ON e.empresa_id = a.empresa_id
-        WHERE {_ventana_sql()}
+        LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id
+        WHERE {_ventana_sql()} AND {UNA_VEZ_POR_COMPETIDOR_SQL}
     """
     filtros, valores = _filtros_sql(
         tecnologias=tecnologias,
@@ -392,8 +400,8 @@ def resumen_por_empresa(
     )
     params: list[object] = [months_ahead, *valores]
     sql += filtros
-    sql += """
-        GROUP BY a.empresa_id, empresa
+    sql += f"""
+        GROUP BY {competidor_sql()}
         ORDER BY importe_en_juego DESC
         LIMIT 100
     """
@@ -415,25 +423,28 @@ def totales_ventana(
 
     ``riesgo_alto`` y ``dias_caliente`` son la definición de «contrato
     caliente», que es de dominio y vive en ``services/competitive/renovaciones.py``
-    (ADR-014); aquí solo entran como parámetros.
+    (ADR-014); aquí solo entran como parámetros. Un acuerdo marco que vence se
+    cuenta, pero su techo no es dinero en juego.
     """
     months_ahead = max(1, min(int(months_ahead), HORIZONTE_RENOVACIONES_MAX_MESES))
     fecha_fin = fecha_fin_sql()
     dias_restantes = dias_restantes_sql(fecha_fin)
+    venta = sin_techos_de_marco_sql()
     sql = f"""
         SELECT COUNT(*) AS contratos_venciendo,
-               COALESCE(SUM(a.importe_adjudicado), 0) AS importe_en_juego,
+               COALESCE(SUM(a.importe_adjudicado) FILTER (WHERE {venta}), 0) AS importe_en_juego,
                COALESCE(
-                   SUM(a.importe_adjudicado) FILTER (WHERE pr.riesgo_cambio >= %s), 0
+                   SUM(a.importe_adjudicado) FILTER (WHERE pr.riesgo_cambio >= %s AND {venta}), 0
                ) AS importe_alto_riesgo,
                COUNT(*) FILTER (
                    WHERE pr.riesgo_cambio >= %s AND {dias_restantes} <= %s
                ) AS calientes
         FROM adjudicaciones a
         JOIN licitaciones l ON l.id_externo = a.licitacion_id
+        LEFT JOIN empresas e ON e.empresa_id = a.empresa_id
         LEFT JOIN predicciones_retencion pr ON pr.licitacion_id = a.licitacion_id
                                            AND pr.empresa_id = a.empresa_id
-        WHERE {_ventana_sql()}
+        WHERE {_ventana_sql()} AND {UNA_VEZ_POR_COMPETIDOR_SQL}
     """
     filtros, valores = _filtros_sql(
         tecnologias=tecnologias,
@@ -470,10 +481,11 @@ def vencimientos_de_la_ventana(
 ) -> list[VencimientoVentana]:
     """**Todos** los contratos que vencen en la ventana, sin tope ni paginación.
 
-    Es el mismo conjunto que :func:`totales_ventana` cuenta: lo que enseña
-    el producto con de qué calcular la fecha, unos 7.200 contratos a un año
-    (2026-12-31). El ``LIMIT`` del listado dejaría sin aviso a los últimos.
-    Con ``licitacion_ids``, los de esa lista.
+    Son los de :func:`totales_ventana`: lo que enseña el producto con de qué calcular
+    la fecha, unos 7.200 a un año (2026-12-31). Aquí va una fila por adjudicatario,
+    para nombrarlos a todos; allí, las sociedades de un grupo que comparten contrato
+    cuentan una vez. El ``LIMIT`` del listado dejaría sin aviso a los últimos. Con
+    ``licitacion_ids``, los de esa lista.
     """
     suyos = "" if licitacion_ids is None else "AND a.licitacion_id = ANY(%s)"
     sql = f"""

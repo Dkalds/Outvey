@@ -55,6 +55,8 @@ export function textoAviso({ tipo, n, de }: Aviso, salida: SalidaFicha): string 
       return salida === "listado"
         ? `No se ${uno ? "enseña" : "enseñan"} ${contratos(n)} que ${uno ? "puede" : "pueden"} estar ${uno ? "repetido" : "repetidos"}.`
         : `${contratos(n)} ${uno ? "puede" : "pueden"} estar ${uno ? "contado" : "contados"} dos veces.`;
+    case "techos_de_marco":
+      return `El importe no suma ${uno ? "1 acuerdo marco: es un máximo" : `${formatNumber(n)} acuerdos marco: son un máximo`}, no un contrato.`;
     case "sin_fecha":
       return `${contratos(n)} sin fecha no ${uno ? "sale" : "salen"} en ningún año.`;
     case "presupuesto_no_declarado":

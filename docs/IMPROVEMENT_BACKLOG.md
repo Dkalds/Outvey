@@ -565,6 +565,13 @@ _Sin ítems abiertos._
 - **Files de partida:** [scraper/puerta_tecnologica.py](../scraper/puerta_tecnologica.py), [scraper/connectors/placsp.py](../scraper/connectors/placsp.py)
 - **Riesgo:** medio — lo que se corta de más no se ve en ningún sitio.
 
+### [P3] Borrar la vista vieja que ordenaba el directorio de empresas
+- **Estado actual (2027-01-02):** `código` — Esperar a que la migración que crea `empresas_ventas` lleve 7 días en producción ([ADR-047](adr/ADR-047-ampliar-contraer-y-ensayar.md)).
+- **Área:** db/alembic
+- **Problema:** `/empresas` ordena con `empresas_ventas`, que no suma techos de marco. La anterior, `empresas_agregados`, ya no la lee ni la refresca nadie, pero ocupa sitio y enseña cifras viejas a quien consulte la base.
+- **Acceptance criteria:** una migración que borre `empresas_agregados`, con la que crea `empresas_ventas` en `PREPARADA_POR` y un `downgrade` que la vuelva a crear ([como estaba](../db/alembic/versions/v221_mv_empresas_sin_duplicados.py)).
+- **Riesgo:** bajo — nadie la lee; se comprueba con `git grep empresas_agregados`.
+
 ### [P3] Contar el día de cierre en hora peninsular en el calendario y en Licitaciones
 - **Estado actual (2026-12-31):** `código` — Sin empezar.
 - **Área:** db/repositories/aggregates/geografia_tendencias.py, db/repositories/licitaciones/{filtros,busqueda}.py, db/repositories/base.py

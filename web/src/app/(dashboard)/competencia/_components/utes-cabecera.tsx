@@ -21,7 +21,7 @@ export function UtesCabecera({ kpis, isLoading }: { kpis: Schemas["UTEKpis"] | u
   const enSolitario = isLoading ? null : importeMedioConDato(kpis?.ticket_medio_individual);
   const resumen =
     !isLoading && kpis != null
-      ? `${formatNumber(kpis.total_ute)} adjudicaciones a UTE · ${formatCurrency(kpis.importe_ute)}. `
+      ? `${formatNumber(kpis.total_ute)} adjudicaciones a UTE · ${formatCurrency(kpis.importe_ute)}, sin acuerdos marco. `
       : "";
 
   return (

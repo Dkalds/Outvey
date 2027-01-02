@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from db.watchlist_empresas import WatchlistEmpresaEntry, add_entry, movimientos_vigiladas
+from db.watchlist_empresas import (
+    WatchlistEmpresaEntry,
+    add_entry,
+    movimientos_vigiladas,
+    nuevas_adjudicaciones_de_empresa,
+)
 from services.competitive.bajas import bajas_agregadas
 from services.competitive.movimientos import (
     MAX_SENALES,
@@ -128,6 +133,60 @@ def test_movimientos_vigiladas_marca_territorio_nuevo(db):
     assert {
         f["licitacion_id"]: (f["ccaa_nueva"], f["cpv_nuevo"]) for f in datos["adjudicaciones"]
     } == {"M-2": (True, False), "M-3": (False, False)}
+
+    # Ganar un acuerdo marco es un movimiento, pero su techo no suma.
+    insert_contract(
+        db, "M-4", **vigilada, fecha_adjudicacion=hace, adjudicado=9e6, sistema_contratacion="marco"
+    )
+    resolve(db)
+    # Ni la fila que repite un contrato con otro NIF de la misma empresa.
+    with db.connect() as c:
+        c.execute(
+            "INSERT INTO adjudicaciones (licitacion_id, nombre, nif, empresa_id, "
+            "importe_adjudicado, fecha_adjudicacion, fecha_extraccion) "
+            "SELECT licitacion_id, nombre, 'B-11111111', empresa_id, importe_adjudicado, "
+            "fecha_adjudicacion, fecha_extraccion FROM adjudicaciones WHERE licitacion_id = 'M-3'"
+        )
+    # Ni lo que se retiró del radar; un contrato menor, sí.
+    for lic_id, universo in (
+        ("M-5", "cpv_otro_sector"),
+        ("M-6", "ted_contract_modification"),
+        ("placsp_menores:M-7", "placsp_contratos_menores_observed"),
+    ):
+        insert_contract(
+            db,
+            lic_id,
+            **vigilada,
+            fecha_adjudicacion=hace,
+            adjudicado=500,
+            analysis_universe=universo,
+        )
+    resolve(db)
+    repetidos = movimientos_vigiladas(user_id, org, desde_iso=desde)
+    (resumen,) = repetidos["resumen"]
+    assert (resumen["adjudicaciones"], resumen["importe"]) == (
+        4,
+        datos["resumen"][0]["importe"] + 500,
+    )
+    assert {f["licitacion_id"]: f["importe_adjudicado"] for f in repetidos["adjudicaciones"]} == {
+        "M-2": 80_000,
+        "M-3": 80_000,
+        "M-4": None,
+        "placsp_menores:M-7": 500,
+    }
+    # El correo cuenta lo mismo que la pantalla.
+    nuevas = nuevas_adjudicaciones_de_empresa(empresa_de("M-1"), desde)
+    assert {
+        f["licitacion_id"]: (f["importe_adjudicado"], f["sistema_contratacion"])
+        for f in nuevas
+        if f["es_noticia"]
+    } == {
+        "M-2": (80_000, None),
+        "M-3": (80_000, None),
+        "M-4": (None, "marco"),
+        "placsp_menores:M-7": (500, None),
+    }
+    assert len([f for f in nuevas if f["es_noticia"]]) == 4
 
     # Otra organización no ve la watchlist ajena.
     otra = crear_organizacion("movimientos-otro")
