@@ -26,6 +26,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from db import radar_dismissals, watchlist_empresas
+from db.repositories import pursuit_memoria
 from db.repositories.api_keys import ApiKeyRepository
 from db.repositories.audit import AuditRepository
 from db.repositories.feedback import FeedbackRepository
@@ -36,6 +37,7 @@ from db.repositories.pursuits import PursuitRepository
 from db.repositories.user_profiles import delete_user_profile, list_own_user_profiles
 from db.repositories.watchlist import WatchlistRepository
 from db.totp import delete_totp
+from shared.tenant_context import tenant_scope
 
 if TYPE_CHECKING:
     # Solo para la anotación: `export_follows` importa el módulo dentro de la función.
@@ -65,6 +67,7 @@ EXPORT_TOPES: dict[str, int] = {
     "pursuit_events": 5000,
     "pursuit_comments": 5000,
     "pursuit_tasks": 5000,
+    "pursuit_memoria": pursuit_memoria.TOPE_EXPORT,
     "accesos": 5000,
     "asistente_feedback": 5000,
     "vigilancia_empresas": 5000,
@@ -132,14 +135,35 @@ def export_collaboration_data(user_id: int) -> dict[str, list[dict[str, object]]
     from db.repositories.watchlist_rules import exportar_participaciones
 
     data = _pursuit_repo.export_personal_data(user_id)
+    membresias = _organization_repo.export_memberships_for_user(user_id)
     return {
-        "organization_memberships": _organization_repo.export_memberships_for_user(user_id),
+        "organization_memberships": membresias,
         "watchlist_rule_members": exportar_participaciones(user_id),
         **data,
+        "pursuit_memoria": _memorias(data["pursuits"], membresias),
         # Solo lo que escribió el solicitante: los comentarios de sus compañeros
         # en el mismo hilo son datos de ellos, no suyos.
         "pursuit_comments": _pursuit_comment_repo.export_for_user(user_id),
     }
+
+
+def _memorias(
+    pursuits: Sequence[Mapping[str, object]], membresias: Sequence[Mapping[str, object]]
+) -> list[dict[str, object]]:
+    """El borrador de la memoria de esas oportunidades, donde la persona siga en el equipo.
+
+    La fila no dice quién la corrigió: se exporta por la oportunidad que la vincula. La
+    tabla no deja ver nada sin ámbito, así que se abre el de cada organización.
+    """
+    salida: list[dict[str, object]] = []
+    for membresia in membresias:
+        if membresia["status"] != "active":
+            continue
+        org = int(str(membresia["organization_id"]))
+        suyas = [int(str(p["id"])) for p in pursuits if p["organization_id"] == org]
+        with tenant_scope(org):
+            salida += pursuit_memoria.exportar(org, suyas)
+    return salida[: pursuit_memoria.TOPE_EXPORT]
 
 
 def secciones_truncadas(secciones: Mapping[str, Sequence[object]]) -> dict[str, int]:
@@ -239,8 +263,8 @@ def anonymize_user_data(
     alertas in-app y sus marcas de lectura, descartes del Radar, seguimientos
     (``follows``), votos del asistente, consultas recientes del Investigador,
     preferencias de notificación, de entrega y de correo, el segundo factor (TOTP), las
-    tareas asignadas y el nombre, los ajustes, la identidad fiscal y el informe
-    programado de la organización personal — todo lo persistido bajo
+    tareas asignadas y el nombre, los ajustes, la identidad fiscal, el informe
+    programado y los borradores de memoria técnica de la organización personal — todo lo persistido bajo
     ``user_key`` **o** ``user_id`` (v129: un borrado que sólo mirase la clave del
     correo actual dejaría vivo lo guardado con el anterior). Si se pasa ``key_id``
     (autenticación por API key), además revoca esa key.
@@ -286,6 +310,14 @@ def anonymize_user_data(
         _pursuit_comment_repo.anonymize_author(user_id)
         _pursuit_task_repo.anonymize_user_references(user_id)
         delete_totp(user_id)
+        for membresia in _organization_repo.export_memberships_for_user(user_id):
+            org = int(str(membresia["organization_id"]))
+            with tenant_scope(org):
+                pursuit_memoria.olvidar_a(org, user_id)
+        personal = _organization_repo.personal_de(user_id)
+        if personal is not None:
+            with tenant_scope(personal):
+                pursuit_memoria.borrar_de_organizacion(personal)
         _organization_repo.remove_memberships_for_user(user_id)
     if key_id is not None:
         _api_key_repo.deactivate_by_id(key_id)

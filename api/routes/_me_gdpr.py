@@ -83,6 +83,15 @@ def export_my_data(ctx: Principal = Depends(require_any_auth)) -> Response:
             detail="No se pudo completar la exportación de datos; inténtalo de nuevo.",
         ) from exc
 
+    omitidas: dict[str, str] = {}
+    if ctx.get("auth_method") != "session":
+        # La oferta sin presentar no la lee ninguna clave (``api/scopes.py``): tampoco por aquí.
+        collaboration.pop("pursuit_memoria", None)
+        omitidas["pursuit_memoria"] = (
+            "El borrador de la memoria técnica solo se exporta desde tu cuenta, con la sesión "
+            "iniciada: una clave de API no puede leerlo."
+        )
+
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("api_keys.json", json.dumps(api_keys_data, ensure_ascii=False, indent=2))
@@ -111,6 +120,8 @@ def export_my_data(ctx: Principal = Depends(require_any_auth)) -> Response:
             "exported_at": now_utc_iso(),
             "key_name": key_name,
             "auth_method": ctx.get("auth_method"),
+            # Lo que esta credencial no puede llevarse, y por qué.
+            "omitted_sections": omitidas,
             # Secciones que llegaron a su tope de filas: pueden estar truncadas.
             "truncated_sections": secciones_truncadas(
                 {

@@ -431,6 +431,17 @@ NUEVAS: dict[str, str] = {
         "publica cada cambio en su historial y en los webhooks: las líneas de coste son "
         "otra tabla, se reemplazan enteras y su detalle no debe quedar en ninguno de los dos."
     ),
+    "GET /api/v1/pursuits/{pursuit_id}/memoria": (
+        "Se miró POST /licitaciones/{id}/guion, que es un esquema del pliego, común a todas las "
+        "organizaciones y cacheado: el borrador es texto de una oportunidad, lo corrige su "
+        "equipo y solo lo lee su organización. Y GET /pursuits/{id}, que leen el tablero, la "
+        "presentación de comité y las claves de API: la oferta sin presentar no sale por ahí."
+    ),
+    "POST /api/v1/pursuits/{pursuit_id}/memoria": (
+        "Se miró POST /licitaciones/{id}/guion, que responde en la petición y sin rol de "
+        "escritura: redactar varios apartados son minutos, va a la cola (ADR-028), escribe en la "
+        "oportunidad y gasta presupuesto del equipo."
+    ),
     "GET /api/v1/pursuits/{pursuit_id}/kit/documentos/{plantilla}.docx": (
         "Se miró POST /licitaciones/{id}/memoria.docx, que es del expediente y no lleva datos "
         "de la empresa, y GET /pursuits/{id}/adjuntos/{adjunto_id}, que sirve un fichero "

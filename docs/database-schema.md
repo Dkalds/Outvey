@@ -8,7 +8,7 @@ tags: [database, schema, generado]
 
 Generado: 2027-01-02
 
-Revisión Alembic aplicada: `v261_mv_empresas_ventas`.
+Revisión Alembic aplicada: `v262_memoria_borrador`.
 
 Catálogo de una base Postgres recién migrada con `alembic upgrade head`. Se listan
 las tablas de `public` agrupadas por familia, con sus columnas
@@ -27,13 +27,13 @@ migración que los declara— y, por supuesto, cualquier dato.
 | Licitaciones y fuente | 18 | 228 | 74 |
 | Documentos y pliegos | 7 | 79 | 12 |
 | Empresas y mercado | 5 | 31 | 10 |
-| Organizaciones y oportunidades | 21 | 213 | 38 |
+| Organizaciones y oportunidades | 22 | 232 | 39 |
 | Identidad, acceso y auditoría | 17 | 122 | 22 |
 | Seguimiento y notificaciones | 15 | 185 | 47 |
 | ML y predicciones | 8 | 66 | 12 |
 | Operación y observabilidad | 6 | 46 | 12 |
 | Otras | 41 | 338 | 51 |
-| **Total** | **138** | **1308** | **278** |
+| **Total** | **139** | **1327** | **279** |
 
 ## Licitaciones y fuente
 
@@ -926,6 +926,34 @@ Claves: `PRIMARY KEY (id)`
 Claves: `PRIMARY KEY (id)`
 
 Índices: `idx_pursuit_events_org_created`, `idx_pursuit_events_pursuit_created`, `uq_pursuit_events_idempotency` (único)
+
+### `pursuit_memoria`
+
+| Columna | Tipo | Nulo |
+|---|---|---|
+| `id` | `bigint` | no |
+| `organization_id` | `integer` | no |
+| `pursuit_id` | `integer` | no |
+| `clave` | `text` | no |
+| `orden` | `integer` | no |
+| `criterio` | `text` | no |
+| `limite` | `jsonb` | sí |
+| `vigente` | `boolean` | no |
+| `estado` | `text` | no |
+| `motivo` | `text` | sí |
+| `pedido_por` | `integer` | sí |
+| `texto_ia` | `text` | sí |
+| `avisos` | `jsonb` | no |
+| `fuentes` | `jsonb` | no |
+| `modelo` | `text` | sí |
+| `generado_at` | `timestamp with time zone` | sí |
+| `texto_editado` | `text` | sí |
+| `editado_at` | `timestamp with time zone` | sí |
+| `version` | `integer` | no |
+
+Claves: `PRIMARY KEY (id)` · `UNIQUE (pursuit_id, clave)`
+
+Índices: `ix_pursuit_memoria_org`
 
 ### `pursuit_reviews`
 

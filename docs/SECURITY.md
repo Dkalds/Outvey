@@ -329,9 +329,9 @@ Límites que conviene tener presentes:
 - Los superusuarios y los roles `BYPASSRLS` no están sujetos a RLS: el respaldo se
   ejerce desde que la app usa `tenderflow_app`. `tests/test_rls_tenant_scope_integration.py` lo prueba con un rol
   que emula a `tenderflow_app`.
-- Sin ámbito (scheduler, scripts, migraciones) se ve todo, salvo en tres tablas que no
-  enseñan ninguna fila: `pursuit_attachment_chunks`, `pursuit_cost_lines` y
-  `organization_documents`. Las filas legadas con `organization_id NULL` se ven desde
+- Sin ámbito (scheduler, scripts, migraciones) se ve todo, salvo en cuatro tablas que no
+  enseñan ninguna fila: `pursuit_attachment_chunks`, `pursuit_cost_lines`,
+  `organization_documents` y `pursuit_memoria`. Las filas legadas con `organization_id NULL` se ven desde
   cualquier ámbito.
 - Fijan ámbito las rutas que pasan por `api/tenancy.py` y las que abren
   `services/organizations.py::alcance_resuelto`. Lo que deba cruzar organizaciones dentro

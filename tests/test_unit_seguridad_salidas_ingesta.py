@@ -149,6 +149,14 @@ def test_enqueue_por_debajo_del_tope_encola(cola: MagicMock) -> None:
     assert jobs.enqueue(jobs.TIPO_FICHA_PLIEGO, {"licitacion_id": "E"}, organization_id=7) == 99
 
 
+def test_una_memoria_tecnica_tiene_un_cupo_menor(cola: MagicMock) -> None:
+    """Cada una son minutos de modelo por apartado, y vuelve a la cola mientras le queden."""
+    cola.contar_activos.return_value = 3
+    with pytest.raises(jobs.CuotaDeJobsExcedida):
+        jobs.enqueue(jobs.TIPO_BORRADOR_MEMORIA, {"pursuit_id": 1}, organization_id=7)
+    assert jobs.enqueue(jobs.TIPO_FICHA_PLIEGO, {"licitacion_id": "E"}, organization_id=7) == 99
+
+
 def test_repetir_una_peticion_ya_en_cola_no_gasta_cupo(cola: MagicMock) -> None:
     cola.buscar_activo.return_value = {"id": 5}
     assert jobs.enqueue(jobs.TIPO_FICHA_PLIEGO, {"licitacion_id": "E"}, organization_id=7) == 5

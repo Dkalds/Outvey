@@ -20,6 +20,7 @@ from api.routes import (
     _pursuits_direccion,
     _pursuits_documentos,
     _pursuits_historico,
+    _pursuits_memoria,
     _pursuits_preguntas,
     _pursuits_tasks,
 )
@@ -662,6 +663,7 @@ router.include_router(_pursuits_preguntas.router)
 router.include_router(_pursuits_adjuntos.router)
 router.include_router(_pursuits_costes.router)
 router.include_router(_pursuits_documentos.router)
+router.include_router(_pursuits_memoria.router)
 router.include_router(_pursuits_compartido.router)
 
 

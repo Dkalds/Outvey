@@ -203,6 +203,13 @@ def test_que_rutas_son_pesadas(ruta: str, tope: int | None) -> None:
     assert (regla and regla[1]) == tope
 
 
+@pytest.mark.parametrize(("metodo", "tope"), [("POST", 10), ("GET", None)])
+def test_pedir_la_memoria_es_pesado_y_mirarla_no(metodo: str, tope: int | None) -> None:
+    """La pantalla sondea el GET de la misma ruta mientras se redacta."""
+    regla = _regla_pesada("/api/v1/pursuits/7/memoria", metodo)
+    assert (regla and regla[1]) == tope
+
+
 def test_cada_endpoint_pesado_lleva_su_cubo_y_el_trafico_normal_el_suyo(
     limitador: _Limitador,
 ) -> None:

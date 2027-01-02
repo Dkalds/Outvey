@@ -204,14 +204,16 @@ _RUTAS_PERSONALES: tuple[str, ...] = (
 
 
 #: Rutas que ninguna clave abre, ni personal ni de organización: el coste y el
-#: margen de la oferta y su revisión; los documentos del kit, que llevan el NIF y el nombre y
+#: margen de la oferta y su revisión; el borrador de la memoria técnica, que es la oferta sin
+#: presentar; los documentos del kit, que llevan el NIF y el nombre y
 #: contacto de quien firma; y la biblioteca, que guarda currículos (copiar uno a un
 #: adjunto también lo sacaría). Con ``pursuits:read`` las leerían claves creadas
 #: antes de que existieran, sin que nadie lo hubiera decidido. Tampoco el enlace del
 #: calendario, que abre sin credencial: sobrevive a la clave que lo pidiera, y revocarla
 #: no lo cerraría. Los avisos push son del navegador que los activa, y una clave no lo es.
 _SOLO_SESION_PATTERN: re.Pattern[str] = re.compile(
-    r"^/api/v1/(?:pursuits/[^/]+/(?:costes|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
+    r"^/api/v1/(?:pursuits/[^/]+/"
+    r"(?:costes|memoria|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
     r"|organizations/[^/]+/documentos|exports/calendario/enlace"
     r"|me/notification-preferences/push)(?:/|$)"
 )

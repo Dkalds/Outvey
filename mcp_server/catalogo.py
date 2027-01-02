@@ -373,6 +373,13 @@ _TABLAS: tuple[tuple[str, Visibilidad, str, str], ...] = (
         "Lo que cada organización preveía ganar en el año, mes a mes (v259): previsión interna.",
     ),
     (
+        "pursuit_memoria",
+        _O,
+        _ORG,
+        "Borrador de la memoria técnica de una oportunidad (v262): es la oferta sin presentar "
+        "y solo la lee su organización.",
+    ),
+    (
         "pursuit_share_links",
         _O,
         _ORG,

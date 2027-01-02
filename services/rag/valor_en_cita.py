@@ -389,6 +389,57 @@ def cantidad_con_unidad(texto: str) -> bool:
     return any(_de_la_unidad(plano, cifras, u) for u in (*_UNIDADES, _PERSONAS, _COSAS))
 
 
+#: «Fase 1», «hito 2»: numeran lo que propone quien redacta, no dan un dato.
+_ORDINAL_PROPIO = re.compile(r"\b(?:fase|etapa|paso|hito|bloque)s?\s+(?:\d{1,2}\s*(?:,|y|a)\s*)*$")
+#: De una en una, no como en ``_OTRAS`` y ``_COSAS``: 24 meses no respaldan 24 horas.
+_POR_SEPARADO = (
+    *(_EUROS, _PUNTOS, _PORCENTAJE, _ANOS, _MESES, _PERSONAS),
+    r"(?:horas?|hores|hs?|ordu[a-z]*)\b",
+    r"minut[a-z]*\b",
+    r"(?:dias?|dies|egun[a-z]*)\b",
+    r"(?:semanas?|setman(?:a|es)|aste[a-z]*)\b",
+    r"(?:ects|credit[a-z]*)\b",
+    r"tecni[ck][a-z]*\b",
+    r"perfil(?:es|s)?\b",
+    r"(?:licencias?|llicencies)\b",
+    r"usuari[oa]?s?\b",
+)
+
+
+def _su_unidad(plano: str, cifra: _Cifra) -> str | None:
+    return next((u for u in _POR_SEPARADO if _de_la_unidad(plano, [cifra], u)), None)
+
+
+def cifras_sin_respaldo(texto: str, fuente: str) -> list[tuple[int, int]] | None:
+    """Dónde están, en ``texto``, las cifras que ``fuente`` no escribe («24», «treinta»).
+
+    La que lleva unidad tiene que llevar la misma en la fuente, detrás o de rótulo («Horas de
+    formación: 20»). «Un» y «una» no cuentan: son artículos. ``None`` si hay alguna y no se
+    puede situar, porque al plegar el texto cambió de largo.
+    """
+    plano, origen = _plano(texto), _plano(fuente)
+    suyas = list(_cifras(origen))
+
+    def consta(cifra: _Cifra) -> bool:
+        iguales = [c for c in suyas if _es(cifra.valor, c.valor)]
+        unidad = _su_unidad(plano, cifra)
+        if unidad is None or not iguales:
+            return bool(iguales)
+        rotulo = re.compile(rf"{unidad}[^.\d]{{0,30}}$")
+        return bool(_de_la_unidad(origen, iguales, unidad)) or any(
+            rotulo.search(origen, 0, c.inicio) and not _su_unidad(origen, c) for c in iguales
+        )
+
+    sueltas = [
+        (c.inicio, c.fin)
+        for c in _cifras(plano)
+        if plano[c.inicio : c.fin] not in ("", "un", "una")
+        and not _ORDINAL_PROPIO.search(plano, 0, c.inicio)
+        and not consta(c)
+    ]
+    return None if sueltas and len(plano) != len(texto) else sueltas
+
+
 def escrito(campo: str, valor: float, evidencia: Iterable[EvidenceRef]) -> bool:
     """¿Escribe la cita esa cifra? La que lleva otra unidad no cuenta."""
     evidencia = list(evidencia)

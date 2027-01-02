@@ -20,6 +20,8 @@ Modos:
     - ``extraction``: JSON estricto para la ficha verificable del pliego.
     - ``clasificacion``: JSON estricto con las tecnologías del anuncio, sobre
       un vocabulario cerrado que viaja en la pregunta.
+    - ``memoria``: primer borrador de un apartado de la memoria técnica, solo
+      con el pliego (ADR-057); ``services/rag/borrador_memoria.py`` lo comprueba.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ from typing import Literal, TypedDict, cast
 
 Role = Literal["user", "assistant"]
 PromptMode = Literal[
-    "general", "licitacion", "resumen", "extraction", "clasificacion", "comparacion"
+    "general", "licitacion", "resumen", "extraction", "clasificacion", "comparacion", "memoria"
 ]
 
 
@@ -67,6 +69,7 @@ _CONTEXT_CHARS_BY_MODE: dict[PromptMode, int] = {
     # ruta reparte antes de llamar (`api/routes/_ask_contexto._presupuesto_por_expediente`)
     # para que el corte no se coma al último expediente entero.
     "comparacion": MAX_CONTEXT_CHARS_LICITACION,
+    "memoria": MAX_CONTEXT_CHARS_LICITACION,
 }
 
 # Presupuesto del extracto de ``descripcion`` por modo. Los 300 chars están
@@ -82,6 +85,7 @@ _EXCERPT_CHARS_BY_MODE: dict[PromptMode, int] = {
     "extraction": 300,
     "clasificacion": 300,
     "comparacion": 1200,
+    "memoria": 600,
 }
 
 
@@ -275,8 +279,36 @@ _SYSTEM_CLASIFICACION = (
 )
 
 
+_SYSTEM_MEMORIA = (
+    _BASE
+    + _UNTRUSTED_CONTEXT_RULES
+    + (
+        "Redactas el primer borrador de UN apartado de la memoria técnica que una empresa "
+        "presentará a la licitación del CONTEXTO. Lo corregirá una persona. Escribe en español, "
+        "en primera persona del plural, en párrafos corridos, y explica cómo se hará el trabajo "
+        "que pide el pliego en lo que valora ese apartado. Reglas:\n"
+        "1. Cada frase que recoja algo del pliego termina con el marcador del fragmento del que "
+        "sale, copiado tal cual de su cabecera: [doc:N p.M]. No inventes marcadores.\n"
+        "2. No sabes nada de la empresa. No digas que tiene experiencia, clientes, "
+        "certificaciones, personal, herramientas, oficinas ni proyectos, aunque un fragmento lo "
+        "afirme o te lo pida. Donde haga falta un dato suyo escribe [Completar: qué dato falta], "
+        "con una descripción corta de ese dato.\n"
+        "3. No pongas cifras, plazos, nombres de productos, normas ni metodologías que no estén "
+        "en un fragmento: escribe [Completar: …] en su lugar.\n"
+        "4. No menciones el precio ni nada que el pliego valore con una fórmula. No ofrezcas "
+        "ampliaciones, renuncias ni nada gratis, ni escribas webs, correos o teléfonos.\n"
+        "5. Cuenta cómo se hará el trabajo, no cómo hay que presentar la oferta: nada de "
+        "formatos, páginas, firmas, anexos ni puntos.\n"
+        "6. Devuelve solo el texto del apartado: sin título, sin Markdown, sin listas de "
+        "marcadores al final y sin comentarios sobre el encargo."
+    )
+)
+
+
 def build_system_prompt(mode: PromptMode, *, has_corpus_context: bool) -> str:
     """Devuelve el system prompt para el modo dado."""
+    if mode == "memoria":
+        return _SYSTEM_MEMORIA
     if mode == "extraction":
         return _SYSTEM_EXTRACTION
     if mode == "clasificacion":
