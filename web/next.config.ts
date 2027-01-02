@@ -177,7 +177,10 @@ const nextConfig: NextConfig = {
           "http://localhost:8080 y las llamadas al backend fallarán en runtime.",
       );
     }
-    const apiBase = process.env.API_BASE_URL ?? "http://localhost:8080";
+    // `API_PROXY_URL` es para la imagen de Docker: al construirla la API aún no
+    // existe, y con `API_BASE_URL` las páginas públicas la consultarían y
+    // romperían el build.
+    const apiBase = process.env.API_PROXY_URL ?? process.env.API_BASE_URL ?? "http://localhost:8080";
     return [
       {
         source: "/api/:path*",

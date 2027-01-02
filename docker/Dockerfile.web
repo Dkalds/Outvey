@@ -11,9 +11,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Build args for API URL (same-origin in prod, so empty base)
-ARG API_BASE_URL=""
-ENV API_BASE_URL=$API_BASE_URL
+# A dónde reenvía Next `/api/*`: se hornea en el build (`rewrites()` de
+# next.config.ts), así que darla al arrancar el contenedor no sirve.
+ARG API_PROXY_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build
