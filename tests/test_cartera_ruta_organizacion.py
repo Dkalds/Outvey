@@ -19,6 +19,7 @@ import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from db.database import connect
 from db.repositories.cartera import CarteraRepository
 from db.repositories.organizations import OrganizationRepository
 from shared.dto import PursuitCreate
@@ -216,6 +217,21 @@ def test_meses_restantes_cuenta_meses_de_calendario_no_dias(
     por_id = {c["licitacion_id"]: c for c in _leer(client, escenario.organizacion)}
 
     assert por_id[_MITAD_DE_MES]["meses_restantes"] == 4
+
+
+def test_un_marco_que_solo_lo_dice_en_el_titulo_no_tiene_prorroga(
+    client: TestClient, escenario: _Escenario
+) -> None:
+    """Su valor estimado es el de todas sus compras: no dice cuánto puede alargarse."""
+    with connect() as c:
+        c.execute(
+            "UPDATE licitaciones SET titulo = 'Acord marc de serveis' WHERE id_externo = %s",
+            (_CERCANO,),
+        )
+
+    (marco, *_resto) = _leer(client, escenario.organizacion)
+
+    assert (marco["licitacion_id"], marco["relicitacion_grupo"]) == (_CERCANO, None)
 
 
 def test_la_cartera_de_otra_organizacion_no_aparece(

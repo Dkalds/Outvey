@@ -8,7 +8,7 @@ tags: [database, schema, generado]
 
 Generado: 2027-01-02
 
-Revisión Alembic aplicada: `v260_resultados_sin_adjudicar`.
+Revisión Alembic aplicada: `v261_mv_empresas_ventas`.
 
 Catálogo de una base Postgres recién migrada con `alembic upgrade head`. Se listan
 las tablas de `public` agrupadas por familia, con sus columnas
@@ -2534,6 +2534,7 @@ Claves: `PRIMARY KEY (dia, evento, propiedad, valor)`
 | Vista materializada | Índices |
 |---|---|
 | `empresas_agregados` | `idx_empresas_agregados_contratos`, `idx_empresas_agregados_importe`, `uq_empresas_agregados_empresa` (único) |
+| `empresas_ventas` | `idx_empresas_ventas_contratos`, `idx_empresas_ventas_importe`, `uq_empresas_ventas_empresa` (único) |
 | `licitaciones_canonicas` | `idx_licitaciones_canonicas_ccaa`, `idx_licitaciones_canonicas_cpv`, `idx_licitaciones_canonicas_fecha_pub`, `idx_licitaciones_canonicas_organo`, `uq_licitaciones_canonicas_id_externo` (único) |
 
 ## Vistas

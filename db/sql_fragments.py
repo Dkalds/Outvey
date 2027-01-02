@@ -31,6 +31,7 @@ from shared.estados import ESTADOS_CERRADOS, ESTADOS_PRE_LICITACION, abierta_sql
 from shared.geo import NUTS_POR_PROVINCIA, provincia_de
 from shared.identidad_placsp import FUENTE_CONSULTAS
 from shared.procedimientos import NEGOCIADO_SIN_PUBLICIDAD
+from shared.sistema_contratacion import MARCOS
 
 #: Días que algo sigue siendo noticia aunque la base lo vea por primera vez hoy. Más
 #: allá es una carga de histórico, y avisar de ello sería avisar de contratos de hace
@@ -150,6 +151,12 @@ UNIVERSOS_RETIRADOS: tuple[str, ...] = (
     UNIVERSO_AVISO_MODIFICACION,
     UNIVERSO_FICHA_RETIRADA,
     UNIVERSO_OTRO_SECTOR,
+)
+#: ``l`` no está entre ellas, para quien no filtra por :func:`universo_producto_sql`.
+NO_RETIRADA_SQL = (
+    "(l.analysis_universe IS NULL OR l.analysis_universe NOT IN ("
+    + ", ".join(f"'{u}'" for u in UNIVERSOS_RETIRADOS)
+    + "))"
 )
 
 
@@ -325,14 +332,6 @@ round(COALESCE(
 """
 
 
-#: Lo que publica el expediente ``l`` y dice cuánto puede alargarse el contrato: el valor
-#: estimado cuenta las prórrogas y la base no. Lo lee ``services/relicitacion.py``.
-DATOS_PRORROGA_SQL = (
-    "l.sistema_contratacion, l.importe_base_sin_iva, l.valor_estimado, "
-    f"{DURACION_MESES_SQL} AS duracion_meses"
-)
-
-
 def en_prorroga_sql(dia: str = "CURRENT_DATE") -> str:
     """Si el contrato ya había acabado en ``dia`` y su prórroga podía seguir viva.
 
@@ -350,7 +349,7 @@ def en_prorroga_sql(dia: str = "CURRENT_DATE") -> str:
     SELECT 1
     FROM (SELECT ({FECHA_FIN_SQL})::date AS fin, {fecha_sql("l.fecha_inicio")} AS inicio,
                  {DURACION_MESES_SQL} AS meses, l.titulo,
-                 COALESCE(l.sistema_contratacion, 'ninguno') AS sistema,
+                 COALESCE({SISTEMA_CONTRATACION_SQL}, 'ninguno') AS sistema,
                  l.valor_estimado / NULLIF(l.importe_base_sin_iva, 0) AS cociente OFFSET 0) vida,
          LATERAL (SELECT vida.meses * vida.cociente
                          - COALESCE((vida.fin - vida.inicio) / 30.4375, vida.meses) AS meses) queda
@@ -829,7 +828,40 @@ def excluir_contratos_menores_sql(col: str = "a.licitacion_id") -> str:
     Sin placeholders: no desalinea los ``%s`` de quien la siembra.
     """
     # S608: `col` es una referencia de columna fija escrita por el llamante.
-    return f"({col} IS NULL OR split_part({col}, ':', 1) <> 'placsp_menores')"
+    return f"({col} IS NULL OR substr({col}, 1, 15) <> 'placsp_menores:')"
+
+
+#: «Acuerdo marco» al principio del título, con o sin código de expediente delante («202662A1»,
+#: «EXP 12/2024 -») y sin un número detrás: «Acuerdo Marco 02/2023, para el suministro…» es un
+#: pedido a ese marco, y «Pedido 50: Acuerdo Marco…» también.
+_TITULO_DE_MARCO = (
+    "^[^a-z0-9]*((exp[^ ]* +(n[^ ]* +)?)?[^ ]*[0-9][^ ]* [^a-z0-9]*)?"
+    "(acuerdo +marco|acord +marc|acordo +marco)(?! *(n[^ ]* *)?[0-9])"
+)
+
+
+def sin_techos_de_marco_sql(alias: str = "l") -> str:
+    """Deja fuera la adjudicación de un acuerdo marco o de un SDA: es un techo, no una venta.
+
+    Lo que se vende son sus contratos basados, que cuentan. Manda lo que dice la fuente; si
+    no lo dice, el título (medido el 2027-01-02: 94 expedientes sin el dato, entre ellos uno
+    de 444 M€). Todo lo que suma ``importe_adjudicado`` por empresa lleva este predicado: un
+    ranking, una cuota o un total sin él vuelve a contar el techo (ADR-026, addendum).
+    """
+    marcos = ", ".join(f"'{s}'" for s in sorted(MARCOS))
+    return (
+        f"(CASE WHEN {alias}.sistema_contratacion IS NULL "
+        f"THEN COALESCE({alias}.titulo, '') !~* {_literal_constante_sql(_TITULO_DE_MARCO)} "
+        f"ELSE {alias}.sistema_contratacion NOT IN ({marcos}) END)"
+    )
+
+
+def contrato_sin_techo_sql(col: str = "a.licitacion_id") -> str:
+    """:func:`sin_techos_de_marco_sql` para quien no trae ``licitaciones`` en la consulta."""
+    return (
+        f"NOT EXISTS (SELECT 1 FROM licitaciones techo WHERE techo.id_externo = {col} "
+        f"AND NOT {sin_techos_de_marco_sql('techo')})"
+    )
 
 
 def motivo_sin_adjudicar_sql(alias: str = "l") -> str:
@@ -889,12 +921,18 @@ ES_RELANZADA_SQL = f"({motivo_de_la_anterior_sql('licitaciones.id_externo')} IS 
 def universo_competencia_sql() -> str:
     """Lo adjudicado que cuenta en Competencia: el ranking y el análisis de una empresa.
 
-    :func:`universo_organos_sql` sin los contratos menores. ``AGR`` también lo son: las
-    listas que publica la PSCP, con una mediana de unos 1.000 € en las 12.433 adjudicaciones
-    de 2026. Un solo fragmento para las dos pantallas porque con uno cada una el resumen decía
-    69 contratos de una empresa y su análisis, 41. Alias fijos: ``a`` y ``l``.
+    :func:`universo_organos_sql` sin los contratos menores ni los techos de marco. ``AGR``
+    también son menores: las listas que publica la PSCP, con una mediana de unos 1.000 € en
+    las 12.433 adjudicaciones de 2026. Un solo fragmento para las dos pantallas porque con uno
+    cada una el resumen decía 69 contratos de una empresa y su análisis, 41. Alias fijos: ``a``
+    y ``l``.
     """
-    return f"({universo_organos_sql('l')} AND {excluir_contratos_menores_sql('a.licitacion_id')})"
+    # El techo nombra `a` para mirarse después del cruce: con solo `l`, el recorrido de
+    # `licitaciones` pasa la expresión regular a todos los títulos, no a los del periodo.
+    return (
+        f"({universo_organos_sql('l')} AND {excluir_contratos_menores_sql('a.licitacion_id')} "
+        f"AND (a.licitacion_id IS NULL OR {sin_techos_de_marco_sql('l')}))"
+    )
 
 
 # ── Plegado de acentos en SQL ─────────────────────────────────────────────
@@ -1189,6 +1227,64 @@ def empresa_key_sql(alias: str = "a") -> str:
         f"NULLIF(upper(regexp_replace({alias}.nif, '[^A-Za-z0-9]', '', 'g')), ''), "
         f"NULLIF(upper(trim({alias}.nombre)), ''))"
     )
+
+
+def competidor_sql(adj: str = "a", maestro: str = "e") -> str:
+    """Quién compite: el grupo de la empresa o, si no tiene, :func:`empresa_key_sql`.
+
+    Para rankings, cuotas y concentración: con una clave por sociedad, Telefónica salía dos
+    veces entre las diez primeras de 2026. Pide el ``LEFT JOIN empresas`` con el alias
+    ``maestro``. Lo de una UTE es suyo: nunca lleva ``grupo_id``.
+    """
+    return f"COALESCE('grupo ' || {maestro}.grupo_id, {empresa_key_sql(adj)})"
+
+
+def una_vez_sql(mismo: str) -> str:
+    """Deja una sola fila ``a`` por competidor, licitación, lote e importe: la primera.
+
+    PLACSP repite el importe entero en cada socio de una UTE, que pueden ser dos sociedades
+    del mismo grupo, y a veces también la misma empresa con dos NIF. Va donde se suma
+    ``importe_adjudicado`` por competidor **y** en su denominador. ``mismo`` dice cuándo la
+    fila anterior, ``repe``, es del mismo competidor que ``a``. Los socios que no lo son
+    siguen sumando el importe entero cada uno.
+    """
+    return (
+        "NOT EXISTS (SELECT 1 FROM adjudicaciones repe "
+        "WHERE repe.licitacion_id = a.licitacion_id "
+        "AND repe.importe_adjudicado = a.importe_adjudicado "
+        f"AND repe.lote_id IS NOT DISTINCT FROM a.lote_id AND repe.id < a.id AND {mismo})"
+    )
+
+
+#: :func:`una_vez_sql` de cada sociedad suelta. El ``+ 0`` deja fuera el índice de la empresa:
+#: Postgres lo prefería al de la licitación, y leía todo lo suyo por cada una de sus filas.
+UNA_VEZ_POR_EMPRESA_SQL = una_vez_sql("repe.empresa_id + 0 = a.empresa_id")
+
+#: :func:`universo_competencia_sql` sin repetidas, para quien lee ``adjudicaciones a`` sin su
+#: licitación. Con una condición propia, el directorio y las UTE contaban lo que la ficha de
+#: la misma empresa deja fuera. Los duplicados los quita además quien consulta.
+ADJUDICACION_QUE_COMPITE_SQL = (
+    "EXISTS (SELECT 1 FROM licitaciones l WHERE l.id_externo = a.licitacion_id "
+    f"AND {universo_competencia_sql()}) AND {UNA_VEZ_POR_EMPRESA_SQL}"
+)
+
+#: :func:`una_vez_sql` de cada :func:`competidor_sql`. Pide el mismo ``LEFT JOIN empresas e``.
+UNA_VEZ_POR_COMPETIDOR_SQL = una_vez_sql(
+    "(repe.empresa_id = a.empresa_id OR (SELECT socia.grupo_id FROM empresas socia "
+    "WHERE socia.empresa_id = repe.empresa_id) = e.grupo_id)"
+)
+
+#: El sistema de contratación de ``l``. Si la fuente no lo dice y el título sí, ``marco``.
+SISTEMA_CONTRATACION_SQL = (
+    f"COALESCE(l.sistema_contratacion, CASE WHEN NOT {sin_techos_de_marco_sql()} THEN 'marco' END)"
+)
+
+#: Lo que publica el expediente ``l`` y dice cuánto puede alargarse el contrato: el valor
+#: estimado cuenta las prórrogas y la base no. Lo lee ``services/relicitacion.py``.
+DATOS_PRORROGA_SQL = (
+    f"{SISTEMA_CONTRATACION_SQL} AS sistema_contratacion, l.importe_base_sin_iva, "
+    f"l.valor_estimado, {DURACION_MESES_SQL} AS duracion_meses"
+)
 
 
 def normaliza_codigo(code: str) -> str:

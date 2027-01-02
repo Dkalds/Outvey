@@ -224,26 +224,6 @@ def test_empty_rows():
             },
             id="mismo-grupo-del-maestro",
         ),
-        pytest.param(
-            [
-                _fila("L1", nombre, importe, (empresa_id, nombre, nif))
-                for nombre, importe, empresa_id, nif in (
-                    ("DELOITTE CONSULTING, S.L.U.", 20000.0, 66, "B81690471"),
-                    ("Deloitte Technology & Transformation S-L.U.", 30000.0, 551, "B16436099"),
-                    ("Deloitte Advisory, S.L.", 40000.0, 116, "B86466448"),
-                )
-            ],
-            {
-                "nombre": "Deloitte",
-                "count": 3,
-                "importe": 90000.0,
-                "empresa_id": None,
-                "empresa_ids": [66, 116, 551],
-                "nifs": ["B16436099", "B81690471", "B86466448"],
-                "es_agrupacion": True,
-            },
-            id="grupo-curado-por-nif",
-        ),
     ],
 )
 def test_lo_que_se_agrupa_en_un_solo_competidor(filas, esperado):

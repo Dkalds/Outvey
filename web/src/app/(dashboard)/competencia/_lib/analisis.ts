@@ -252,8 +252,14 @@ export function fraseOfertas(ofertas: number | null | undefined): string {
   return ofertas === 1 ? "fue la única oferta" : `ganó entre ${formatNumber(ofertas)} ofertas`;
 }
 
-/** La banda de «Identidad»: con cuántos nombres firma y cuántas veces está en el registro. */
-export function titularIdentidad(nombres: number, identidades: number): readonly [string, string | null] {
+/** La banda de «Identidad»: con cuántos nombres firma y cuántas veces está en el registro. `grupo`: si es el de todas. */
+export function titularIdentidad(
+  nombres: number,
+  identidades: number,
+  grupo?: string | null,
+): readonly [string, string | null] {
+  if (grupo && identidades > 1)
+    return [`Son ${formatNumber(identidades)} sociedades del grupo ${grupo}.`, "Aquí cuentan como una sola empresa."];
   if (nombres > 1) return [`Firma con ${formatNumber(nombres)} nombres.`, "Aquí es una sola empresa."];
   if (identidades > 1) return [`Está ${formatNumber(identidades)} veces en el registro.`, "Aquí es una sola empresa."];
   return ["Firma siempre con el mismo nombre.", null];

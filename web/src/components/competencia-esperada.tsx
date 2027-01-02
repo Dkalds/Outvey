@@ -37,6 +37,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCompetenciaEsperada } from "@/hooks/use-competencia-esperada";
 import { useEmpresasWatchlist } from "@/hooks/use-empresas-watchlist";
 import type { CompetenciaEsperada, OfertasSegmento, RivalEsperado } from "@/lib/api-types";
+import { drillDownIds, hrefEmpresa } from "@/lib/empresas";
 import { cn, formatCompactCurrency, formatCurrency, formatDate, formatNumber, formatPercent } from "@/lib/utils";
 
 type NivelSegmento = NonNullable<CompetenciaEsperada["rivales"]["nivel"]>;
@@ -76,10 +77,10 @@ export function describirSegmento(nivel: NivelSegmento, cpv4: string | null | un
 /** Una media de ofertas con un decimal y coma: «2,8». */
 const decimal = (valor: number): string => formatNumber(Math.round(valor * 10) / 10);
 
-function NombreEmpresa({ nombre, empresaId }: { nombre: string; empresaId: number | null | undefined }) {
-  if (empresaId == null) return <span className="font-medium">{nombre}</span>;
+function NombreEmpresa({ nombre, href }: { nombre: string; href: string | null }) {
+  if (href == null) return <span className="font-medium">{nombre}</span>;
   return (
-    <Link href={`/competencia/empresa/${empresaId}`} className="hover:text-primary font-medium transition-colors">
+    <Link href={href} className="hover:text-primary font-medium transition-colors">
       {nombre}
     </Link>
   );
@@ -149,7 +150,7 @@ function Incumbente({ data }: { data: CompetenciaEsperada }) {
           <div className="text-tf-body flex flex-wrap items-center gap-1.5">
             <NombreEmpresa
               nombre={incumbente.adjudicatario ?? "Adjudicatario sin nombre publicado"}
-              empresaId={incumbente.empresa_id}
+              href={hrefEmpresa(incumbente)}
             />
             {incumbente.es_propia && (
               <Badge size="sm" variant="success">
@@ -187,7 +188,7 @@ function FilaRival({ rival, vigilada }: { rival: RivalEsperado; vigilada: boolea
     <li className="border-divider-subtle py-2 not-last:border-b">
       <div className="flex items-baseline gap-2">
         <span className="text-tf-body min-w-0 flex-1 break-words">
-          <NombreEmpresa nombre={rival.nombre} empresaId={rival.empresa_id} />
+          <NombreEmpresa nombre={rival.nombre} href={hrefEmpresa(rival)} />
         </span>
         {/* La abreviatura es para el ojo; el lector de pantalla oye la frase. */}
         <span aria-hidden="true" className="tf-tnum text-tf-micro text-muted-foreground shrink-0">
@@ -239,7 +240,7 @@ function Rivales({ data, vigiladas }: { data: CompetenciaEsperada; vigiladas: Re
             <FilaRival
               key={`${rival.empresa_id ?? rival.nombre}-${indice}`}
               rival={rival}
-              vigilada={rival.empresa_id != null && vigiladas.has(rival.empresa_id)}
+              vigilada={drillDownIds(rival).some((id) => vigiladas.has(id))}
             />
           ))}
         </ul>

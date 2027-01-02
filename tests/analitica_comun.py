@@ -8,6 +8,16 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
+
+#: Licitaciones cuya adjudicación no cuenta en Competencia (``universo_competencia_sql``).
+NO_COMPITEN = [
+    pytest.param({"analysis_universe": "cpv_otro_sector"}, id="otro-sector"),
+    pytest.param({"analysis_universe": "ted_contract_modification"}, id="modificacion"),
+    pytest.param({"estado": "AGR"}, id="lista-agregada"),
+    pytest.param({"titulo": "Acuerdo marco de servicios"}, id="techo-de-marco"),
+]
+
 
 def iso(dias: float = 0) -> str:
     """Instante ISO 8601 en UTC a ``dias`` de ahora (negativo, en el pasado)."""

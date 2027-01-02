@@ -173,6 +173,15 @@ describe("al entrar", () => {
     expect(mapa.getByRole("button", { name: /^Gamma Redes: 7 contratos/ })).toBeInTheDocument();
   });
 
+  it("dice qué cuenta: por grupo y sin acuerdos marco", async () => {
+    await abrir();
+    expect(
+      screen.getByText(
+        "Las sociedades de un grupo cuentan como una empresa. Los acuerdos marco no suman; sus contratos, sí.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("dice si el mercado analizado está recortado, y solo entonces", async () => {
     await abrir();
     expect(screen.queryByText("Ámbito recortado")).not.toBeInTheDocument();

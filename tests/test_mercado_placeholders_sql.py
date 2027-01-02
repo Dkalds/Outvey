@@ -26,7 +26,9 @@ _DEDUPE_TABLE = "licitaciones_duplicados"
 
 #: Un valor de filtro o de parámetro SQL.
 Valor = Any
-_FROM_ADJUDICACIONES = re.compile(r"\bFROM\s+adjudicaciones\b")
+#: `repe` (`una_vez_sql`) solo mira las hermanas de una fila ya sin duplicados, como
+#: `NO_ES_PARCIAL_SQL`: comparten expediente.
+_FROM_ADJUDICACIONES = re.compile(r"\bFROM\s+adjudicaciones\b(?! repe\b)")
 
 #: Un valor por filtro de ``alcance_sql``, distinto de todos los demás para que
 #: al renderizar se vea en qué ``%s`` cayó cada uno.
@@ -43,7 +45,7 @@ _FILTROS: dict[str, Valor] = {
 
 #: Lo que cada filtro tiene que dejar en el ``WHERE`` con su valor en su sitio.
 _FRAGMENTO_RENDERIZADO = {
-    "empresa_id": "a.empresa_id = 7",
+    "empresa_id": "a.empresa_id IN (7)",
     "empresa_ids": "a.empresa_id IN (17, 19, 23)",
     "fecha_desde": "a.fecha_adjudicacion >= '2026-01-01'",
     "fecha_hasta": "a.fecha_adjudicacion <= '2026-12-31'",

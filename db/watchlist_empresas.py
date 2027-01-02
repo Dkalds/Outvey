@@ -22,7 +22,16 @@ from typing import TYPE_CHECKING, TypedDict
 
 from db.database import connect, connect_read, now_utc_iso
 from db.repositories.base import rows_to_dicts, typed_rows
-from db.sql_fragments import cortes_adjudicacion_noticia, iso_guard
+from db.sql_fragments import (
+    NO_RETIRADA_SQL,
+    SISTEMA_CONTRATACION_SQL,
+    UNA_VEZ_POR_EMPRESA_SQL,
+    contrato_sin_techo_sql,
+    cortes_adjudicacion_noticia,
+    exclude_duplicados_sql,
+    iso_guard,
+    sin_techos_de_marco_sql,
+)
 
 if TYPE_CHECKING:
     from db.repositories.follows import EmpresaSeguida
@@ -47,6 +56,7 @@ class AdjudicacionVigilada(TypedDict):
     organo_contratacion: str | None
     cpv: str | None
     ccaa: str | None
+    #: ``None`` también en un acuerdo marco: lo adjudicado en él es un techo.
     importe_adjudicado: float | None
     fecha_adjudicacion: str | None
     ccaa_nueva: bool
@@ -76,6 +86,8 @@ class AdjudicacionNueva(TypedDict):
     organo_contratacion: str | None
     cpv: str | None
     ccaa: str | None
+    #: ``marco`` o ``sda``: no hay importe que enseñar, solo un techo.
+    sistema_contratacion: str | None
     importe_adjudicado: float | None
     fecha_adjudicacion: str | None
     url: str | None
@@ -95,6 +107,16 @@ class MovimientosVigiladas(TypedDict):
 #: Predicado de identidad. Parámetros: ``(user_id, user_id)``.
 _IDENT = "(user_id = %s OR (user_id IS NULL AND user_key = clave_legada_de_usuario(%s)))"
 _IDENT_W = "(w.user_id = %s OR (w.user_id IS NULL AND w.user_key = clave_legada_de_usuario(%s)))"
+
+#: La adjudicación ``a`` es un movimiento de la empresa. Lo comparten la pantalla y el correo,
+#: que así cuentan lo mismo. Los contratos menores sí entran: no es el universo de producto.
+_MOVIMIENTO_SQL = (
+    "EXISTS (SELECT 1 FROM licitaciones l WHERE l.id_externo = a.licitacion_id "
+    f"AND {NO_RETIRADA_SQL}) "
+    f"AND {exclude_duplicados_sql('a.licitacion_id')} AND {UNA_VEZ_POR_EMPRESA_SQL}"
+)
+#: Lo adjudicado, salvo en un acuerdo marco: ahí es el techo de todas sus compras.
+_IMPORTE_SQL = f"CASE WHEN {sin_techos_de_marco_sql()} THEN a.importe_adjudicado END"
 
 
 @dataclass
@@ -231,7 +253,8 @@ def movimientos_vigiladas(
 
     - ``resumen``: por empresa vigilada, adjudicaciones e importe desde
       ``desde_iso`` (incluidas las que no tienen ninguna, con 0: «no se mueve»
-      también es una respuesta).
+      también es una respuesta). Ganar un acuerdo marco es un movimiento, pero su
+      techo no suma.
     - ``adjudicaciones``: las más recientes, con ``ccaa_nueva``/``cpv_nuevo``
       marcando si abren una CCAA o una familia CPV (2 dígitos) donde la empresa
       no tenía adjudicaciones ANTES de ``desde_iso``. Es la misma pregunta que
@@ -250,11 +273,12 @@ def movimientos_vigiladas(
         f"WITH v AS ({vigiladas}) "
         "SELECT v.empresa_id, e.nombre_canonico AS nombre, "
         "       COUNT(a.licitacion_id) AS adjudicaciones, "
-        "       COALESCE(SUM(a.importe_adjudicado), 0) AS importe "
+        "       COALESCE(SUM(a.importe_adjudicado) "
+        f"                FILTER (WHERE {contrato_sin_techo_sql()}), 0) AS importe "
         "FROM v "
         "JOIN empresas e ON e.empresa_id = v.empresa_id "
         "LEFT JOIN adjudicaciones a ON a.empresa_id = v.empresa_id "
-        f"  AND {guard} AND a.fecha_adjudicacion >= %s "
+        f"  AND {guard} AND a.fecha_adjudicacion >= %s AND {_MOVIMIENTO_SQL} "
         "GROUP BY v.empresa_id, e.nombre_canonico "
         "ORDER BY adjudicaciones DESC, e.nombre_canonico"
     )
@@ -265,11 +289,11 @@ def movimientos_vigiladas(
         f"WITH v AS ({vigiladas}), "
         "detalle AS MATERIALIZED ("
         "SELECT a.empresa_id, a.licitacion_id, l.titulo, l.organo_contratacion, l.cpv, l.ccaa, "
-        "       a.importe_adjudicado, a.fecha_adjudicacion "
+        f"       {_IMPORTE_SQL} AS importe_adjudicado, a.fecha_adjudicacion "
         "FROM adjudicaciones a "
         "JOIN v ON v.empresa_id = a.empresa_id "
         "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
-        f"WHERE {guard} AND a.fecha_adjudicacion >= %s "
+        f"WHERE {guard} AND a.fecha_adjudicacion >= %s AND {_MOVIMIENTO_SQL} "
         "ORDER BY a.fecha_adjudicacion DESC, a.licitacion_id "
         "LIMIT %s), "
         "previo AS MATERIALIZED ("
@@ -405,12 +429,15 @@ def nuevas_adjudicaciones_de_empresa(empresa_id: int, since: str) -> list[Adjudi
     dejarla solo en la ficha de la empresa. En PSCP decide solo esa marca de la fuente:
     publica hoy adjudicaciones de hace medio año, y una relectura puede rescatar un lote
     que publicó hace meses.
+
+    Cuenta lo mismo que :func:`movimientos_vigiladas`, que es la pantalla.
     """
     # shortcut: 500 por empresa y ventana, paginar si una empresa gana más en una
     # semana (lo que tarda como mucho en volver a mirarse).
-    sql = """
+    sql = f"""
         SELECT a.licitacion_id, l.titulo, l.organo_contratacion, l.cpv, l.ccaa,
-               a.importe_adjudicado, a.fecha_adjudicacion, l.url,
+               {SISTEMA_CONTRATACION_SQL} AS sistema_contratacion,
+               {_IMPORTE_SQL} AS importe_adjudicado, a.fecha_adjudicacion, l.url,
                (l.ccaa IS NOT NULL AND NOT EXISTS (
                    SELECT 1 FROM adjudicaciones a2
                    JOIN licitaciones l2 ON l2.id_externo = a2.licitacion_id
@@ -432,6 +459,7 @@ def nuevas_adjudicaciones_de_empresa(empresa_id: int, since: str) -> list[Adjudi
         FROM adjudicaciones a
         JOIN licitaciones l ON l.id_externo = a.licitacion_id
         WHERE a.empresa_id = %s AND COALESCE(a.primera_extraccion, a.fecha_extraccion) >= %s
+          AND {_MOVIMIENTO_SQL}
         ORDER BY a.fecha_adjudicacion DESC
         LIMIT 500
     """

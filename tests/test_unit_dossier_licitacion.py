@@ -125,6 +125,18 @@ def test_bloque_historial_con_lo_ganado():
     assert ("En el CPV 7226", "Ninguna adjudicación") in bloque.filas
 
 
+def test_bloque_historial_de_un_acuerdo_marco_no_dice_cero_euros():
+    bloque = _bloque_historial(
+        HistorialPropio(
+            licitacion_id="EXP-1",
+            identidad_conocida=True,
+            con_organo=ResumenPropio(expedientes=1, importe=0, bajas_n=0),
+        )
+    )
+
+    assert bloque.filas == [("Con este órgano", "1 ganada")]
+
+
 def test_bloque_expediente_declara_la_base_del_importe():
     con_base = _bloque_expediente({"id_externo": "EXP-1", "importe_base_sin_iva": 1000})
     sin_base = _bloque_expediente({"id_externo": "EXP-1", "importe": 1210})

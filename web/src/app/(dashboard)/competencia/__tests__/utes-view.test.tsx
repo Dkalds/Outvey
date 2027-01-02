@@ -98,7 +98,9 @@ describe("UTE — el contrato de la API llega a pantalla", () => {
     expect(titular()).toHaveTextContent(
       plano(`En UTE, el contrato medio es de ${ute}; en solitario, de ${individual}`),
     );
-    expect(screen.getByText(`148 adjudicaciones a UTE · ${euros(282_500_000)}.`, { exact: false })).toBeInTheDocument();
+    expect(
+      screen.getByText(`148 adjudicaciones a UTE · ${euros(282_500_000)}, sin acuerdos marco.`, { exact: false }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Exportar UTE" })).toBeInTheDocument();
 
     expect(screen.getByText("Adjudicaciones a UTE")).toBeInTheDocument();

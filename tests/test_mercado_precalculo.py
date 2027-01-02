@@ -153,6 +153,18 @@ def test_la_cartera_guardada_sin_corte_de_riesgo_no_se_sirve(corpus) -> None:
     assert renovaciones.CARTERA.leer() is None
 
 
+def test_el_listado_que_guardo_la_version_anterior_no_se_sirve(corpus) -> None:
+    """Un marco que solo lo dice en el título iba sin marcar y con el techo por importe."""
+    _precalcular()
+    with connect() as c:
+        c.execute(
+            "UPDATE kpi_snapshots SET metrica = 'cm_renovaciones_v3' WHERE metrica = %s",
+            (renovaciones.RENOVACIONES.metrica,),
+        )
+
+    assert renovaciones.RENOVACIONES.leer() is None
+
+
 def test_renovaciones_de_ayer_no_valen_hoy(corpus, monkeypatch) -> None:
     """Los días que faltan y el orden cuentan desde hoy, aunque el snapshot esté vigente."""
     _precalcular()

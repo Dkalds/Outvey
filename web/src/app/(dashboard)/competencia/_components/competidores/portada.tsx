@@ -12,9 +12,9 @@ import { Eye } from "lucide-react";
 import { FraseBanda } from "@/components/layout/banda";
 import { MARCO } from "@/components/layout/marco";
 import { Skeleton } from "@/components/ui/skeleton";
+import { drillDownIds } from "@/lib/empresas";
 import { cn, formatCompactCurrency, formatNumber } from "@/lib/utils";
 
-import { drillDownIds } from "../../_hooks/competidores-tabla";
 import type { CompetitorsData, Metrica } from "../../_hooks/competidores-types";
 import type { Competencia } from "../../_hooks/use-competencia";
 import { esUnaDe } from "../../_hooks/vigilados";
@@ -97,7 +97,12 @@ export function Portada({
             className={cn("transition-opacity duration-150", competencia.desfasado && "opacity-60")}
           >
             {data ? (
-              <p className="text-tf-body text-rail-foreground tf-tnum mt-2.5">{resumenDelMercado(data)}</p>
+              <>
+                <p className="text-tf-body text-rail-foreground tf-tnum mt-2.5">{resumenDelMercado(data)}</p>
+                <p className="text-tf-meta text-rail-muted">
+                  Las sociedades de un grupo cuentan como una empresa. Los acuerdos marco no suman; sus contratos, sí.
+                </p>
+              </>
             ) : (
               <Skeleton className="mt-3.5 h-4 w-72 max-w-full rounded-sm" />
             )}

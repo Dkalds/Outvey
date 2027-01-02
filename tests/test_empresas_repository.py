@@ -148,7 +148,7 @@ def test_una_copia_confirmada_no_suma_y_una_en_duda_si(
         refrescar_agregados_empresas()
     else:
         with connect() as c:
-            c.execute("REFRESH MATERIALIZED VIEW empresas_agregados WITH NO DATA")
+            c.execute(f"REFRESH MATERIALIZED VIEW {modulo.VISTA_AGREGADOS} WITH NO DATA")
 
     for orden in ("nombre", "nif", "importe", "contratos"):
         filas, _total = EmpresasReadRepository().list_empresas(None, 50, 0, orden, "desc")
@@ -157,6 +157,45 @@ def test_una_copia_confirmada_no_suma_y_una_en_duda_si(
         assert cifras[acme] == (1, 20.0), orden
         assert cifras[delta] == (0, 0.0), orden
         # Con la copia contada en la vista, estas dos encabezarían el orden por importe.
+        if orden == "importe":
+            assert filas[0]["nombre_canonico"] == "ZETA CLOUD"
+
+
+@pytest.mark.parametrize("vista_poblada", [True, False])
+def test_ni_un_techo_de_marco_ni_un_menor_son_una_venta(
+    maestro: dict[str, int], vista_poblada: bool
+) -> None:
+    """Ni suman en la ficha ni encabezan el directorio; un contrato basado, sí suma."""
+    acme, delta = maestro["Acme Sistemas"], maestro["delta ute"]
+    with connect() as c:
+        for lic, sistema, titulo in (
+            ("LIC-MARCO", "marco", "Servicios"),
+            ("LIC-TITULO", None, "Acuerdo marco de servicios"),
+            ("LIC-BASADO", "basado_marco", "Acuerdo marco de servicios, basado 3"),
+            ("placsp_menores:1:M/1", None, "Licencias"),
+        ):
+            _licitar(c, lic)
+            c.execute(
+                "UPDATE licitaciones SET sistema_contratacion = %s, titulo = %s "
+                "WHERE id_externo = %s",
+                (sistema, titulo, lic),
+            )
+        _adjudicar(c, acme, 5000.0, "LIC-MARCO")
+        _adjudicar(c, acme, 20.0, "LIC-BASADO")
+        _adjudicar(c, delta, 5000.0, "LIC-TITULO")
+        _adjudicar(c, delta, 5000.0, "placsp_menores:1:M/1")
+    if vista_poblada:
+        refrescar_agregados_empresas()
+    else:
+        with connect() as c:
+            c.execute(f"REFRESH MATERIALIZED VIEW {modulo.VISTA_AGREGADOS} WITH NO DATA")
+
+    for orden in ("nombre", "nif", "importe", "contratos"):
+        filas, _total = EmpresasReadRepository().list_empresas(None, 50, 0, orden, "desc")
+
+        cifras = {f["empresa_id"]: (f["n_adjudicaciones"], f["importe_total"]) for f in filas}
+        assert cifras[acme] == (1, 20.0), orden
+        assert cifras[delta] == (0, 0.0), orden
         if orden == "importe":
             assert filas[0]["nombre_canonico"] == "ZETA CLOUD"
 

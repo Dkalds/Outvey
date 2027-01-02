@@ -49,20 +49,26 @@ from typing import Any, Final, Literal, NamedTuple, TypedDict
 
 from db.database import connect_read
 from db.repositories.base import rows_to_dicts, typed_rows
+from db.repositories.competitor_identity import con_todo_su_grupo
 from db.sql_fragments import (
     BAJA_PCT_SQL,
     BASE_COMPARABLE_SQL,
     FOLD_TABLE,
     PRESUPUESTO_DE_LA_BAJA_SQL,
     TECHNOLOGY_OBSERVED_SQL,
+    UNA_VEZ_POR_COMPETIDOR_SQL,
+    UNA_VEZ_POR_EMPRESA_SQL,
     VALID_PAIR_LOTE,
     WATCHED_COMPANY_AWARDS_SQL,
+    competidor_sql,
     es_ute_sql,
     escape_like,
     exclude_duplicados_sql,
     fold_expr,
     round_sql,
+    sin_techos_de_marco_sql,
     tecnologia_en_csv_sql,
+    una_vez_sql,
     universo_competencia_sql,
 )
 from shared.dates import ANIO_MINIMO_PLAUSIBLE
@@ -82,8 +88,20 @@ UniversoAnalisis = Literal["technology_observed", "watched_company_awards_observ
 _UNIVERSO_SQL: Final[Mapping[str, str]] = MappingProxyType(
     {
         "technology_observed": universo_competencia_sql(),
-        "watched_company_awards_observed": WATCHED_COMPANY_AWARDS_SQL,
+        "watched_company_awards_observed": (
+            f"({WATCHED_COMPANY_AWARDS_SQL} AND {sin_techos_de_marco_sql()})"
+        ),
     }
+)
+
+#: Lo adjudicado del segmento, con duplicados y con las filas que repiten un importe.
+_ADJUDICADO_REPETIDO_SQL = (
+    f"{TECHNOLOGY_OBSERVED_SQL} AND a.importe_adjudicado > 0 AND {sin_techos_de_marco_sql()}"
+)
+
+#: Lo que suman la cuota, su denominador y el HHI. Pide el ``JOIN`` con ``empresas e``.
+_ADJUDICADO_SQL = (
+    f"{_ADJUDICADO_REPETIDO_SQL} AND {exclude_duplicados_sql()} AND {UNA_VEZ_POR_COMPETIDOR_SQL}"
 )
 
 #: Columna de segmentación de :func:`concentracion_hhi`. ``segment_by`` llega
@@ -203,13 +221,11 @@ def denominador_cuota(
 ) -> DenominadorCuota:
     """Registros e importe del segmento observado, más el linaje que los produjo.
 
-    El ``WHERE`` es el del ranking de cuota de este módulo: universo estrecho,
-    importe positivo, sin duplicados confirmados y los mismos tres filtros
-    opcionales. Así el importe que se declara como denominador es la suma sobre
-    la que ese ranking calcula ``cuota_pct``. El anti-join se escribe aquí
-    también: compartir alcance con otra consulta no lo aporta.
+    El ``WHERE`` es el del ranking de cuota de este módulo (:data:`_ADJUDICADO_SQL`)
+    y los mismos tres filtros opcionales. Así el importe que se declara como
+    denominador es la suma sobre la que ese ranking calcula ``cuota_pct``.
     """
-    clauses = [TECHNOLOGY_OBSERVED_SQL, "a.importe_adjudicado > 0", exclude_duplicados_sql()]
+    clauses = [_ADJUDICADO_REPETIDO_SQL, exclude_duplicados_sql()]
     params: ParamsSql = []
     if cpv_prefix:
         clauses.append("l.cpv LIKE %s")
@@ -226,8 +242,10 @@ def denominador_cuota(
         SELECT COUNT(*), COALESCE(SUM(a.importe_adjudicado), 0)
         FROM adjudicaciones a
         JOIN licitaciones l ON l.id_externo = a.licitacion_id
-        WHERE {where}
+        LEFT JOIN empresas e ON e.empresa_id = a.empresa_id
+        WHERE {where} AND {UNA_VEZ_POR_COMPETIDOR_SQL}
     """
+    # Una fila repetida no trae otro linaje: aquí no hace falta quitarla.
     lineage_sql = f"""
         SELECT DISTINCT l.fuente, l.filter_version, l.classifier_model_version
         FROM adjudicaciones a
@@ -251,8 +269,10 @@ def cuota_mercado(
     desde: str | None = None,
     limit: int = 50,
 ) -> list[Fila]:
-    """Ranking de empresas por importe adjudicado con su cuota % del segmento.
+    """Ranking de competidores por importe adjudicado con su cuota % del segmento.
 
+    Un grupo es una fila, con todas sus sociedades en ``empresa_ids`` (también las que no
+    ganaron aquí) y sin ``empresa_id``.
     Los filtros van siempre con ``%s``; ``limit`` se acota a ``[1, 500]``.
     """
     filters = ""
@@ -271,8 +291,9 @@ def cuota_mercado(
     # solo recibe expresiones constantes de aquí; los valores van con %s.
     sql = f"""
         WITH segmento AS (
-            SELECT a.empresa_id,
-                   COALESCE(e.nombre_canonico, a.nombre) AS empresa,
+            SELECT COALESCE(array_agg(DISTINCT a.empresa_id)
+                            FILTER (WHERE a.empresa_id IS NOT NULL), '{{}}') AS empresa_ids,
+                   COALESCE(MIN(g.nombre), MIN(e.nombre_canonico), MIN(a.nombre)) AS empresa,
                    MAX(COALESCE(e.es_ute, 0)) AS es_ute,
                    COUNT(*) AS contratos,
                    COALESCE(SUM(a.importe_adjudicado), 0) AS importe,
@@ -280,11 +301,11 @@ def cuota_mercado(
             FROM adjudicaciones a
             JOIN licitaciones l ON l.id_externo = a.licitacion_id
             LEFT JOIN empresas e ON e.empresa_id = a.empresa_id
-            WHERE {TECHNOLOGY_OBSERVED_SQL} AND a.importe_adjudicado > 0
-              AND {exclude_duplicados_sql()} {filters}
-            GROUP BY a.empresa_id, empresa
+            LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id
+            WHERE {_ADJUDICADO_SQL} {filters}
+            GROUP BY {competidor_sql()}
         )
-        SELECT empresa_id, empresa, es_ute, contratos, importe, ofertas_medias,
+        SELECT empresa_ids, empresa, es_ute, contratos, importe, ofertas_medias,
                {round_sql("importe * 100.0 / NULLIF((SELECT SUM(importe) FROM segmento), 0)", 2)}
                    AS cuota_pct
         FROM segmento
@@ -293,7 +314,11 @@ def cuota_mercado(
     """
     params.append(max(1, min(int(limit), 500)))
     with connect_read() as c:
-        return rows_to_dicts(c.execute(sql, params))
+        filas = rows_to_dicts(c.execute(sql, params))
+    for fila, ids in zip(filas, con_todo_su_grupo([f["empresa_ids"] for f in filas]), strict=True):
+        fila["empresa_ids"] = ids
+        fila["empresa_id"] = ids[0] if len(ids) == 1 else None
+    return filas
 
 
 class FilaHhi(TypedDict):
@@ -311,7 +336,7 @@ def concentracion_hhi(
     segment_by: str = "cpv",
     min_contratos: int = 5,
 ) -> list[FilaHhi]:
-    """HHI por segmento sobre el universo observado y sin duplicados.
+    """HHI por segmento sobre lo mismo que la cuota; un grupo es un competidor.
 
     ``segment_by`` llega del cliente y se valida contra la whitelist
     ``_SEGMENT_COLUMNS`` antes de construir el SQL: lo que se interpola es la
@@ -338,16 +363,13 @@ def concentracion_hhi(
     sql = f"""
         WITH por_empresa AS (
             SELECT {seg_col} AS segmento,
-                   a.empresa_id,
                    SUM(a.importe_adjudicado) AS importe,
                    COUNT(*) AS contratos
             FROM adjudicaciones a
             JOIN licitaciones l ON l.id_externo = a.licitacion_id
-            WHERE a.importe_adjudicado > 0 AND {seg_col} IS NOT NULL
-              AND a.empresa_id IS NOT NULL
-              AND {TECHNOLOGY_OBSERVED_SQL}
-              AND {exclude_duplicados_sql()}
-            GROUP BY segmento, a.empresa_id
+            JOIN empresas e ON e.empresa_id = a.empresa_id
+            WHERE {seg_col} IS NOT NULL AND {_ADJUDICADO_SQL}
+            GROUP BY segmento, {competidor_sql()}
         ),
         totales AS (
             SELECT segmento,
@@ -397,13 +419,13 @@ def alcance_sql(
     """
     clauses = [_UNIVERSO_SQL[universo], exclude_duplicados_sql()]
     params: ParamsSql = []
-    if empresa_ids:
-        placeholders = ", ".join("%s" for _ in empresa_ids)
+    identidades = empresa_ids or ([] if empresa_id is None else [empresa_id])
+    if identidades:
+        placeholders = ", ".join("%s" for _ in identidades)
         clauses.append(f"a.empresa_id IN ({placeholders})")
-        params.extend(empresa_ids)
-    elif empresa_id is not None:
-        clauses.append("a.empresa_id = %s")
-        params.append(empresa_id)
+        # Las identidades pedidas son un solo competidor.
+        clauses.append(una_vez_sql(f"repe.empresa_id IN ({placeholders})"))
+        params.extend([*identidades, *identidades])
     if fecha_desde is not None:
         clauses.append("a.fecha_adjudicacion >= %s")
         params.append(fecha_desde.isoformat())
@@ -458,7 +480,7 @@ def _exigir_dedupe(*alcances: Alcance | None) -> None:
 _LICITACION_DE_CADA_ADJUDICACION: Final = """CROSS JOIN LATERAL (
             SELECT li.id_externo, li.titulo, li.importe, li.importe_base_sin_iva, li.importe_tipo,
                    li.organo_contratacion, li.ccaa, li.cpv, li.procedimiento,
-                   li.tecnologia, li.ml_tecnologias, li.analysis_universe, li.inclusion_reason,
+                   li.sistema_contratacion, li.tecnologia, li.ml_tecnologias, li.analysis_universe, li.inclusion_reason,
                    li.fuente, li.estado
             FROM licitaciones li WHERE li.id_externo = a.licitacion_id OFFSET 0
         ) l"""
@@ -519,7 +541,7 @@ def filas_perfil_empresa(
         identity_rows = rows_to_dicts(
             c.execute(
                 "SELECT e.empresa_id, e.nombre_canonico, e.nif_canonico, e.es_ute, "
-                "       g.nombre AS grupo "
+                "       e.grupo_id, g.nombre AS grupo "
                 "FROM empresas e LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id "
                 f"WHERE e.empresa_id IN ({id_placeholders})",
                 group_ids,
@@ -566,46 +588,43 @@ def filas_perfil_empresa(
                 )
             )
         )
-        # Cuando hay varias identidades agrupadas, se suman como un único
-        # competidor antes de rankear frente al resto (que siguen sueltos por
-        # empresa_id) — así la cuota/posición reflejan al competidor real, no
-        # a una de sus identidades sueltas.
+        # El puesto es el del competidor entero: las identidades pedidas y las demás
+        # sociedades de su grupo suman juntas frente al resto, que también va por
+        # grupo (`competidor_sql`). Una sociedad suelta competía contra las suyas.
         if posicion is None:
+            grupos = [row["grupo_id"] for row in identity_rows if row["grupo_id"] is not None]
             posicion = rows_to_dicts(
                 c.execute(
                     f"""
                     WITH segmento AS (
-                        SELECT a.empresa_id,
-                               COALESCE(SUM(a.importe_adjudicado), 0) AS importe
+                        -- `DISTINCT`: la regla de `una_vez_sql`, con el competidor
+                        -- pedido (`rival` nulo) como uno más.
+                        SELECT DISTINCT
+                               CASE WHEN a.empresa_id IN ({id_placeholders})
+                                      OR e.grupo_id = ANY(%s) THEN NULL
+                                    ELSE {competidor_sql()} END AS rival,
+                               a.licitacion_id, a.lote_id, a.importe_adjudicado AS importe
                         FROM adjudicaciones a
                         JOIN licitaciones l ON l.id_externo = a.licitacion_id
-                        WHERE a.empresa_id IS NOT NULL AND {market_where}
-                        GROUP BY a.empresa_id
-                    ),
-                    agrupado AS (
-                        SELECT CASE WHEN empresa_id IN ({id_placeholders}) THEN -1 ELSE empresa_id END
-                                   AS gid,
-                               importe
-                        FROM segmento
+                        JOIN empresas e ON e.empresa_id = a.empresa_id
+                        WHERE {market_where}
                     ),
                     sumado AS (
-                        SELECT gid, SUM(importe) AS importe
-                        FROM agrupado
-                        GROUP BY gid
+                        SELECT rival IS NULL AS propio, COALESCE(SUM(importe), 0) AS importe
+                        FROM segmento
+                        GROUP BY rival
                     ),
                     ranked AS (
-                        SELECT gid,
+                        SELECT propio,
                                importe,
                                RANK() OVER (ORDER BY importe DESC) AS rank,
                                COUNT(*) OVER () AS empresas,
                                SUM(importe) OVER () AS importe_segmento
                         FROM sumado
                     )
-                    SELECT gid AS empresa_id, rank, empresas, importe_segmento,
-                           importe * 100.0 / NULLIF(importe_segmento, 0) AS cuota_pct
-                    FROM ranked WHERE gid = -1
+                    SELECT rank, empresas, importe_segmento FROM ranked WHERE propio
                     """,
-                    [*market_params, *group_ids],
+                    [*group_ids, grupos, *market_params],
                 )
             )
         # UTEs en las que participa como miembro (v35, ute_miembros) -- no
@@ -635,6 +654,7 @@ def filas_perfil_empresa(
                     FROM adjudicaciones a
                     {_LICITACION_DE_CADA_ADJUDICACION}
                     WHERE a.empresa_id IN ({ute_placeholders}) AND {market_where}
+                      AND {UNA_VEZ_POR_EMPRESA_SQL}
                     GROUP BY a.empresa_id
                     """,
                     [*ute_ids, *market_params],
@@ -661,21 +681,36 @@ def filas_perfil_empresa(
     )
 
 
-def importe_por_empresa(alcance: Alcance) -> dict[int, float]:
-    """Lo adjudicado a cada empresa del maestro dentro de ``alcance``."""
+class ImporteDeEmpresa(NamedTuple):
+    #: Con quién suma: su grupo o ella sola (``competidor_sql``).
+    competidor: str
+    #: Lo suyo, entero.
+    importe: float
+    #: De ``importe``, lo que ya suma otra sociedad de su grupo: eran socias en una UTE.
+    repetido: float
+
+
+def importe_por_empresa(alcance: Alcance) -> dict[int, ImporteDeEmpresa]:
+    """Lo adjudicado a cada empresa del maestro dentro de ``alcance``, y quién compite por ella."""
     _exigir_dedupe(alcance)
     with connect_read() as c:
         filas = c.execute(
             f"""
-            SELECT a.empresa_id, COALESCE(SUM(a.importe_adjudicado), 0)
+            SELECT a.empresa_id, MIN({competidor_sql()}), COALESCE(SUM(a.importe_adjudicado), 0),
+                   COALESCE(SUM(a.importe_adjudicado)
+                            FILTER (WHERE NOT {UNA_VEZ_POR_COMPETIDOR_SQL}), 0)
             FROM adjudicaciones a
             JOIN licitaciones l ON l.id_externo = a.licitacion_id
-            WHERE a.empresa_id IS NOT NULL AND {alcance.where}
+            JOIN empresas e ON e.empresa_id = a.empresa_id
+            WHERE {alcance.where} AND {UNA_VEZ_POR_EMPRESA_SQL}
             GROUP BY a.empresa_id
             """,
             alcance.params,
         ).fetchall()
-    return {int(empresa_id): float(importe) for empresa_id, importe in filas}
+    return {
+        int(i): ImporteDeEmpresa(str(quien), float(importe), float(repetido))
+        for i, quien, importe, repetido in filas
+    }
 
 
 def _patron_plegado(texto: str) -> str:

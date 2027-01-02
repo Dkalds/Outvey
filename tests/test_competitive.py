@@ -256,6 +256,29 @@ def test_resumen_renovaciones_agrega_por_empresa(db):
     assert fila["importe_en_juego"] == 120000
 
 
+def test_renovaciones_suma_por_grupo_y_sin_el_techo_de_un_marco(db):
+    """El marco que vence se cuenta, pero su techo no es dinero en juego."""
+    for lic_id, empresa, nif, adjudicado, sistema in (
+        ("R-G1", "Indra Sistemas SA", "A28599033", 50_000, None),
+        ("R-G2", "Indra Soluciones TI SLU", "B88018098", 70_000, None),
+        ("R-G3", "Indra Soluciones TI SLU", "B88018098", 9_000_000, "marco"),
+    ):
+        insert_contract(
+            *(db, lic_id, empresa),
+            nif=nif,
+            fecha_fin=_date(30),
+            adjudicado=adjudicado,
+            sistema_contratacion=sistema,
+        )
+    resolve(db)
+
+    (fila,) = resumen_renovaciones(months_ahead=6)
+    assert (fila["empresa"], fila["empresa_id"]) == ("Indra", empresa_de("R-G2"))
+    assert (fila["contratos_venciendo"], fila["importe_en_juego"]) == (3, 120_000)
+    totales = totales_renovaciones(months_ahead=6)
+    assert (totales["contratos_venciendo"], totales["importe_en_juego"]) == (3, 120_000)
+
+
 def test_totales_renovaciones_dataset_vacio(db):
     totales = totales_renovaciones(months_ahead=6)
     assert totales["contratos_venciendo"] == 0

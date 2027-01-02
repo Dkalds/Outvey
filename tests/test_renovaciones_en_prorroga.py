@@ -86,6 +86,8 @@ _PUBLICADO: dict[str, dict[str, Any]] = {
     "basado": {"sistema_contratacion": "basado_sda"},
     "sin-sistema": {"sistema_contratacion": "ninguno"},
     "titulo-marco": {"titulo": "ACUERDO MARCO de soporte"},
+    "titulo-marco-catalan": {"titulo": "Acord marc de suport"},
+    "titulo-marco-gallego": {"titulo": "Acordo marco de soporte"},
     "titulo-sda": {"titulo": "Soporte en el SISTEMA DINÁMICO de adquisición"},
     "titulo-sda-catalan": {"titulo": "Suport del SISTEMA DINÀMICO de adquisición"},
     # Empezó un año más tarde de lo que dice su duración, y el importe no cuenta prórroga.

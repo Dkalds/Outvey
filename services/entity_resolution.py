@@ -53,6 +53,7 @@ from db.empresas import (
 )
 from observability.logging import get_logger
 from services.empresas_dudosas import Decision, Fichas
+from services.maestro_empresas import poner_al_dia
 from shared.normalization import (
     FUZZY_THRESHOLD,
     nif_de_relleno,
@@ -514,6 +515,9 @@ def resolve_all_unlinked(
 ) -> ResolutionStats:
     """Itera lotes hasta agotar las adjudicaciones resolubles (backfill).
 
+    Al acabar pone al día el grupo y el nombre de las fichas
+    (``services.maestro_empresas``), también los de las que acaban de nacer.
+
     ``scope_fuente`` acota el recorrido a una fuente (ver ``fetch_unlinked``);
     ``None`` recorre la tabla entera.
 
@@ -560,4 +564,5 @@ def resolve_all_unlinked(
                 fetched=total.fetched,
             )
             break
+    poner_al_dia()
     return total

@@ -27,8 +27,8 @@ from db.sql_fragments import (
     clave_adscripcion_sql,
     clave_organo_sql,
     columna_nucleo_sql,
+    competidor_sql,
     dia_plazo_sql,
-    empresa_key_sql,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
     fold_expr,
@@ -39,6 +39,7 @@ from db.sql_fragments import (
     palabras_de_organo,
     patron_palabra,
     plazo_vivo_sql,
+    sin_techos_de_marco_sql,
     tecnologia_comprobada_sql,
     tecnologia_en_csv_sql,
 )
@@ -214,7 +215,9 @@ def _en_organo_o_cadena(contiene: Callable[[str], str]) -> str:
 def _en_nombres_de_empresa(contiene: Callable[[str], str]) -> str:
     return (
         f"{contiene('a.nombre')} OR a.empresa_id IN "
-        f"(SELECT e.empresa_id FROM empresas e WHERE {contiene('e.nombre_canonico')})"
+        f"(SELECT e.empresa_id FROM empresas e WHERE {contiene('e.nombre_canonico')} "
+        # Un grupo del ranking se abre por su nombre: «NTT DATA» es también «Everis».
+        f"OR e.grupo_id IN (SELECT g.grupo_id FROM grupos_empresariales g WHERE {contiene('g.nombre')}))"
     )
 
 
@@ -406,7 +409,8 @@ class _Expresion(NamedTuple):
 _COLUMNAS_CANDIDATO = (
     "l.id_externo, l.fuente, l.estado, l.importe, l.importe_tipo, l.importe_base_sin_iva, "
     "l.fecha_inicio, l.fecha_fin, l.duracion_valor, l.duracion_unidad, l.fecha_publicacion, "
-    "l.organo_id, l.organo_contratacion, l.organo_ref_fuente"
+    "l.organo_id, l.organo_contratacion, l.organo_ref_fuente, "
+    f"({sin_techos_de_marco_sql()}) AS es_venta"
 )
 
 
@@ -680,11 +684,14 @@ def _contables(ficha: Ficha, firmes: Firmes, hoy: date) -> _Expresion:
         "contados AS MATERIALIZED (SELECT c.*, b.pendiente AS repetido FROM candidatos c "
         f"JOIN base b ON b.id = c.id_externo WHERE {_CUENTA_SQL}), "
         "ganadas AS MATERIALIZED (SELECT a.licitacion_id AS id, a.lote_id, "
-        "NULLIF(a.importe_adjudicado, 0) AS importe, a.n_ofertas_recibidas AS ofertas, "
-        f"{_anio_sql('a.fecha_adjudicacion')} AS anio, {empresa_key_sql('a')} AS empresa, "
-        "COALESCE(e.nombre_canonico, a.nombre) AS nombre "
+        "CASE WHEN l.es_venta THEN NULLIF(a.importe_adjudicado, 0) END AS importe, "
+        "NOT l.es_venta AND a.importe_adjudicado > 0 AS es_techo, "
+        "a.n_ofertas_recibidas AS ofertas, "
+        f"{_anio_sql('a.fecha_adjudicacion')} AS anio, {competidor_sql()} AS empresa, "
+        "COALESCE(g.nombre, e.nombre_canonico, a.nombre) AS nombre "
         "FROM contados l JOIN adjudicaciones a ON a.licitacion_id = l.id_externo "
         "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
+        "LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id "
         f"WHERE {adjudicacion.sql} {en_baja}), "
         "fuera AS (SELECT "
         "count(*) FILTER (WHERE NOT b.clasificado AND NOT agr) AS sueltos, "
@@ -693,7 +700,8 @@ def _contables(ficha: Ficha, firmes: Firmes, hoy: date) -> _Expresion:
         "AS dudosas, "
         "count(*) FILTER (WHERE b.clasificado AND NOT b.posible AND NOT b.con_baja) AS sin_baja, "
         "count(*) FILTER (WHERE b.clasificado AND NOT b.posible AND agr) AS agregados, "
-        "(SELECT count(*) FROM contados WHERE repetido) AS repetidos "
+        "(SELECT count(*) FROM contados WHERE repetido) AS repetidos, "
+        "(SELECT count(DISTINCT id) FROM ganadas WHERE es_techo) AS techos "
         "FROM base b JOIN (SELECT id_externo, COALESCE(estado, '') = 'AGR' AS agr "
         "FROM candidatos) c ON c.id_externo = b.id)",
         [*base.params, *adjudicacion.params],
@@ -701,8 +709,21 @@ def _contables(ficha: Ficha, firmes: Firmes, hoy: date) -> _Expresion:
 
 
 def _avisos_de_cuentas(
-    sueltos: int, posibles: int, dudosas: int, sin_baja: int, agregados: int, repetidos: int
+    ficha: Ficha,
+    sueltos: int,
+    posibles: int,
+    dudosas: int,
+    sin_baja: int,
+    agregados: int,
+    repetidos: int,
+    techos: int,
 ) -> list[AvisoInvestigador]:
+    mide_adjudicado = ficha.salida in (
+        "suma_adjudicado",
+        "media_adjudicado",
+        "ranking_empresas",
+        "ranking_organos",
+    )
     avisos = [
         AvisoInvestigador(tipo="organismos_sin_clasificar", n=sueltos),
         AvisoInvestigador(tipo="tecnologia_posible", n=posibles),
@@ -710,6 +731,7 @@ def _avisos_de_cuentas(
         AvisoInvestigador(tipo="baja_no_calculable", n=sin_baja),
         AvisoInvestigador(tipo="avisos_agregados", n=agregados),
         AvisoInvestigador(tipo="posibles_repetidos", n=repetidos),
+        AvisoInvestigador(tipo="techos_de_marco", n=techos if mide_adjudicado else 0),
     ]
     return [a for a in avisos if a.n]
 
@@ -717,7 +739,8 @@ def _avisos_de_cuentas(
 def ranking(
     ficha: Ficha, firmes: Firmes, *, hoy: date
 ) -> tuple[list[FilaRanking], ResumenRanking, list[AvisoInvestigador]]:
-    """Los 20 primeros. Cada socio de una UTE suma el importe entero."""
+    """Los 20 primeros. Cada socio de una UTE suma el importe entero, y las sociedades de un
+    grupo van juntas. Un acuerdo marco cuenta como contrato, pero su techo no suma."""
     base = _contables(ficha, firmes, hoy)
     con_nombre = "(SELECT sum(contratos)::int FROM todas)"
     if ficha.salida == "ranking_empresas":
@@ -765,7 +788,7 @@ def ranking(
             primeros.append(fila)
         if puesto_otro == 1 and (ficha.medida == "importe" or importe is not None):
             primero_por_la_otra = fila
-    cuentan, con_nombre_n, nombres, participaciones = filas[0][6:10]
+    cuentan, con_nombre_n, nombres, participaciones = filas[0][7:11]
     resumen = ResumenRanking(
         contratos=cuentan,
         con_nombre=con_nombre_n or 0,
@@ -773,7 +796,7 @@ def ranking(
         participaciones=participaciones or 0,
         primero_por_la_otra=primero_por_la_otra,
     )
-    return primeros, resumen, _avisos_de_cuentas(*filas[0][:6])
+    return primeros, resumen, _avisos_de_cuentas(ficha, *filas[0][:7])
 
 
 #: El año de un contrato ``l``: el de su primera adjudicación o el de publicación.
@@ -844,10 +867,10 @@ def cifras(
             "p.anio, p.valor, p.contratos FROM fuera f LEFT JOIN cifra p ON TRUE ORDER BY p.anio",
             base.params,
         ).fetchall()
-    avisos = _avisos_de_cuentas(*filas[0][:6])
-    if ficha.por_anio and (sin_fecha := filas[0][6]):
+    avisos = _avisos_de_cuentas(ficha, *filas[0][:7])
+    if ficha.por_anio and (sin_fecha := filas[0][7]):
         avisos.append(AvisoInvestigador(tipo="sin_fecha", n=sin_fecha))
-    if ficha.salida == "suma_presupuesto" and (no_declarados := filas[0][7]):
+    if ficha.salida == "suma_presupuesto" and (no_declarados := filas[0][8]):
         avisos.append(AvisoInvestigador(tipo="presupuesto_no_declarado", n=no_declarados))
     return [
         Cifra(anio=anio_, valor=valor_, contratos=contratos)

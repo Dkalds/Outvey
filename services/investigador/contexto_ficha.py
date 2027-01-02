@@ -76,6 +76,7 @@ _AVISOS: dict[str, str] = {
     "avisos_agregados": "no se cuentan porque agrupan contratos ya formalizados",
     "pliegos_leidos": "traen precio por hora entre los pliegos leídos",
     "posibles_repetidos": "pueden estar repetidos",
+    "techos_de_marco": "son acuerdos marco: se cuentan, pero su importe es un máximo y no se suma",
     "sin_fecha": "no tienen fecha y no salen en ningún año",
     "presupuesto_no_declarado": "no declaran su presupuesto sin IVA y no suman",
     "duracion_desconocida": "cumplen lo demás y no publican cuánto duran",
@@ -166,7 +167,7 @@ def _lo_demas(ficha: Ficha, firmes: repo.Firmes, hoy: date) -> list[str]:
                 lineas += [
                     f"- En esa suma y en los rankings, {_aviso(a, en_lista=False)}"
                     for a in avisos
-                    if a.tipo in ("posibles_repetidos", "avisos_agregados")
+                    if a.tipo in ("posibles_repetidos", "avisos_agregados", "techos_de_marco")
                 ]
     except Exception:
         # Suman, no sostienen: sin ellas quedan la cuenta y la muestra.

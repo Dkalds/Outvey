@@ -6,8 +6,10 @@ from datetime import date
 
 import pytest
 
+from services.analytics.competitors import CompetitorFilters, get_competitors
 from services.analytics.utes import UTEFilters, get_utes
-from tests.analitica_comun import sembrar, sembrar_adjudicaciones
+from services.entity_resolution import resolve_all_unlinked
+from tests.analitica_comun import NO_COMPITEN, sembrar, sembrar_adjudicaciones
 
 pytestmark = pytest.mark.usefixtures("tmp_db")
 
@@ -51,6 +53,41 @@ def test_kpis_comparativa_socios_y_evolucion():
         ("2025-01", 1, 1000.0),
         ("2025-02", 1, 2000.0),
     ]
+
+
+@pytest.mark.parametrize("campos", NO_COMPITEN)
+def test_lo_que_no_cuenta_en_el_ranking_no_cuenta_aqui(campos):
+    """444 M€ de un acuerdo marco hacían de una UTE la cuarta adjudicataria de 2026."""
+    _sembrar(_ENERO, _INDIVIDUAL)
+    sembrar({"id_externo": "UTE-FUERA", **campos})
+    sembrar_adjudicaciones(
+        {
+            "licitacion_id": "UTE-FUERA",
+            "nombre": _UTE,
+            "importe_adjudicado": 444e6,
+            "fecha_adjudicacion": "2025-03-01",
+        }
+    )
+
+    res = get_utes(UTEFilters())
+
+    assert (res.kpis.total_ute, res.kpis.importe_ute) == (1, 1000.0)
+    assert [(m.count, m.importe) for m in res.top_miembros] == [(1, 1000.0)]
+    assert [e.period for e in res.evolucion] == ["2025-01"]
+    assert [par.importe for par in res.socios_frecuentes] == [1000.0]
+    ranking = {c.nombre: c.importe for c in get_competitors(CompetitorFilters()).competitors}
+    assert ranking[_UTE] == res.kpis.importe_ute
+
+
+def test_una_ute_con_dos_nif_en_un_contrato_suma_una_vez():
+    sembrar({"id_externo": "UTE-DOS"})
+    fila = {"licitacion_id": "UTE-DOS", "nombre": _UTE, "importe_adjudicado": 1000.0}
+    sembrar_adjudicaciones({**fila, "nif": "U30000012"}, {**fila, "nif": "U-30000012"})
+    resolve_all_unlinked()
+
+    res = get_utes(UTEFilters())
+
+    assert (res.kpis.total_ute, res.kpis.importe_ute) == (1, 1000.0)
 
 
 @pytest.mark.parametrize(

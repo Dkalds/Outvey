@@ -8,11 +8,11 @@ import type { ReactNode } from "react";
 import { PanelEmpty, PanelError, PanelLoading } from "@/components/console/panel";
 import { EnlaceFicha } from "@/components/ficha/enlace-ficha";
 import { Badge } from "@/components/ui/badge";
+import { drillDownIds } from "@/lib/empresas";
 import { nombreCortoOrgano } from "@/lib/organo";
 import { esMarco, ETIQUETA_SISTEMA } from "@/lib/sistema-contratacion";
 import { cn, formatCompactCurrency } from "@/lib/utils";
 
-import { drillDownIds } from "../../_hooks/competidores-tabla";
 import type { Competencia } from "../../_hooks/use-competencia";
 import { TOPE_VENCIMIENTOS, useVencimientos, type Vencimiento } from "../../_hooks/use-vencimientos";
 import { fraseUltimoMes, fraseVencen } from "../../_lib/mercado";

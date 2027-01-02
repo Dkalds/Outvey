@@ -199,10 +199,12 @@ class Rival(BaseModel):
 
     nombre: str
     #: Para enlazar su dossier; ``None`` si el maestro no la resolvió. La clave
-    #: de competidor con la que se agrupa (``db.sql_fragments.empresa_key_sql``)
+    #: de competidor con la que se agrupa (``db.sql_fragments.competidor_sql``)
     #: no se publica: sin ``empresa_id`` es el NIF, y el de un autónomo es un
     #: dato personal.
     empresa_id: int | None = None
+    #: Todas sus sociedades, si es un grupo: de ellas es la cifra.
+    empresa_ids: list[int] = Field(default_factory=list)
     expedientes: int = Field(ge=1)
     importe_adjudicado: float = Field(ge=0)
     #: Sobre el importe adjudicado del segmento, 0-100.
@@ -436,7 +438,7 @@ def construir_rivales(
     items: list[Rival] = []
     for fila in filas:
         empresa_id = fila.get("empresa_id")
-        if identidad.reconoce(nifs=fila.get("nifs") or [], empresa_ids=[empresa_id]):
+        if identidad.reconoce(nifs=fila.get("nifs") or [], empresa_ids=fila["empresa_ids"]):
             continue
         expedientes = int(fila.get("expedientes") or 0)
         if expedientes <= 0:
@@ -448,6 +450,7 @@ def construir_rivales(
             Rival(
                 nombre=str(fila.get("nombre") or fila["clave"]),
                 empresa_id=int(empresa_id) if empresa_id is not None else None,
+                empresa_ids=fila["empresa_ids"],
                 expedientes=expedientes,
                 importe_adjudicado=importe,
                 cuota_pct=_cuota(importe, importe_total),
@@ -554,7 +557,7 @@ def _calcular_segmentos(*, ahora: datetime | None = None) -> dict[str, repo.Segm
 #: la ficha recorría el segmento tres veces (1,4 s de media y hasta 12 s en
 #: producción, 2026-12-25). Lo del órgano y la parte propia siguen en vivo.
 SEGMENTOS = PrecalculoPorDimension(
-    "ce_segmento_v3", TypeAdapter(repo.SegmentoGrande), _calcular_segmentos
+    "ce_segmento_v4", TypeAdapter(repo.SegmentoGrande), _calcular_segmentos
 )
 
 

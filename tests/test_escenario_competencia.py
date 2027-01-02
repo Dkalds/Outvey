@@ -77,6 +77,34 @@ def test_cu18_del_ranking_al_perfil_del_rival_y_a_vigilarlo(client, api_db):
     assert sesion.get(f"{vigiladas}/movimientos").json()["empresas"] == []
 
 
+def test_cu18_una_sociedad_abierta_desde_el_directorio_tiene_el_puesto_de_su_grupo(client, api_db):
+    """CU-18 — sus cifras son las mismas en los dos sitios; el puesto, el de Indra entera."""
+    for lic_id, empresa, nif, adjudicado in (
+        ("GRU-1", "Indra Sistemas SA", "A28599033", 350e3),
+        ("GRU-2", "Indra Soluciones TI SLU", "B88018098", 250e3),
+        ("GRU-3", "Rival SA", "A22222222", 500e3),
+    ):
+        insert_contract(db_mod, lic_id, empresa, nif=nif, adjudicado=adjudicado)
+    # Lo retirado del radar por ser de otro sector no cuenta en ninguno.
+    fuera = {"nif": "A28599033", "analysis_universe": "cpv_otro_sector"}
+    insert_contract(db_mod, "GRU-4", "Indra Sistemas SA", adjudicado=900e3, **fuera)
+    resolve(db_mod)
+    sesion = abrir_sesion("grupo-directorio@example.com", client)
+
+    (fila,) = exigir(sesion.get("/empresas", params={"q": "A28599033"}))["items"]
+    ficha = exigir(sesion.get(f"/competitive/empresas/{fila['empresa_id']}/perfil"))
+    assert (ficha["empresa"]["nombre"], ficha["empresa"]["grupo"]) == ("Indra Sistemas SA", "Indra")
+    totales = ficha["totales"]
+    assert (fila["n_adjudicaciones"], fila["importe_total"]) == (1, 350_000)
+    assert (totales["contratos"], totales["importe_total"]) == (1, 350_000)
+    assert ficha["posicion_mercado"] == {
+        "rank": 1,
+        "empresas": 2,
+        "cuota_pct": 31.82,
+        "importe_segmento": 1_100_000,
+    }
+
+
 def test_cu18_cualquiera_del_equipo_sabe_cual_es_su_empresa(client, api_db):
     """CU-18 — declarar el NIF señala la propia entre las que ganan, también a quien solo lee."""
     insert_contract(db_mod, "MIA-1", "Empresa de Pruebas SL", nif="B12345674")

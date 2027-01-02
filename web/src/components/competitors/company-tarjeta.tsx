@@ -69,6 +69,9 @@ function EnCorto({ profile, alcance }: { profile: CompanyProfileData; alcance: A
   const conOfertas = totales.ofertas_medias != null && totales.cobertura_ofertas_pct >= COBERTURA_MINIMA;
   const comparables = totales.comparables;
   const tecnologias = profile.por_tecnologia ?? [];
+  // El puesto es el de su grupo, y las cifras de debajo, las suyas.
+  const { grupo, nombre } = profile.empresa;
+  const quien = grupo && grupo !== nombre ? `${grupo}, n.º` : "N.º";
 
   return (
     <>
@@ -78,7 +81,9 @@ function EnCorto({ profile, alcance }: { profile: CompanyProfileData; alcance: A
       <p className="text-tf-body text-muted-foreground tf-tnum mb-2.5">
         {/* Sin «de N»: `mercado.empresas` cuenta aparte las identidades sin fusionar de los
             demás, y Competidores, que las junta, da otro total. */}
-        {mercado.rank ? `N.º ${formatNumber(mercado.rank)} por importe` : "Sin posición calculable"}
+        {mercado.rank
+          ? `${quien} ${formatNumber(mercado.rank)} por importe, sin acuerdos marco`
+          : "Sin posición calculable"}
       </p>
       {/* Debajo del mapa sobra ancho: en dos columnas, cada nota queda cerca de su cifra. */}
       <dl className="gap-x-10 md:max-xl:grid md:max-xl:grid-cols-2">

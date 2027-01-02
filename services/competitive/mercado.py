@@ -47,7 +47,7 @@ SEGMENTACIONES_HHI = ("cpv", "ccaa", "organo", "tecnologia")
 MIN_CONTRATOS_HHI = 5
 
 HHI = PrecalculoPorDimension(
-    "cm_hhi_v2",
+    "cm_hhi_v3",
     TypeAdapter(list[mercado_repo.FilaHhi]),
     lambda: {
         corte: mercado_repo.concentracion_hhi(segment_by=corte, min_contratos=MIN_CONTRATOS_HHI)
@@ -118,13 +118,16 @@ def metric_scope(
         computed_at=datetime.now(UTC).isoformat(),
         caveat=(
             "Solo cuenta las adjudicaciones de las fuentes que seguimos, "
-            "no todo el mercado español."
+            "no todo el mercado español. Las sociedades de un grupo suman juntas y el techo "
+            "de un acuerdo marco no cuenta; sus contratos basados, sí. No es la base del "
+            "ranking de Competencia, que suma también lo que solo publica la plataforma "
+            "catalana (PSCP): las dos cuotas de una empresa no coinciden."
         ),
     )
 
 
 #: El alcance sin filtros, que acompaña a los HHI guardados.
-SCOPE_GLOBAL = Precalculo("cm_scope_v2", TypeAdapter(MetricScope), metric_scope)
+SCOPE_GLOBAL = Precalculo("cm_scope_v3", TypeAdapter(MetricScope), metric_scope)
 
 
 def _fecha_adjudicacion_plausible(row: mercado_repo.Fila) -> date | None:
@@ -386,6 +389,7 @@ class _MetricasPerfil:
     """Agregaciones derivadas de la actividad filtrada del competidor."""
 
     totales: dict[str, object]
+    importe_total: float
     concentracion: _Concentracion
     por_cpv: list[_Desglose]
     por_ccaa: list[_Desglose]
@@ -402,8 +406,8 @@ ORGANOS_DEL_PERFIL = 60
 #: Lo adjudicado a cada empresa en el mercado entero: con ello, la posición de
 #: cualquier competidor sale sin volver a recorrerlo.
 IMPORTE_POR_EMPRESA = Precalculo(
-    "cm_importe_empresas_v2",
-    TypeAdapter(dict[int, float]),
+    "cm_importe_empresas_v3",
+    TypeAdapter(dict[int, mercado_repo.ImporteDeEmpresa]),
     lambda: mercado_repo.importe_por_empresa(
         mercado_repo.alcance_sql(universo="technology_observed")
     ),
@@ -411,28 +415,30 @@ IMPORTE_POR_EMPRESA = Precalculo(
 
 
 def _posicion(
-    group_ids: list[int], importes: Mapping[int, float]
+    group_ids: list[int], importes: Mapping[int, mercado_repo.ImporteDeEmpresa]
 ) -> list[mercado_repo.Fila] | None:
     """La fila ``posicion`` del dossier, a partir de los importes ya sumados.
 
-    Como en la consulta en vivo: las identidades del grupo cuentan como un solo
-    competidor y un empate comparte puesto. ``None`` si alguna no está: puede no
-    tener adjudicaciones o ser posterior a la última ingesta, y solo la consulta
-    lo sabe. Lo enlazado desde entonces a una que sí está tarda un ciclo en verse.
+    Como en la consulta en vivo: todos suman por grupo, también el de las identidades
+    pedidas, que cuentan como un solo competidor; un empate comparte puesto. ``None`` si
+    alguna no está: puede no tener adjudicaciones o ser posterior a la última
+    ingesta, y solo la consulta lo sabe. Lo enlazado desde entonces a una que sí
+    está tarda un ciclo en verse.
     """
-    propias = [importes[i] for i in group_ids if i in importes]
-    if len(propias) < len(group_ids):
+    if any(i not in importes for i in group_ids):
         return None
-    propio = sum(propias)
-    del_grupo = set(group_ids)
-    resto = [importe for i, importe in importes.items() if i not in del_grupo]
-    total = propio + sum(resto)
+    por_competidor: dict[str, float] = defaultdict(float)
+    for suyo in importes.values():
+        por_competidor[suyo.competidor] += suyo.importe - suyo.repetido
+    total = sum(por_competidor.values())
+    # shortcut: dos fichas sin grupo pedidas juntas (mismo nombre, otro NIF) que firmen el mismo
+    # contrato lo suman dos veces aquí y una en la consulta; si se ven, se unen en el maestro.
+    propio = sum(por_competidor.pop(quien) for quien in {importes[i].competidor for i in group_ids})
     return [
         {
-            "rank": 1 + sum(importe > propio for importe in resto),
-            "empresas": 1 + len(resto),
+            "rank": 1 + sum(importe > propio for importe in por_competidor.values()),
+            "empresas": 1 + len(por_competidor),
             "importe_segmento": total,
-            "cuota_pct": propio * 100.0 / total if total else None,
         }
     ]
 
@@ -523,8 +529,13 @@ def _resolver_identidad_empresa(
         # Agregado: NIF solo se muestra si todas las identidades comparten el
         # mismo; es_ute/grupo se toman de cualquiera de las identidades que lo tenga.
         distinct_nifs = {row["nif_canonico"] for row in identity_rows if row.get("nif_canonico")}
+        # Si todas son del mismo grupo, las cifras son del grupo y el nombre también:
+        # el de una sola sociedad le atribuiría lo que ganan las demás.
+        grupos = {row.get("grupo") for row in identity_rows}
+        nombre_del_grupo = next(iter(grupos)) if len(grupos) == 1 else None
         identity = {
             **identity,
+            "nombre_canonico": nombre_del_grupo or identity.get("nombre_canonico"),
             "nif_canonico": next(iter(distinct_nifs)) if len(distinct_nifs) == 1 else None,
             "es_ute": any(bool(row.get("es_ute")) for row in identity_rows),
             "grupo": next((row.get("grupo") for row in identity_rows if row.get("grupo")), None),
@@ -653,6 +664,7 @@ def _agregar_metricas_perfil(
     }
     return _MetricasPerfil(
         totales=totales,
+        importe_total=total_amount,
         concentracion=concentration,
         por_cpv=cpv_rows,
         por_ccaa=ccaa_rows,
@@ -736,6 +748,7 @@ def _construir_dossier_empresa(
     """Ensambla el diccionario del dossier competitivo a partir de filas y métricas."""
     history = filas.historia[0]
     position = filas.posicion[0] if filas.posicion else {}
+    importe_segmento = float(position.get("importe_segmento") or 0)
     comparison = _comparison_window(
         filas.base,
         fecha_desde=fecha_desde,
@@ -772,12 +785,14 @@ def _construir_dossier_empresa(
         "posicion_mercado": {
             "rank": int(position["rank"]) if position.get("rank") is not None else None,
             "empresas": int(position.get("empresas") or 0),
+            # El puesto es del grupo; la cuota, de lo que suma la ficha. Con tope: el
+            # mercado guardado puede ir una ingesta por detrás de sus contratos.
             "cuota_pct": (
-                round(float(position["cuota_pct"]), 2)
-                if position.get("cuota_pct") is not None
+                round(min(100.0, metricas.importe_total * 100.0 / importe_segmento), 2)
+                if importe_segmento
                 else None
             ),
-            "importe_segmento": float(position.get("importe_segmento") or 0),
+            "importe_segmento": importe_segmento,
         },
         "comparacion": comparison,
         "concentracion_clientes": metricas.concentracion,

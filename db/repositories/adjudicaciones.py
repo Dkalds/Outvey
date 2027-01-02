@@ -10,19 +10,22 @@ from typing import TYPE_CHECKING, Any, TypedDict
 from db.database import connect_read
 from db.repositories.aggregates import LicitacionesFilters, where_de_organo
 from db.repositories.base import count_where, csv_values, rows_to_dicts, typed_rows
+from db.repositories.competitor_identity import con_todo_su_grupo
 from db.sql_fragments import (
+    ADJUDICACION_QUE_COMPITE_SQL,
     PRESUPUESTO_DE_LA_BAJA_SQL,
+    UNA_VEZ_POR_COMPETIDOR_SQL,
     dias_hasta_adjudicar_sql,
     en_prorroga_sql,
     escape_like,
     exclude_duplicados_sql,
     exclude_ted_pendiente_sql,
-    excluir_contratos_menores_sql,
     fecha_fin_sql,
     fecha_sql,
     instante_sql,
     iso_guard,
     organo_normalizado_sql,
+    sin_techos_de_marco_sql,
     tecnologia_en_csv_sql,
     universo_competencia_sql,
 )
@@ -111,10 +114,11 @@ class NombreConteoImporteRow(TypedDict):
 
 
 class NombreImporteRow(TypedDict):
-    """``{nombre, empresa_id, importe}``: ranking de adjudicatarios por importe."""
+    """``{nombre, empresa_id, empresa_ids, importe}``: ranking de adjudicatarios por importe."""
 
     nombre: str
     empresa_id: int | None
+    empresa_ids: list[int]
     importe: float
 
 
@@ -210,10 +214,14 @@ _EMPRESA_KEY_SQL = (
     "COALESCE(CASE WHEN trim(e.nombre_canonico) != '' THEN e.nombre_canonico END, a.nombre)"
 )
 
+# Quién sale en un ranking: el grupo de esa empresa, si tiene (`competidor_sql`).
+_COMPETIDOR_SQL = f"COALESCE(g.nombre, {_EMPRESA_KEY_SQL})"
+
 _GRAPH_FROM = (
     "FROM adjudicaciones a "
     "LEFT JOIN licitaciones l ON l.id_externo = a.licitacion_id "
     "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
+    "LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id "
 )
 
 
@@ -232,15 +240,16 @@ def _adj_filter_conditions(
     KPIs, en el ranking y en la serie mensual. Sembrarla aquí en vez de repetirla
     en cada query hace imposible olvidarla al añadir la quinta.
 
-    Los contratos menores también quedan fuera, por la misma razón que en
-    :meth:`AdjudicacionRepository.load_for_competitors`.
+    También queda fuera lo que no cuenta en el ranking
+    (:meth:`AdjudicacionRepository.load_for_competitors`): una UTE tiene que sumar lo
+    mismo aquí, allí y en su ficha.
 
     Ningún fragmento sembrado lleva placeholders (son constantes), así que no
     desalinean ``params`` con los ``%s`` de los filtros que vienen detrás.
     """
     conditions: list[str] = [
         exclude_duplicados_sql("a.licitacion_id"),
-        excluir_contratos_menores_sql("a.licitacion_id"),
+        ADJUDICACION_QUE_COMPITE_SQL,
     ]
     params: list[object] = []
     if ccaa_filter:
@@ -329,7 +338,7 @@ class AdjudicacionRepository:
 
     # ── Columnas usadas por services/analytics/competitors.py ────────────
     _COMPETITOR_COLS = (
-        "a.licitacion_id, a.nombre, a.nif, a.empresa_id, a.es_pyme, "
+        "a.licitacion_id, a.lote_id, a.nombre, a.nif, a.empresa_id, a.es_pyme, "
         "a.importe_adjudicado, a.fecha_adjudicacion, l.ccaa, a.n_ofertas_recibidas, "
         "l.organo_contratacion, l.tecnologia, l.estado, l.importe AS importe_licitacion, "
         # `cpv` y `titulo` los necesita el ranking de socios (F3.3) para acotar
@@ -604,8 +613,8 @@ class AdjudicacionRepository:
     ) -> list[NombreConteoImporteRow]:
         """``[{nombre, count, importe}]`` de un órgano, por número de adjudicaciones.
 
-        ``nombre`` aplica la identidad maestro-canónico-o-raw (la misma que los
-        grafos órgano↔empresa). Una adjudicación sin nombre no forma grupo, como
+        ``nombre`` es quien compite (:data:`_COMPETIDOR_SQL`) y los techos de marco no
+        cuentan, como en Competencia. Una adjudicación sin nombre no forma grupo, como
         en el ``groupby`` de pandas que sustituye. ``importe`` es la suma de lo
         adjudicado ignorando nulos (``0`` si todos lo son). A igualdad de
         adjudicaciones se desempata por nombre: dos lecturas seguidas no pueden
@@ -615,9 +624,9 @@ class AdjudicacionRepository:
         sql = (
             "SELECT nombre, COUNT(*) AS count, COALESCE(SUM(importe_adjudicado), 0) AS importe "
             "FROM ("
-            f"  SELECT {_EMPRESA_KEY_SQL} AS nombre, a.importe_adjudicado "
+            f"  SELECT {_COMPETIDOR_SQL} AS nombre, a.importe_adjudicado "
             f"  {_GRAPH_FROM}"
-            f"  WHERE {where}"
+            f"  WHERE {where} AND {sin_techos_de_marco_sql()} AND {UNA_VEZ_POR_COMPETIDOR_SQL}"
             ") t "
             "WHERE nombre IS NOT NULL "
             "GROUP BY nombre "
@@ -633,18 +642,23 @@ class AdjudicacionRepository:
     def mayores_adjudicatarios_por_organo(
         self, organo: str, filters: LicitacionesFilters | None = None, *, limit: int = 5
     ) -> list[NombreImporteRow]:
-        """``[{nombre, empresa_id, importe}]`` de un órgano, por importe adjudicado.
+        """``[{nombre, empresa_id, empresa_ids, importe}]`` de un órgano, por importe adjudicado.
 
-        No sale de reordenar :meth:`top_adjudicatarios_por_organo`: ese corta por número
-        de contratos, y deja fuera a quien ganó uno solo y el mayor de todos.
+        De un grupo, ``empresa_id`` es la sociedad que más gana aquí. No sale de reordenar
+        :meth:`top_adjudicatarios_por_organo`: ese corta por número de contratos, y deja
+        fuera a quien ganó uno solo y el mayor de todos.
         """
         where, params = where_de_organo(organo, filters or LicitacionesFilters(), alias="l")
         sql = (
-            "SELECT nombre, MIN(empresa_id) AS empresa_id, SUM(importe_adjudicado) AS importe "
+            "SELECT nombre, mode() WITHIN GROUP (ORDER BY empresa_id) AS empresa_id, "
+            "       COALESCE(array_agg(DISTINCT empresa_id) FILTER (WHERE empresa_id IS NOT NULL), "
+            "                '{}') AS empresa_ids, "
+            "       SUM(importe) AS importe "
             "FROM ("
-            f"  SELECT {_EMPRESA_KEY_SQL} AS nombre, a.empresa_id, a.importe_adjudicado "
+            f"  SELECT {_COMPETIDOR_SQL} AS nombre, a.empresa_id, "
+            f"         CASE WHEN {UNA_VEZ_POR_COMPETIDOR_SQL} THEN a.importe_adjudicado END AS importe "
             f"  {_GRAPH_FROM}"
-            f"  WHERE {where} AND a.importe_adjudicado > 0"
+            f"  WHERE {where} AND a.importe_adjudicado > 0 AND {sin_techos_de_marco_sql()}"
             ") t "
             "WHERE nombre IS NOT NULL "
             "GROUP BY nombre "
@@ -652,7 +666,12 @@ class AdjudicacionRepository:
             "LIMIT %s"
         )
         with connect_read() as c:
-            return typed_rows(NombreImporteRow, rows_to_dicts(c.execute(sql, [*params, limit])))
+            filas = typed_rows(NombreImporteRow, rows_to_dicts(c.execute(sql, [*params, limit])))
+        for fila, ids in zip(
+            filas, con_todo_su_grupo([f["empresa_ids"] for f in filas]), strict=True
+        ):
+            fila["empresa_ids"] = ids
+        return filas
 
     def lead_time_mediano_por_organo(
         self, organo: str, filters: LicitacionesFilters | None = None

@@ -1,10 +1,10 @@
 /** Lo que el resumen y la comparación dicen de una empresa, sin React. */
 
 import type { Schemas } from "@/lib/api-types";
+import { hrefEmpresa } from "@/lib/empresas";
 import { esMarco } from "@/lib/sistema-contratacion";
 import { formatCompactCurrency, formatNumber, formatPercent } from "@/lib/utils";
 
-import { drillDownIds } from "../_hooks/competidores-tabla";
 import type { Competitor, CompetitorsData, HeatmapEntry } from "../_hooks/competidores-types";
 import { TOPE_VENCIMIENTOS, type Vencimiento } from "../_hooks/use-vencimientos";
 import { MINIMO_COMPARABLES } from "./preguntas";
@@ -26,14 +26,7 @@ export function hrefAnalisis(
   empresa: Competitor,
   { enfoque, periodo }: { enfoque?: string | null; periodo?: ClaveTramo | null } = {},
 ): string | null {
-  const ids = drillDownIds(empresa);
-  if (!ids.length) return null;
-  const params = new URLSearchParams();
-  if (ids.length > 1) params.set("ids", ids.join(","));
-  if (enfoque) params.set("enfoque", enfoque);
-  if (periodo) params.set("periodo", periodo);
-  const query = params.toString();
-  return `/competencia/empresa/${ids[0]}${query ? `?${query}` : ""}`;
+  return hrefEmpresa(empresa, { enfoque, periodo });
 }
 
 /** De vuelta a Competidores, con la tecnología y el periodo que se miraban si allí se ofrecen. */

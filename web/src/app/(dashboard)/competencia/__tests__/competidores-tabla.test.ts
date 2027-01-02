@@ -1,7 +1,9 @@
-/** `_hooks/competidores-tabla.ts`: qué encuentra la búsqueda y qué identidades agrega el perfil. */
+/** Qué encuentra la búsqueda de competidores y qué identidades agrega el perfil. */
 import { describe, it, expect } from "vitest";
 
-import { drillDownIds, filterBySearch } from "../_hooks/competidores-tabla";
+import { drillDownIds } from "@/lib/empresas";
+
+import { filterBySearch } from "../_hooks/competidores-tabla";
 
 import { ACME, BETA, competitor } from "./competidores-fixtures";
 

@@ -72,7 +72,7 @@ def test_compute_all_kpis_cuenta_lo_que_hay() -> None:
             filas = compute_all_kpis(c)
         assert {
             "ov_kpis",
-            "ov_adj_indicadores",
+            "ov_adj_indicadores_v2",
             "ov_tasa_anulacion",
             "ov_importe_p75",
             "ov_total_activas",
@@ -113,7 +113,7 @@ def test_una_fecha_que_no_existe_no_deja_al_precalculo_sin_escribir() -> None:
     run_kpi_precompute()
 
     guardado = get_all_latest()
-    assert guardado["ov_adj_indicadores"]["lead_time_medio"] == 20
+    assert guardado["ov_adj_indicadores_v2"]["lead_time_medio"] == 20
     assert "lt_organos" in guardado
 
 

@@ -375,6 +375,7 @@ def test_get_competitors_sin_graficos_no_los_calcula_y_conserva_la_tabla(
     monkeypatch.setattr(
         comp, "_sql_identity_keys", lambda df, *_: [f"id:{i}" for i in df["_empresa_id_key"]]
     )
+    monkeypatch.setattr(comp, "con_todo_su_grupo", lambda competidores: competidores)
 
     con_graficos = comp.get_competitors(comp.CompetitorFilters(), incluir_graficos=True)
     assert len(con_graficos.competitors) == 2

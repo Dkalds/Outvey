@@ -29,15 +29,19 @@ function contar(n: number, singular: string, plural: string): string {
 
 function ValorResumen({ resumen }: { resumen: Resumen }) {
   if (resumen.expedientes === 0) return <>Ninguna adjudicación</>;
+  const detalle = [
+    // Un acuerdo marco cuenta como ganado y no tiene importe adjudicado.
+    resumen.importe > 0 ? `${formatCurrency(resumen.importe)} adjudicados` : null,
+    resumen.baja_mediana_pct != null
+      ? `baja mediana ${formatPercent(resumen.baja_mediana_pct)} en ${contar(resumen.bajas_n, "adjudicación", "adjudicaciones")}`
+      : null,
+  ].filter(Boolean);
   return (
     <>
       <span className="tf-tnum">{contar(resumen.expedientes, "ganada", "ganadas")}</span>
-      <span className="text-muted-foreground text-tf-meta block font-normal">
-        {formatCurrency(resumen.importe)} adjudicados
-        {resumen.baja_mediana_pct != null
-          ? ` · baja mediana ${formatPercent(resumen.baja_mediana_pct)} en ${contar(resumen.bajas_n, "adjudicación", "adjudicaciones")}`
-          : null}
-      </span>
+      {detalle.length > 0 ? (
+        <span className="text-muted-foreground text-tf-meta block font-normal">{detalle.join(" · ")}</span>
+      ) : null}
     </>
   );
 }

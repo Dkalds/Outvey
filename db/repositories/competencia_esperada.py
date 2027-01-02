@@ -34,6 +34,7 @@ from typing import Any, Literal, TypedDict, cast
 
 from db.database import connect, connect_read
 from db.repositories.base import rows_to_dicts, typed_rows
+from db.repositories.competitor_identity import con_todo_su_grupo
 from db.sql_fragments import (
     BAJA_PCT_SQL,
     BASE_COMPARABLE_SQL,
@@ -41,13 +42,15 @@ from db.sql_fragments import (
     PUJA_CON_PRESUPUESTO_SQL,
     SIN_IVA_CONOCIDO_SQL,
     TOLERANCIA_SOBRECOSTE,
+    UNA_VEZ_POR_COMPETIDOR_SQL,
     VALID_PAIR_LOTE,
+    competidor_sql,
     con_concurrencia_sql,
     cpv4_rango_sql,
-    empresa_key_sql,
     exclude_duplicados_sql,
     iso_guard,
     organo_normalizado_sql,
+    sin_techos_de_marco_sql,
     technology_observed_sql,
 )
 
@@ -413,6 +416,7 @@ class RivalSegmento(TypedDict):
 
     clave: str
     empresa_id: int | None
+    empresa_ids: list[int]
     nifs: list[str]
     nombre: str | None
     expedientes: int
@@ -446,9 +450,10 @@ _OFERTA_MINIMA_VALIDA = (
 # (`rivales_del_segmento`) y el de todos los grandes a la vez
 # (`segmentos_grandes`): las cifras tienen que ser las mismas.
 _COLUMNAS_FILA = (
-    f"{empresa_key_sql('a')} AS clave, a.empresa_id, a.nif, a.nombre, "
-    "NULLIF(btrim(e.nombre_canonico), '') AS nombre_canonico, "
-    "a.licitacion_id, a.importe_adjudicado, a.fecha_adjudicacion, "
+    f"{competidor_sql()} AS clave, a.empresa_id, a.nif, a.nombre, "
+    "COALESCE(g.nombre, NULLIF(btrim(e.nombre_canonico), '')) AS nombre_canonico, "
+    "a.licitacion_id, a.lote_id, a.importe_adjudicado, a.fecha_adjudicacion, "
+    f"CASE WHEN {UNA_VEZ_POR_COMPETIDOR_SQL} THEN a.importe_adjudicado END AS importe, "
     f"CASE WHEN {VALID_PAIR_LOTE} AND {SIN_IVA_CONOCIDO_SQL} THEN {BAJA_PCT_SQL} END AS baja_pct, "
     f"CASE WHEN {_OFERTA_MINIMA_VALIDA} AND {SIN_IVA_CONOCIDO_SQL} THEN {_BAJA_MINIMA} END "
     "AS baja_minima_pct"
@@ -457,11 +462,12 @@ _TABLAS_FILA = (
     "adjudicaciones a "
     "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
     "LEFT JOIN lotes lo ON lo.id = a.lote_id "
-    "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id"
+    "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
+    "LEFT JOIN grupos_empresariales g ON g.grupo_id = e.grupo_id"
 )
 _MEDIDAS_TOTAL = (
     "COUNT(DISTINCT licitacion_id) AS total_expedientes, "
-    "COALESCE(SUM(importe_adjudicado), 0) AS importe_total, "
+    "COALESCE(SUM(importe), 0) AS importe_total, "
     "percentile_cont(0.5) WITHIN GROUP (ORDER BY baja_pct) AS total_baja_mediana_pct, "
     "COUNT(baja_pct) AS total_bajas_n, "
     "percentile_cont(0.5) WITHIN GROUP (ORDER BY baja_minima_pct) "
@@ -469,20 +475,22 @@ _MEDIDAS_TOTAL = (
     "COUNT(baja_minima_pct) AS ofertas_minimas_n"
 )
 _MEDIDAS_RIVAL = (
-    "clave, MIN(empresa_id) AS empresa_id, "
+    # De un grupo, la sociedad que más gana aquí. Las demás las pone `_completar_grupos`.
+    "clave, mode() WITHIN GROUP (ORDER BY empresa_id) AS empresa_id, "
+    "array_agg(DISTINCT empresa_id) FILTER (WHERE empresa_id IS NOT NULL) AS empresa_ids, "
     "array_agg(DISTINCT nif) FILTER (WHERE nif IS NOT NULL) AS nifs, "
     "COALESCE(MAX(nombre_canonico), "
     "         (array_agg(nombre ORDER BY fecha_adjudicacion DESC NULLS LAST, nombre))[1]) "
     "AS nombre, "
     "COUNT(DISTINCT licitacion_id) AS expedientes, "
-    "COALESCE(SUM(importe_adjudicado), 0) AS importe, "
+    "COALESCE(SUM(importe), 0) AS importe, "
     "percentile_cont(0.5) WITHIN GROUP (ORDER BY baja_pct) AS baja_mediana_pct, "
     "COUNT(baja_pct) AS bajas_n, "
     "MAX(fecha_adjudicacion) AS ultima_adjudicacion"
 )
 _ORDEN_RIVALES = "importe DESC, expedientes DESC, clave"
 _COLUMNAS_RIVAL = (
-    "r.clave, r.empresa_id, r.nifs, r.nombre, r.expedientes, r.importe, "
+    "r.clave, r.empresa_id, r.empresa_ids, r.nifs, r.nombre, r.expedientes, r.importe, "
     "r.baja_mediana_pct, r.bajas_n, r.ultima_adjudicacion"
 )
 
@@ -502,6 +510,7 @@ def _rival_de_fila(fila: dict[str, Any]) -> RivalSegmento:
     return RivalSegmento(
         clave=str(fila["clave"]),
         empresa_id=fila["empresa_id"],
+        empresa_ids=list(fila["empresa_ids"] or []),
         nifs=list(fila["nifs"] or []),
         nombre=fila["nombre"],
         expedientes=int(fila["expedientes"] or 0),
@@ -510,6 +519,13 @@ def _rival_de_fila(fila: dict[str, Any]) -> RivalSegmento:
         bajas_n=int(fila["bajas_n"] or 0),
         ultima_adjudicacion=fila["ultima_adjudicacion"],
     )
+
+
+def _completar_grupos(rivales: list[RivalSegmento]) -> None:
+    """Pone en ``empresa_ids`` todas las sociedades de cada uno, no solo las que ganaron aquí."""
+    ids = con_todo_su_grupo([rival["empresa_ids"] for rival in rivales])
+    for rival, del_grupo in zip(rivales, ids, strict=True):
+        rival["empresa_ids"] = del_grupo
 
 
 def rivales_del_segmento(
@@ -534,9 +550,9 @@ def rivales_del_segmento(
       los que se presentó (para reconocer a la propia organización; no salen de
       ``services/``).
 
-    La identidad de empresa es :func:`empresa_key_sql`, la misma del HHI y de
-    «Contra mí»: dos definiciones de «quién es este competidor» darían dos
-    respuestas a la misma pregunta. La parte propia se calcula aquí, sobre el
+    La identidad es :func:`competidor_sql`, la misma del HHI y de la cuota: dos
+    definiciones de «quién es este competidor» darían dos respuestas a la misma
+    pregunta. Los techos de marco no cuentan. La parte propia se calcula aquí, sobre el
     nivel entero, y no con los rivales devueltos: la organización puede no
     estar entre los ``limite`` primeros y su cuota seguiría existiendo.
 
@@ -547,7 +563,7 @@ def rivales_del_segmento(
     """
     estrecha, params_nivel = _predicado_nivel(segmento, nivel)
     condiciones, params_base = _base_adjudicaciones(segmento, excluir=excluir, desde_iso=desde_iso)
-    condiciones.append(estrecha)
+    condiciones += [estrecha, sin_techos_de_marco_sql()]
     propia = f"(a.empresa_id = ANY(%s) OR {_NIF_NORMALIZADO} = ANY(%s))"
     # Solo fragmentos constantes de `db.sql_fragments` y predicados de este
     # módulo; todo valor viaja como parámetro.
@@ -558,7 +574,9 @@ def rivales_del_segmento(
         "), total AS ("
         f"  SELECT {_MEDIDAS_TOTAL}, "
         "         COUNT(DISTINCT licitacion_id) FILTER (WHERE es_propia) AS propia_expedientes, "
-        "         COALESCE(SUM(importe_adjudicado) FILTER (WHERE es_propia), 0) "
+        # Con `importe` faltaría lo que la organización ganó con otra sociedad de su grupo.
+        "         (SELECT COALESCE(SUM(importe_adjudicado), 0) FROM (SELECT DISTINCT "
+        "            licitacion_id, lote_id, importe_adjudicado FROM filas WHERE es_propia) p) "
         "           AS propia_importe "
         "  FROM filas"
         "), rivales AS ("
@@ -581,9 +599,10 @@ def rivales_del_segmento(
     ]
     with connect_read() as c:
         filas = rows_to_dicts(c.execute(sql, params))
+    rivales = [_rival_de_fila(fila) for fila in filas if fila["clave"] is not None]
+    _completar_grupos(rivales)
     return DatosRivales(
-        total={**_total_de_fila(filas[0]), **_propia_de_fila(filas[0])},
-        rivales=[_rival_de_fila(fila) for fila in filas if fila["clave"] is not None],
+        total={**_total_de_fila(filas[0]), **_propia_de_fila(filas[0])}, rivales=rivales
     )
 
 
@@ -613,14 +632,16 @@ def propia_del_segmento(
     condiciones, params = _base_adjudicaciones(segmento, excluir=excluir, desde_iso=desde_iso)
     condiciones += [
         estrecha,
+        sin_techos_de_marco_sql(),
         "(a.empresa_id = ANY(%s) OR a.nif = ANY(%s))",
     ]
     # Fragmentos constantes y predicados de este módulo; valores como parámetros.
     sql = (
-        "SELECT COUNT(DISTINCT a.licitacion_id) AS propia_expedientes, "
-        "       COALESCE(SUM(a.importe_adjudicado), 0) AS propia_importe "
+        "SELECT COUNT(DISTINCT licitacion_id) AS propia_expedientes, "
+        "       COALESCE(SUM(importe_adjudicado), 0) AS propia_importe "
+        "FROM (SELECT DISTINCT a.licitacion_id, a.lote_id, a.importe_adjudicado "
         "FROM adjudicaciones a JOIN licitaciones l ON l.id_externo = a.licitacion_id "
-        f"WHERE {' AND '.join(condiciones)}"
+        f"WHERE {' AND '.join(condiciones)}) p"
     )
     with connect_read() as c:
         filas = rows_to_dicts(
@@ -668,7 +689,7 @@ def segmentos_grandes(
     rivales_sql = (
         "WITH filas AS MATERIALIZED ("
         f"  SELECT {cpv4} AS cpv4, l.ccaa, {_COLUMNAS_FILA} "
-        f"  FROM {_TABLAS_FILA} WHERE {base}"
+        f"  FROM {_TABLAS_FILA} WHERE {base} AND {sin_techos_de_marco_sql()}"
         "), grandes AS ("
         "  SELECT cpv4 FROM filas GROUP BY cpv4 HAVING COUNT(*) >= %s"
         "), filas_grandes AS ("
@@ -729,6 +750,14 @@ def segmentos_grandes(
             segmentos[fila.pop("cpv4")]["ofertas"] = fila
         for fila in rows_to_dicts(c.execute(variantes_sql, [desde_rivales, cpvs])):
             segmentos[fila["cpv4"]]["nif_variantes"] = fila["nifs"]
+    _completar_grupos(
+        [
+            rival
+            for segmento in segmentos.values()
+            for datos in (segmento["cpv4"], *segmento["por_ccaa"].values())
+            for rival in datos["rivales"]
+        ]
+    )
     return segmentos
 
 
@@ -783,15 +812,20 @@ def historial_propio(
     (las de la organización con el mismo órgano, por estado). Se reconoce a la
     organización como en :func:`rivales_del_segmento`: por ``empresa_id`` o por
     NIF normalizado. Sin universo analítico ni ventana: es el historial
-    completo de la organización, no una muestra de mercado.
+    completo de la organización, no una muestra de mercado. Un acuerdo marco
+    cuenta como expediente ganado, sin importe.
     """
     organo, params_organo = _predicado_organo(segmento)
     cpv = "substr(l.cpv, 1, 4) = %s" if segmento.cpv4 else "FALSE"
     params_cpv: list[str] = [segmento.cpv4] if segmento.cpv4 else []
     propia = f"(a.empresa_id = ANY(%s) OR {_NIF_NORMALIZADO} = ANY(%s))"
     filas = (
-        "SELECT a.licitacion_id, l.titulo, l.organo_contratacion, a.fecha_adjudicacion, "
-        "       a.importe_adjudicado, "
+        # La fuente repite el importe cuando figuran dos NIF o dos sociedades propias.
+        "SELECT DISTINCT ON (a.licitacion_id, a.lote_id, a.importe_adjudicado) "
+        "       a.licitacion_id, l.titulo, l.organo_contratacion, a.fecha_adjudicacion, "
+        # Un marco es un expediente ganado, y lo adjudicado en él es un techo.
+        f"      CASE WHEN {sin_techos_de_marco_sql()} THEN a.importe_adjudicado END "
+        "         AS importe_adjudicado, "
         f"      CASE WHEN {VALID_PAIR_LOTE} AND {SIN_IVA_CONOCIDO_SQL} "
         f"           THEN {BAJA_PCT_SQL} END AS baja_pct, "
         f"      {organo} AS mismo_organo, {cpv} AS mismo_cpv4 "
@@ -799,7 +833,8 @@ def historial_propio(
         "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
         "LEFT JOIN lotes lo ON lo.id = a.lote_id "
         f"WHERE {propia} AND a.licitacion_id <> %s "
-        f"  AND {exclude_duplicados_sql('a.licitacion_id')} AND ({organo} OR {cpv})"
+        f"  AND {exclude_duplicados_sql('a.licitacion_id')} AND ({organo} OR {cpv}) "
+        "ORDER BY a.licitacion_id, a.lote_id, a.importe_adjudicado, a.id"
     )
     params_filas: list[object] = [
         *params_organo,

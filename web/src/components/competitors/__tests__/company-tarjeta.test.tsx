@@ -49,7 +49,7 @@ const dato = (rotulo: string) => screen.getByText(rotulo).closest("div");
 
 it("da su puesto, la cuota con su denominador y cada cifra con la de un año antes", () => {
   pintar();
-  expect(screen.getByText("N.º 6 por importe")).toBeInTheDocument();
+  expect(screen.getByText("N.º 6 por importe, sin acuerdos marco")).toBeInTheDocument();
   expect(dato("Adjudicado")).toHaveTextContent(/480 mil € ?400 mil € un año antes/);
   expect(dato("Contratos")).toHaveTextContent(/12 ?15 un año antes/);
   expect(dato("Cuota")).toHaveTextContent(/4,5% ?de 9 M €/);
@@ -58,6 +58,14 @@ it("da su puesto, la cuota con su denominador y cada cifra con la de un año ant
   // Lo que la API no trae no tiene renglón.
   expect(screen.queryByText("Último")).not.toBeInTheDocument();
   expect(screen.queryByText("Con qué gana, por importe")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["una sociedad, con el de su grupo", "Indra Sistemas SA", "Indra, n.º 6 por importe, sin acuerdos marco"],
+  ["el grupo entero, sin repetir su nombre", "Indra", "N.º 6 por importe, sin acuerdos marco"],
+])("el puesto de %s", (_caso, nombre, puesto) => {
+  pintar({ empresa: { ...PERFIL.empresa, nombre, grupo: "Indra" } });
+  expect(screen.getByText(puesto)).toBeInTheDocument();
 });
 
 it("sin puesto, con pocas bajas o con pocas ofertas lo dice en vez de dar una cifra", () => {

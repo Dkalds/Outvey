@@ -8,6 +8,7 @@ import { Panel, PanelError, PanelLoading, PanelTitle, SectionTitle } from "@/com
 import { SenalesOrgano } from "@/components/senales-organo";
 import { useContratacionOrgano, type OrganoCifras } from "@/hooks/use-organos";
 import type { Schemas } from "@/lib/api-types";
+import { hrefEmpresa } from "@/lib/empresas";
 import { cn, formatCompactCurrency, formatNumber, MESES_LARGOS } from "@/lib/utils";
 
 import { MejorPuntuadas } from "./mejor-puntuadas";
@@ -23,10 +24,14 @@ function QuienGana({ mayores }: { mayores: NonNullable<Detalle["mayores_adjudica
   const mayor = mayores[0]?.importe ?? 0;
   return (
     <section>
-      <SectionTitle as="h3">Quién gana, por importe adjudicado</SectionTitle>
+      <SectionTitle as="h3" hint="Sin acuerdos marco">
+        Quién gana, por importe
+      </SectionTitle>
       {mayores.length === 0 && <p className="text-muted-foreground">Ningún contrato adjudicado con importe.</p>}
       <ul className="space-y-3">
-        {mayores.map(({ nombre, empresa_id, importe }) => {
+        {mayores.map((empresa) => {
+          const { nombre, importe } = empresa;
+          const href = hrefEmpresa(empresa);
           const fila = (
             <>
               <span className="mb-1 flex items-baseline gap-3">
@@ -37,11 +42,11 @@ function QuienGana({ mayores }: { mayores: NonNullable<Detalle["mayores_adjudica
             </>
           );
           return (
-            <li key={empresa_id ?? nombre}>
-              {empresa_id == null ? (
+            <li key={href ?? nombre}>
+              {href == null ? (
                 fila
               ) : (
-                <Link href={`/competencia/empresa/${empresa_id}`} className="diana-tactil group block">
+                <Link href={href} className="diana-tactil group block">
                   {fila}
                 </Link>
               )}

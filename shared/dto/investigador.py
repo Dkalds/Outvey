@@ -383,6 +383,7 @@ class AvisoInvestigador(BaseModel):
         "avisos_agregados",
         "pliegos_leidos",
         "posibles_repetidos",
+        "techos_de_marco",
         "sin_fecha",
         "presupuesto_no_declarado",
         "duracion_desconocida",

@@ -136,7 +136,7 @@ const CONCEPTOS: Record<string, EntradaGlosario> = {
   hhi: {
     termino: "Concentración (HHI)",
     definicion:
-      "Índice de Herfindahl-Hirschman: suma los cuadrados de la cuota de cada adjudicatario y va de 0 a 10.000. Por debajo de 1.500 el mercado es competitivo; por encima de 2.500, está concentrado en pocas empresas.",
+      "Índice de Herfindahl-Hirschman: suma los cuadrados de la cuota de cada adjudicatario, con cada grupo como uno solo, y va de 0 a 10.000. Por debajo de 1.500 el mercado es competitivo; por encima de 2.500, está concentrado en pocas empresas.",
   },
   oferta_unica: {
     termino: "Oferta única",
@@ -146,7 +146,7 @@ const CONCEPTOS: Record<string, EntradaGlosario> = {
   competencia_esperada: {
     termino: "Competencia esperada",
     definicion:
-      "Cuántas ofertas suele recibir un contrato como este, quién ganó el anterior del mismo órgano y objeto, y quién gana en su segmento, con su cuota sobre lo adjudicado allí. Sale de adjudicaciones publicadas; no es una probabilidad de ganar.",
+      "Cuántas ofertas suele recibir un contrato como este, quién ganó el anterior del mismo órgano y objeto, y quién gana en su segmento, con su cuota sobre lo adjudicado allí: cada grupo es una empresa y los acuerdos marco no suman. Sale de adjudicaciones publicadas; no es una probabilidad de ganar.",
   },
   deuc: {
     termino: "DEUC",

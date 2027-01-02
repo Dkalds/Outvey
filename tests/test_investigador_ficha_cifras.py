@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from db.database import connect
 from db.repositories.investigador_ficha import cifras, contar, ranking
 from shared.dto import AvisoInvestigador, Ficha
 from tests.semilla_ficha import FIRMES, HOY, contrato, duplicado, empresa, organismo, sap
@@ -61,6 +62,29 @@ def test_ranking_por_contratos_y_por_importe() -> None:
     assert [f[0] for f in _ranking(salida="ranking_empresas", medida="importe")] == ["BETA", "ACME"]
     assert _ranking(salida="ranking_organos") == [("INTA", 3, 30_000.0), ("Renfe", 1, 500_000.0)]
     assert _ranking(salida="ranking_empresas", empresas=["Beta"]) == [("BETA", 1, 500_000.0)]
+
+
+def test_el_techo_de_un_marco_no_suma_y_se_dice() -> None:
+    contrato("venta", adjudicaciones=[_ganado("ACME", 10.0)])
+    contrato("m", titulo="Acuerdo marco de servicios", adjudicaciones=[_ganado("ACME", 9e6)])
+    assert _ranking(salida="ranking_empresas") == [("ACME", 2, 10.0)]
+    for salida in ("suma_adjudicado", "media_adjudicado"):
+        assert _cifras(salida=salida) == [(None, 10.0, 1)]
+        assert _avisos_de(salida=salida) == {"techos_de_marco": 1}
+    assert _avisos_de(salida="recuento") == {}
+
+
+def test_un_grupo_es_una_fila_y_se_abre_por_su_nombre() -> None:
+    contrato("a", adjudicaciones=[_ganado("EVERIS SPAIN", 1.0)])
+    contrato("b", adjudicaciones=[_ganado("SERVICIOS BPO", 2.0)])
+    contrato("c", adjudicaciones=[_ganado("OTRA", 9.0)])
+    empresa("EVERIS SPAIN", "a")
+    empresa("SERVICIOS BPO", "b")
+    with connect() as c:
+        c.execute("INSERT INTO grupos_empresariales (grupo_id, nombre) VALUES (7, 'NTT DATA')")
+        c.execute("UPDATE empresas SET grupo_id = 7")
+    assert _ranking(salida="ranking_empresas") == [("NTT DATA", 2, 3.0), ("OTRA", 1, 9.0)]
+    assert _cifras(salida="recuento", empresas=["NTT Data"]) == [(None, 2.0, 2)]
 
 
 def test_resumen_del_ranking() -> None:

@@ -94,7 +94,7 @@ log = get_logger(__name__)
 FilaOverview = dict[str, float | str | None]
 
 OV_KPIS: Final = "ov_kpis"
-OV_ADJ_INDICADORES: Final = "ov_adj_indicadores"
+OV_ADJ_INDICADORES: Final = "ov_adj_indicadores_v2"
 OV_TASA_ANULACION: Final = "ov_tasa_anulacion"
 OV_IMPORTE_P75: Final = "ov_importe_p75"
 OV_TOTAL_ACTIVAS: Final = "ov_total_activas"

@@ -22,7 +22,12 @@ _REGLAS_CUOTA = (
     "filas por `(licitacion_id, lote_id)`).\n"
     "5. Filtra `fecha_adjudicacion` como texto ISO (`>= 'YYYY-MM-DD'`), sin `::date`.\n"
     "6. Presenta número de contratos distintos (`count(DISTINCT a.licitacion_id)`), importe total "
-    "sin IVA y los 5 mayores contratos con órgano y fecha."
+    "sin IVA y los 5 mayores contratos con órgano y fecha.\n"
+    "7. El techo de un acuerdo marco no es una venta: fuera `l.sistema_contratacion IN ('marco', "
+    "'sda')` y, si es NULL, el título que empieza por «acuerdo marco». Los `basado_…` sí cuentan.\n"
+    "8. Las sociedades de un grupo son un solo competidor: suma por `empresas.grupo_id` cuando lo "
+    "tenga. Una UTE no es de ningún grupo. De cada competidor, el mismo importe cuenta una vez por "
+    "`(licitacion_id, lote_id)`: PLACSP lo repite en cada socio."
 )
 
 
