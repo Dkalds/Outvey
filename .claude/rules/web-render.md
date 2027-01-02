@@ -6,10 +6,12 @@ paths:
   - "web/src/app/**/_lib/prefetch*"
   - "web/src/components/layout/**"
   - "web/src/components/prefetch-servidor.tsx"
+  - "web/src/hooks/use-organizacion-precargada.tsx"
   - "web/src/lib/server-prefetch.ts"
   - "web/src/lib/auth.tsx"
   - "web/src/lib/query-keys.ts"
   - "web/src/lib/claves-raiz.ts"
+  - "web/src/lib/organizacion-cookie.ts"
   - "web/src/lib/organization-store.ts"
   - "web/src/lib/forms/esquemas-acceso.ts"
   - "web/src/app/login/**"
@@ -24,7 +26,7 @@ paths:
 Las pantallas del dashboard son `"use client"`, pero su primer dato puede pedirse
 en servidor y llegar hidratado al `QueryClient` del navegador: una `page.tsx` de
 servidor envuelve la vista cliente en `PrefetchServidor`. Referencias: `resumen`
-(con el ámbito de la URL) y `radar` (sin él). Las reglas y los límites están en
+(con el ámbito de la URL) y `radar` (con la organización). Las reglas y los límites están en
 `web/src/lib/server-prefetch.ts`.
 
 1. **La clave sale de los mismos módulos puros que usa el hook**
@@ -32,8 +34,13 @@ servidor envuelve la vista cliente en `PrefetchServidor`. Referencias: `resumen`
    `web/src/lib/query-keys.ts`), nunca escrita a mano, y un test de paridad por
    ruta monta el hook real y comprueba que cachea bajo ella. Una clave distinta
    se paga dos veces.
-2. **Nada que dependa de la organización activa**: vive en `localStorage` y el
-   servidor no la ve, así que el HTML no casaría con el primer render del cliente.
+2. **Lo que dependa de la organización activa, solo con la cookie**: vive en
+   `localStorage` y el servidor recibe una copia (`web/src/lib/organizacion-cookie.ts`).
+   La página la pasa a `OrganizacionDelServidor` y el hook de esa consulta, y solo
+   ese, la lee con `useOrganizacionPrecargada`
+   (`web/src/hooks/use-organizacion-precargada.tsx`); sin eso el HTML no casa con el
+   primer render del cliente. Referencia: `radar`. La cookie es una preferencia: quién
+   puede ver qué lo decide la API en cada petición.
 3. **El prefetch nunca rompe y retiene poco**: cada consulta tiene un presupuesto
    corto (`PRESUPUESTO_PREFETCH_MS`); lo que falla o no llega no se hidrata y el
    hook lo pide desde el navegador. Las consultas pendientes no se deshidratan.

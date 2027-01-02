@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const { alternar, rol } = vi.hoisted(() => ({ alternar: vi.fn(() => true), rol: { activo: "member" } }));
-vi.mock("@/hooks/use-organization", () => ({ useRolActivo: () => rol.activo }));
+vi.mock("@/hooks/use-organization", () => ({ useRolActivo: () => rol.activo, useActiveOrganizationId: () => 1 }));
 vi.mock("@/hooks/use-seguimiento", () => ({
   useSeguimiento: () => ({
     ids: new Set<string>(),
@@ -18,13 +18,16 @@ vi.mock("@/hooks/use-seguimiento", () => ({
 import { InspectorAcciones } from "../_components/radar-inspector-acciones";
 import type { Descarte } from "../_components/radar-descarte-motivo";
 import type { RadarTender } from "@/hooks/use-radar";
+import { conProveedores } from "@/test/proveedores";
 
 const TENDER = { id_externo: "ES-1", titulo: "Soporte SAP", url: null } as unknown as RadarTender;
 
 function pintar(decisiones?: Descarte["decisiones"], tender = TENDER) {
   const h = { onDismiss: vi.fn(), onAplazar: vi.fn(), onFollowed: vi.fn(), onOpenPursuit: vi.fn() };
   const [dismiss, restaurar] = [vi.fn(), vi.fn()];
-  render(<InspectorAcciones tender={tender} opening={false} descarte={{ decisiones, dismiss, restaurar }} {...h} />);
+  render(<InspectorAcciones tender={tender} opening={false} descarte={{ decisiones, dismiss, restaurar }} {...h} />, {
+    wrapper: conProveedores(),
+  });
   return { ...h, dismiss, restaurar };
 }
 

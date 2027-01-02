@@ -15,6 +15,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { COOKIE_ORGANIZACION, idDeOrganizacion } from "@/lib/organizacion-cookie";
 
 interface OrganizationState {
   /** La que la persona eligió en el selector; `null` si no eligió ninguna. */
@@ -41,11 +42,23 @@ export const useOrganizationStore = create<OrganizationState>()(
   ),
 );
 
-// Un aviso push abre lo de una organización concreta (`?org=`): con otra elegida, esa
-// ficha no existe. Aquí y no en un efecto: las primeras peticiones ya salen con ella.
+/** Un año. Se reescribe en cada carga, así que caduca a quien no vuelve. */
+const DURACION_COOKIE = 365 * 24 * 60 * 60;
+
+/** Copia en la cookie que lee el servidor la misma que se adelanta al listado (`useActiveOrganizationId`). */
+function dejarEnCookie({ activeOrganizationId, ultimaPorDefecto }: OrganizationState): void {
+  const id = activeOrganizationId || ultimaPorDefecto;
+  const segura = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${COOKIE_ORGANIZACION}=${id || ""}; path=/; Max-Age=${id ? DURACION_COOKIE : 0}; SameSite=Lax${segura}`;
+}
+
 if (typeof window !== "undefined") {
-  const delAviso = Number(new URLSearchParams(window.location.search).get("org"));
-  if (Number.isInteger(delAviso) && delAviso > 0) useOrganizationStore.setState({ activeOrganizationId: delAviso });
+  // Un aviso push abre lo de una organización concreta (`?org=`): con otra elegida, esa
+  // ficha no existe. Aquí y no en un efecto: las primeras peticiones ya salen con ella.
+  const delAviso = idDeOrganizacion(new URLSearchParams(window.location.search).get("org"));
+  if (delAviso) useOrganizationStore.setState({ activeOrganizationId: delAviso });
+  dejarEnCookie(useOrganizationStore.getState());
+  useOrganizationStore.subscribe(dejarEnCookie);
 }
 
 /**

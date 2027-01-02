@@ -6,8 +6,8 @@ import Link from "next/link";
 import { SeguirBoton } from "@/components/seguir-boton";
 import { CompararBoton } from "@/components/pliego/comparar-boton";
 import { Button } from "@/components/ui/button";
-import { useRolActivo } from "@/hooks/use-organization";
 import type { AccionAplazar, RadarTender } from "@/hooks/use-radar";
+import { useSoloLee } from "../_hooks/use-solo-lee";
 import { DescarteConMotivoBoton, type Descarte, yaDescartada } from "./radar-descarte-motivo";
 
 /**
@@ -56,7 +56,7 @@ export function InspectorAcciones({
   const [plazo, setPlazo] = React.useState<number>(7);
   const selectId = React.useId();
   // Con el rol de solo lectura quedan seguir, comparar y la oportunidad que el equipo ya tenga.
-  const soloLee = useRolActivo() === "viewer";
+  const soloLee = useSoloLee();
   const fuera = yaDescartada(tender.id_externo, descarte);
 
   return (

@@ -267,6 +267,11 @@ export const radarKeys = {
   // También de `scoring`: guardar el perfil o el NIF cambia qué contratos entran.
   subcontratas: (organizationId: OrganizacionDeClave, limite: number) =>
     ["radar", "scoring", organizationId, "subcontratas", limite] as const,
+  /**
+   * El papel con el que la página pintó la Bandeja. No es `organizationKeys.all`: el marco
+   * puede tener ya ese listado al hidratar, sin que el servidor lo pintara.
+   */
+  rolDelServidor: (organizationId: OrganizacionDeClave) => ["radar", "rol-del-servidor", organizationId] as const,
   dismissals: ["radar", "dismissals"] as const,
   descartes: (organizationId: OrganizacionDeClave) => ["radar", "dismissals", organizationId] as const,
   proximas: (limite: number) => ["radar", "proximas", limite] as const,

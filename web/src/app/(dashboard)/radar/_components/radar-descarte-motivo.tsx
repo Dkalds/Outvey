@@ -4,10 +4,10 @@ import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useRolActivo } from "@/hooks/use-organization";
 import type { OpcionesDescarte, RadarTender } from "@/hooks/use-radar";
 import { formatFechaExpediente } from "@/lib/utils";
 import type { RadarConsola } from "../_hooks/use-radar-consola";
+import { useSoloLee } from "../_hooks/use-solo-lee";
 
 /** Lo que hace falta para descartar con motivo una señal cualquiera. */
 export type Descarte = Pick<RadarConsola, "decisiones" | "dismiss" | "restaurar">;
@@ -137,7 +137,7 @@ export function DescarteConMotivoBoton({ tender, descarte }: { tender: RadarTend
 
 /** La misma opción en móvil, donde no hay inspector: plegada en el desglose de la fila. */
 export function DescarteConMotivoPlegado({ tender, descarte }: { tender: RadarTender; descarte: Descarte }) {
-  const soloLee = useRolActivo() === "viewer";
+  const soloLee = useSoloLee();
   if (soloLee || !sePuedeDescartar(tender, descarte.decisiones)) return null;
   return (
     <details className="mt-2">

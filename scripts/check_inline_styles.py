@@ -98,12 +98,13 @@ _RENDER_A_IMAGEN = re.compile(r"""from\s+["']next/og["']""")
 #: barras de la puntuación y de la baja esperada en SVG. El 2026-12-30 (25), con
 #: el rediseño de las pantallas. El 2026-12-31 (23), con el de la ficha y el de
 #: Oportunidades, y (21) al salir del Resumen los gráficos de publicaciones. El
-#: 2027-01-01 (14), con el rediseño de Mercado, y (11) con el de Competencia.
+#: 2027-01-01 (14), con el rediseño de Mercado, y (11) con el de Competencia. El
+#: 2027-01-02 (10), con la fila del Radar, que ya se pinta en servidor.
 #: **Solo puede bajar.**
 #:
 #: Subirlo es añadir un atributo `style` que, si alguna vez se pinta en
 #: servidor, la CSP de producción no aplicará; eso no se hace de pasada.
-MAX_ESTILOS_INLINE = 11
+MAX_ESTILOS_INLINE = 10
 
 
 def contar() -> dict[str, int]:

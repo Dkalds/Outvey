@@ -67,6 +67,7 @@ const MUESTRAS = new Map<unknown, () => Clave[]>([
     ["dismissed-tenders", 1, ["ES-1"], "SAP"],
   ),
   muestra(k.radarKeys.enPlazo, [1], [2], [1, "q=erp"], [1, "q=sap"]),
+  muestra(k.radarKeys.rolDelServidor, [1], [2]),
   muestra(k.radarKeys.descartes, [1], [2]),
   muestra(k.radarKeys.proximas, [5], [10]),
   muestra(k.radarKeys.subcontratas, [1, 100], [2, 100]),

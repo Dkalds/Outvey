@@ -45,7 +45,7 @@ export function RadarLista({
   rows,
   activeIndex,
   lastVisit,
-  rowHeight,
+  compacta,
   enTabla,
   modo,
   isLoading,
@@ -67,7 +67,7 @@ export function RadarLista({
   rows: RadarTender[];
   activeIndex: number;
   lastVisit: number;
-  rowHeight: number;
+  compacta: boolean;
   enTabla: boolean;
   modo: ModoInspector;
   isLoading: boolean;
@@ -117,7 +117,7 @@ export function RadarLista({
               index={index}
               isActive={index === activeIndex}
               isNew={lastVisit > 0 && publicado > lastVisit}
-              rowHeight={rowHeight}
+              compacta={compacta}
               enTabla={enTabla}
               modo={modo}
               onSelect={onSelect}

@@ -6,9 +6,9 @@ import type * as React from "react";
 import { SeguirBoton } from "@/components/seguir-boton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useRolActivo } from "@/hooks/use-organization";
 import type { RadarTender } from "@/hooks/use-radar";
 import type { ModoInspector } from "../_hooks/use-media-query";
+import { useSoloLee } from "../_hooks/use-solo-lee";
 import type { yaDescartada } from "./radar-descarte-motivo";
 
 /**
@@ -71,7 +71,7 @@ export function RadarAcciones({
   onOpenFicha: () => void;
 }) {
   const titulo = tender.titulo ?? tender.id_externo;
-  const soloLee = useRolActivo() === "viewer";
+  const soloLee = useSoloLee();
   // A quien solo lee le queda leerla: ni la descarta ni la abre para el equipo.
   const paraLeer = modo === "anclado" || (soloLee && tender.pursuit_id == null);
   const verFicha = (event: React.MouseEvent) => {

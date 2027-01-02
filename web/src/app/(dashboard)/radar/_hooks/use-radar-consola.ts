@@ -113,8 +113,8 @@ export function useRadarConsola(): RadarConsola {
     };
   }, []);
 
-  // El marco (ficha flotante) lo pide antes: puede estar ya en caché sin que el servidor lo pintara.
-  const followedIds = hidratado ? seguimiento.ids : SIN_SEGUIDAS;
+  // El marco lo pide antes: puede estar en caché sin que el servidor lo pintara. Con ranking, llegaron juntos.
+  const followedIds = hidratado || bandeja.data ? seguimiento.ids : SIN_SEGUIDAS;
 
   const all = React.useMemo(() => vista.data?.items ?? [], [vista.data]);
 
