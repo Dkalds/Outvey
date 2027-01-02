@@ -154,7 +154,7 @@ export function GuionOfertaPanel({
       <PanelTitle as="h3" id={tituloId} title="Guion de la oferta técnica" className="mb-1" />
       <p className="text-tf-body text-muted-foreground max-w-prose text-pretty">
         Los puntos que tu memoria tiene que cubrir en cada criterio de adjudicación, con la página del pliego que lo
-        pide. Es un esquema: el texto lo escribe tu equipo.
+        pide. Es un esquema, sin texto redactado.
       </p>
 
       {guion && (

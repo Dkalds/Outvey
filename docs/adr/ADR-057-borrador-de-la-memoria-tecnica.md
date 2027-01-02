@@ -45,15 +45,28 @@ fuera la del pliego. Dos lotes con el mismo nombre de criterio son dos apartados
 distingue lo que dice cada uno, nunca el orden en que los trae la ficha. En una oportunidad
 de un solo lote salen los de todos, porque la ficha no dice de qué lote es cada criterio.
 
+El máximo de páginas se enseña, con su cita, solo si el número va unido a la palabra que lo
+hace máximo, a su unidad y a un nombre: el del apartado o el de la memoria. Un «máximo 25»
+sin unidad suele ser de puntos, y uno por lote, por persona o del adjudicatario no es el de
+la oferta, ni el de una memoria que se entrega durante el contrato. Tampoco basta con que la
+frase nombre el apartado: «la memoria, sin contar el plan de trabajo, tendrá un máximo de 30
+páginas» no dice nada del plan. Si el pliego da dos cifras distintas no se elige ninguna, y el de un documento ya
+retirado no se enseña: un máximo equivocado puede dejar fuera la oferta.
+
 Lo que escribe el modelo y lo que corrige una persona van en columnas distintas: pedir
-otra vez un apartado rehace lo primero y no puede tocar lo segundo. Nada sale de la
-oportunidad solo.
+otra vez un apartado rehace lo primero y no puede tocar lo segundo. En la pantalla y en el
+Word pone cuál es cuál. Un texto de la IA que alguien corrige sigue diciendo que salió de
+ella, y conserva a la vista los avisos cuya frase sigue en él: mover una coma no decide un
+compromiso. Nada sale de la oportunidad solo.
 
 ### B. El modelo solo recibe el pliego
 
-Los documentos de la organización no se envían al proveedor. Es la regla de ADR-040 §C, y
-las condiciones de la API de prueba de NVIDIA (versión de 2025-09-19) no admiten datos
-confidenciales ni personales y dicen que lo enviado se usa para mejorar sus modelos.
+Los documentos de la organización no se envían al proveedor. Se buscan con el criterio y
+con los huecos del borrador, y el extracto literal sale al lado, con su fichero y su
+página; lo mete en el texto una persona. Es la regla de ADR-040 §C y lo que la pantalla
+promete a quien marca un documento como consultable. Además, las condiciones de la API de
+prueba de NVIDIA (versión de 2025-09-19) no admiten datos confidenciales ni personales y
+dicen que lo enviado se usa para mejorar sus modelos.
 
 ### C. Lo que afirma de la empresa se quita en código
 

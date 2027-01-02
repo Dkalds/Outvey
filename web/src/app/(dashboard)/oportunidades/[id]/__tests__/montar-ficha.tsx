@@ -125,6 +125,7 @@ export function montarFicha({
     [`GET ${FICHA}/kit`]: KIT,
     [`GET ${FICHA}/kit/control`]: CONTROL,
     [`GET ${FICHA}/comments`]: { items: [] },
+    [`GET ${FICHA}/memoria`]: { pursuit_id: 9, licitacion_id: "2026/0410", apartados: [], en_marcha: false },
     [`GET ${LICITACION}`]: { id_externo: "2026/0410", lotes: [], duracion_valor: 24, duracion_unidad: "MON" },
     "GET /api/v1/organizations/7/members": [{ user_id: 5, display_name: "Ana Gómez", email: "ana@ejemplo.es" }],
     "GET /api/v1/etiquetas": { items: [] },

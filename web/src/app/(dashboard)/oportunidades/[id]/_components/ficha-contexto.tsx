@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { Guardia } from "@/components/aviso-cambios-sin-guardar";
 import type { Pursuit } from "@/hooks/use-pursuits";
 import type { MemoriaDibujo } from "@/hooks/use-valores-animados";
 import type { SalidaConControl } from "../../_hooks/use-salida-fase";
@@ -26,6 +27,8 @@ export interface Ficha {
   alternar: (fila: Fila, abierta: boolean) => void;
   /** La última forma del río, para que la vista siguiente arranque de ella. */
   rio: MemoriaDibujo;
+  /** La pone la vista que tiene algo a medio escribir: se pregunta antes de dejarla. */
+  guardia: Guardia;
 }
 
 const Contexto = React.createContext<Ficha | null>(null);

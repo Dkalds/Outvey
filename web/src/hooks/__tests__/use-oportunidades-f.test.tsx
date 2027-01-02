@@ -160,6 +160,7 @@ describe("kit de presentación y tareas", () => {
     const afectadas = [
       pursuitKeys.kit(3, 7),
       pursuitKeys.checklist(3),
+      [...pursuitKeys.memoria(3), 7],
       [...licitacionKeys.checklist("L1"), 7],
       simuladorKeys.detail("L1", null),
       simuladorKeys.detail("L1", "2"),

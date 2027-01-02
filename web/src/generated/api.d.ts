@@ -6719,13 +6719,53 @@ export interface paths {
         put?: never;
         /**
          * Encolar el borrador de la memoria, o un apartado otra vez
-         * @description Redacta lo que falte o, con ``apartado_id``, ese apartado otra vez.
+         * @description Redacta lo que falte. Lo que una persona editó no se toca nunca.
          */
         post: operations["post_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pursuits/{pursuit_id}/memoria.docx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * La memoria técnica con lo redactado, en Word (no llama al LLM)
+         * @description Lo corregido a mano donde lo haya y, si no, el borrador de la IA, que lo dice.
+         */
+        get: operations["get_pursuit_memoria_docx_api_v1_pursuits__pursuit_id__memoria_docx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pursuits/{pursuit_id}/memoria/{apartado_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Corregir un apartado de la memoria, o descartar lo corregido
+         * @description ``texto: null`` vuelve al borrador de la IA, que se conserva aparte.
+         */
+        patch: operations["patch_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria__apartado_id__patch"];
         trace?: never;
     };
     "/api/v1/pursuits/{pursuit_id}/preguntas": {
@@ -8371,15 +8411,21 @@ export interface components {
         };
         /**
          * ApartadoMemoria
-         * @description Un apartado: lo que pide el pliego y el borrador de la IA.
+         * @description Un apartado: lo que pide el pliego, el borrador de la IA y lo corregido.
          */
         ApartadoMemoria: {
             /** Avisos */
             avisos?: components["schemas"]["AvisoBorrador"][];
+            /** Avisos En Editado */
+            avisos_en_editado?: components["schemas"]["AvisoBorrador"][];
             /** Criterio */
             criterio: string;
             /** Descripcion */
             descripcion?: string | null;
+            /** Documentos Propios */
+            documentos_propios?: components["schemas"]["CitaOrganizacion"][];
+            /** Editado At */
+            editado_at?: string | null;
             /**
              * Estado
              * @enum {string}
@@ -8391,12 +8437,22 @@ export interface components {
             generado_at?: string | null;
             /** Id */
             id: number;
+            limite?: components["schemas"]["LimitePaginas"] | null;
             /** Motivo */
             motivo?: string | null;
             /** Peso Pct */
             peso_pct?: number | null;
+            /** Texto Editado */
+            texto_editado?: string | null;
             /** Texto Ia */
             texto_ia?: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Vigente
+             * @default true
+             */
+            vigente: boolean;
         };
         /**
          * ArregloDelPerfil
@@ -12542,6 +12598,16 @@ export interface components {
             licitacion_id: string;
         };
         /**
+         * EditarApartado
+         * @description El texto corregido; ``null`` descarta la edición y deja el borrador de la IA.
+         */
+        EditarApartado: {
+            /** Expected Version */
+            expected_version: number;
+            /** Texto */
+            texto: string | null;
+        };
+        /**
          * EfectoPesos
          * @description Qué pasaría con las ofertas por decidir si se guardaran estos pesos.
          */
@@ -15867,6 +15933,24 @@ export interface components {
             max_oferta?: number | null;
         };
         /**
+         * LimitePaginas
+         * @description El máximo de páginas que el pliego pone a la memoria, con su cita.
+         */
+        LimitePaginas: {
+            /** Cantidad */
+            cantidad: number;
+            /** Cita */
+            cita: string;
+            /** Del Apartado */
+            del_apartado: boolean;
+            /** Documento Id */
+            documento_id: number;
+            /** Page Number */
+            page_number: number;
+            /** Unidad */
+            unidad: string;
+        };
+        /**
          * LineaCosteIn
          * @description Una línea: ``cantidad`` por ``coste_unitario_eur``, **o** ``porcentaje``.
          *
@@ -16213,6 +16297,11 @@ export interface components {
             /** Apartados */
             apartados?: components["schemas"]["ApartadoMemoria"][];
             /**
+             * Documentos Propios Fallidos
+             * @default false
+             */
+            documentos_propios_fallidos: boolean;
+            /**
              * En Marcha
              * @default false
              */
@@ -16226,6 +16315,11 @@ export interface components {
             pliego_cambiado: boolean;
             /** Pursuit Id */
             pursuit_id: number;
+            /**
+             * Sin Documentos Propios
+             * @default false
+             */
+            sin_documentos_propios: boolean;
             /** Sin Estructura */
             sin_estructura?: string | null;
         };
@@ -43599,6 +43693,148 @@ export interface operations {
             };
             /** @description Presupuesto LLM agotado, IA apagada o demasiados en cola */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Error: cualquier código no listado (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_pursuit_memoria_docx_api_v1_pursuits__pursuit_id__memoria_docx_get: {
+        parameters: {
+            query?: {
+                organization_id?: number | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                pursuit_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El documento de Word */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                };
+            };
+            /** @description La oportunidad es de otra organización */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La oportunidad no existe o no tiene nada redactado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La petición no pasó la validación (``errors`` por campo). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Error: cualquier código no listado (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    patch_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria__apartado_id__patch: {
+        parameters: {
+            query?: {
+                organization_id?: number | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                pursuit_id: number;
+                apartado_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarApartado"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoriaTecnica"];
+                };
+            };
+            /** @description La oportunidad es de otra organización o tu rol es de lectura */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La oportunidad o el apartado no existen */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Otra persona cambió el apartado mientras se editaba */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La petición no pasó la validación (``errors`` por campo). */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
