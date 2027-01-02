@@ -15452,6 +15452,8 @@ export interface components {
             importe_con_iva?: number | null;
             /** Importe Tipo */
             importe_tipo?: string | null;
+            /** Llego Dias Tarde */
+            llego_dias_tarde?: number | null;
             /** Lotes */
             lotes?: components["schemas"]["LoteOut"][];
             /** Max Lotes Adjudicacion */

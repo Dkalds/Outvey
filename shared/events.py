@@ -70,6 +70,7 @@ FAMILIAS: tuple[str, ...] = (
     "organizacion",
     "plazo",
     "perfil",
+    "fuente",
 )
 
 
@@ -142,8 +143,19 @@ _PERFIL = "Lo nuevo que es para ti"
 _OPORTUNIDADES = "Tus oportunidades"
 _SEGUIDOS = "Expedientes que sigues"
 _MERCADO = "Órganos y competidores"
+_FUENTES = "De dónde salen los datos"
 _ORGANIZACION = "Tu organización"
-GRUPOS_AJUSTES: tuple[str, ...] = (_PERFIL, _OPORTUNIDADES, _SEGUIDOS, _MERCADO, _ORGANIZACION)
+GRUPOS_AJUSTES: tuple[str, ...] = (
+    _PERFIL,
+    _OPORTUNIDADES,
+    _SEGUIDOS,
+    _MERCADO,
+    _FUENTES,
+    _ORGANIZACION,
+)
+
+#: Una fuente del corpus se para o vuelve (``services/avisos_fuentes.py``).
+FUENTE_PARADA = "fuente.parada"
 
 
 #: El catálogo. Añadir un tipo aquí es lo único que hace falta para que el
@@ -496,6 +508,18 @@ CATALOGO: dict[str, EspecificacionEvento] = {
             clave_ajustes="perfil.nueva",
             grupo_ajustes=_PERFIL,
             etiqueta_ajustes="Sale otra que es para ti",
+        ),
+        # Lo emite `services/avisos_fuentes.emitir_avisos_de_fuentes` dos veces por
+        # parón: al empezar (`parada`) y al volver. Solo correo: en la consola lo dice
+        # la franja de encima de los datos, mientras dura.
+        EspecificacionEvento(
+            FUENTE_PARADA,
+            "Una fuente oficial se para o vuelve",
+            ("fuente", "parada", "desde", "organization_id"),
+            ("digest",),
+            clave_ajustes=FUENTE_PARADA,
+            grupo_ajustes=_FUENTES,
+            etiqueta_ajustes="Una fuente oficial deja de traer datos, y cuando vuelve",
         ),
     )
 }

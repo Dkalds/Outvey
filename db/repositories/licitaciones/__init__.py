@@ -123,6 +123,7 @@ _COLS_DETALLE = (
     "valor_estimado",
     "raw_keywords",
     "fecha_extraccion",
+    "primera_extraccion",
     "fecha_actualizacion_fuente",
     "fuente",
     "importe_base_sin_iva",
@@ -132,8 +133,8 @@ _COLS_DETALLE = (
 
 
 #: Columnas que devuelve ``get_anuncio``: las de la ficha menos las keywords del
-#: pipeline, más el importe exacto y las claves del órgano, el marco y la primera
-#: extracción, que el glosario del MCP explica. Lista cerrada: una columna nueva de
+#: pipeline, más el importe exacto y las claves del órgano y el marco, que el
+#: glosario del MCP explica. Lista cerrada: una columna nueva de
 #: ``licitaciones`` no sale por el MCP hasta que alguien la añade aquí.
 _COLS_ANUNCIO = (
     *(c for c in _COLS_DETALLE if c != "raw_keywords"),
@@ -141,7 +142,6 @@ _COLS_ANUNCIO = (
     "organo_id",
     "organo_ref_fuente",
     "marco_ref",
-    "primera_extraccion",
 )
 
 

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field, TypeAdapter
 
 from db.repositories.source_health import SourceHealthRepository
+from services.condiciones_oficiales import sumar_dias_habiles
 from services.precalculo import Precalculo
 from shared.dates import instante_utc as _parse_datetime
 from shared.fuentes import ESTADO_FUENTE_APAGADA
@@ -73,12 +74,15 @@ class FuenteParada(BaseModel):
     ultimo_dato: str
 
 
-def _dato_parado(row: Mapping[str, object], *, now: datetime) -> datetime | None:
+def _dato_parado(
+    row: Mapping[str, object], *, now: datetime, solo_habiles: bool = False
+) -> datetime | None:
     """Fecha del último dato si la fuente superó su ``max_antiguedad_dato_hours``.
 
     ``None`` si está al día o si su registro no mide la antigüedad del dato. Es
     la pregunta que ``last_success_at`` no contesta: con el feed de PLACSP
-    congelado, cada pasada termina en ``success`` con cero avisos.
+    congelado, cada pasada termina en ``success`` con cero avisos. Con
+    ``solo_habiles``, el plazo se cuenta en días hábiles.
     """
     from shared.fuentes import REGISTERED_SOURCES_BY_ID
 
@@ -88,28 +92,64 @@ def _dato_parado(row: Mapping[str, object], *, now: datetime) -> datetime | None
     ultimo = _parse_datetime(row.get("last_seen_updated") or row.get("cursor_value"))
     if ultimo is None:
         return None
-    horas = (now - ultimo).total_seconds() / 3600
-    return ultimo if horas > registro.max_antiguedad_dato_hours else None
+    horas = registro.max_antiguedad_dato_hours
+    return ultimo if _vencido(ultimo, horas, now=now, solo_habiles=solo_habiles) else None
+
+
+def _vencido(ultimo: datetime, horas: int, *, now: datetime, solo_habiles: bool) -> bool:
+    """Si han pasado más de ``horas``; con ``solo_habiles``, también en días hábiles."""
+    margen = timedelta(hours=horas)
+    if now - ultimo <= margen:
+        return False
+    if not solo_habiles:
+        return True
+    vence = sumar_dias_habiles(ultimo.date(), margen.days)
+    return now > datetime.combine(vence, ultimo.timetz())
+
+
+def _sin_leerse(row: Mapping[str, object], horas: int, *, now: datetime) -> datetime | None:
+    """Hasta cuándo se leyó una fuente cuyas pasadas llevan más de ``horas`` hábiles fallando.
+
+    ``None`` si alguna ha terminado bien en ese plazo, aunque no trajera nada nuevo. También
+    si no terminan pero avanzan el cursor, como puede pasarle a la PSCP.
+    """
+    marcas = (row.get("last_success_at"), row.get("last_seen_updated") or row.get("cursor_value"))
+    leidas = [m for m in map(_parse_datetime, marcas) if m is not None and m <= now]
+    if not leidas or not _vencido(max(leidas), horas, now=now, solo_habiles=True):
+        return None
+    return max(leidas)
 
 
 def fuentes_paradas() -> list[FuenteParada]:
-    """Fuentes del corpus sin datos nuevos, para avisar al usuario.
+    """Fuentes de licitaciones en plazo sin datos nuevos, para avisar al usuario.
 
-    Solo las ``activa``: que se pare un carril opcional no deja huecos en lo que
-    se ve en pantalla.
+    Las que llenan el Radar (``RegisteredSource.trae_convocatorias``), también las opcionales
+    que estén encendidas; una apagada no avisa nunca. Y en días hábiles: en Semana Santa o
+    en un puente nadie publica, y decir que faltan licitaciones sería falso. La tabla de
+    fuentes y el healthcheck siguen en horas naturales, así que quien opera lo sabe antes.
+
+    PLACSP, TED y las plataformas agregadas miden la antigüedad del dato. La PSCP y los RSS
+    de Galicia y Euskadi no: nadie ha medido cuánto pasan sin publicar, así que solo avisan
+    si sus pasadas llevan fallando todo su ``max_lag_hours``. De estas tres, una que se lea
+    bien pero se haya quedado congelada no avisa.
     """
     from shared.fuentes import REGISTERED_SOURCES_BY_ID
 
     now = datetime.now(UTC)
     paradas: list[FuenteParada] = []
     for row in SourceHealthRepository().list_health():
-        ultimo = _dato_parado(row, now=now)
-        if ultimo is None:
+        registro = REGISTERED_SOURCES_BY_ID.get(str(row["source"]))
+        if registro is None or not registro.trae_convocatorias:
             continue
-        registro = REGISTERED_SOURCES_BY_ID[str(row["source"])]
-        if not registro.opcional:
+        if row.get("status") == ESTADO_FUENTE_APAGADA:
+            continue
+        if registro.max_antiguedad_dato_hours is None:
+            ultimo = _sin_leerse(row, registro.max_lag_hours, now=now)
+        else:
+            ultimo = _dato_parado(row, now=now, solo_habiles=True)
+        if ultimo is not None:
             paradas.append(
-                FuenteParada(nombre=registro.nombre.split(" — ")[0], ultimo_dato=ultimo.isoformat())
+                FuenteParada(nombre=registro.nombre_corto, ultimo_dato=ultimo.isoformat())
             )
     return paradas
 

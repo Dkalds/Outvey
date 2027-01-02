@@ -28,14 +28,14 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any, Literal, TypedDict, cast
+from typing import Any, Literal, NamedTuple, TypedDict, cast
 
 from observability.logging import get_logger
-from services.avisos import texto_plazo
+from services.avisos import texto_llegada, texto_plazo
 from services.email_html import (
     AMBAR,
     ROJO,
@@ -50,6 +50,7 @@ from services.email_html import (
     enlace_pie,
     fecha_legible,
     fila_expediente,
+    franja,
     linea_importe,
     lista,
     parrafo,
@@ -108,6 +109,13 @@ class PliegoDigest(TypedDict):
     requisitos: list[RequisitoDigest]
     #: ``None`` cuando no se puede calcular (sin requisitos o sin capacidad).
     checklist: ChecklistDigest | None
+
+
+class AvisoDeFuente(NamedTuple):
+    """Una fuente parada, o que acaba de volver (``services/avisos_fuentes.py``)."""
+
+    titulo: str
+    detalle: str
 
 
 @dataclass(frozen=True)
@@ -724,18 +732,26 @@ def render_digest(
     base_url: str | None,
     baja_url: str | None,
     marca: str | None = None,
+    fuentes: Sequence[AvisoDeFuente] = (),
+    baja_fuentes: str | None = None,
 ) -> tuple[str, str]:
     """Devuelve ``(texto_plano, html)`` del digest.
 
     ``marca`` (:func:`marca_de_correo`) va en los enlaces a la consola, no en los
     de baja: esos no abren ninguna pantalla que la cuente.
+
+    ``fuentes`` abre el correo, y puede ser lo único que trae. ``baja_fuentes`` apaga
+    los correos que salen solo por eso.
     """
     cuando = _ETIQUETA_FRECUENCIA.get(frecuencia, "")
     cupo = visibles_por_bloque(bloques)
     con_reglas = any(b.de_regla for b in bloques)
 
-    texto: list[str] = [_cabecera(bloques, cuando), ""]
-    cuerpo: list[str] = []
+    texto: list[str] = [f.detalle for f in fuentes]
+    if bloques:
+        texto += [*([""] if fuentes else []), _cabecera(bloques, cuando)]
+    texto.append("")
+    cuerpo: list[str] = [franja(f.detalle) for f in fuentes]
     pie: list[str] = []
     radares = [
         (rotulo, _marcar(f"{base_url}/radar?{filtro}=1", marca, "radar"))
@@ -783,7 +799,7 @@ def render_digest(
         reglas = _marcar(f"{base_url}/mi-watchlist", marca, "reglas")
         texto.append(f"Mi Watchlist: {reglas}")
         gestion = enlace_pie("Gestionar mis reglas", reglas)
-        if any(not b.de_regla for b in bloques):
+        if baja_fuentes or any(not b.de_regla for b in bloques):
             ajustes = _marcar(f"{base_url}/mi-perfil?vista=avisos", marca, "ajustes")
             texto.append(f"Elegir qué avisos recibo: {ajustes}")
             gestion += f" · {enlace_pie('Elegir qué avisos recibo', ajustes)}"
@@ -796,10 +812,14 @@ def render_digest(
             f"{enlace_pie('Dejar de recibir estos correos', baja_url)} "
             "(pausa tus reglas; se reactivan desde Mi Watchlist)."
         )
+    if baja_fuentes:
+        rotulo = "Dejar de recibir un correo cuando una fuente se para o vuelve"
+        texto.append(f"{rotulo}: {baja_fuentes}")
+        pie.append(enlace_pie(rotulo, baja_fuentes))
     # El texto dice de qué zona es cada hora; en el HTML se dice una vez.
     if any("(hora peninsular)" in linea for linea in texto):
         pie.insert(0, "Las horas son peninsulares.")
-    titular, entradilla = _titular(bloques, cuando)
+    titular, entradilla = _titular(bloques, cuando) if bloques else (fuentes[0].titulo, "")
     return "\n".join(texto).rstrip() + "\n", documento(
         titular, intro=entradilla, cuerpo="".join(cuerpo), pie="<br>".join(pie)
     )
@@ -861,7 +881,8 @@ def _datos_tarjeta(
         chip="" if lic.get("terminado") else _chip_plazo(lic.get("fecha_limite")),
         extras=" · ".join(str(x) for x in (lic.get("ccaa"), lic.get("tecnologia")) if x),
         enlace=ficha,
-        aviso=" — ".join(str(x) for x in (lic.get("aviso"), lic.get("aviso_detalle")) if x),
+        aviso=" — ".join(str(x) for x in (lic.get("aviso"), lic.get("aviso_detalle")) if x)
+        or texto_llegada(lic),
         pliego=cast(PliegoDigest, pliego) if isinstance(pliego, dict) else None,
         de_licitacion=bool(lic.get("id_externo")),
         adjudicado=bool(lic.get("adjudicado")),

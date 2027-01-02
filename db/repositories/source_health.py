@@ -7,7 +7,7 @@ from typing import Any
 
 from db.database import connect, connect_read, now_utc_iso
 from db.repositories.base import rows_to_dicts
-from db.sql_fragments import ORIGEN_DE_FUENTE_SQL, instante_sql
+from db.sql_fragments import ORIGEN_DE_FUENTE_SQL, TECHNOLOGY_OBSERVED_SQL, instante_sql
 
 
 class SourceHealthRepository:
@@ -100,6 +100,26 @@ class SourceHealthRepository:
                 (desde, desde - timedelta(days=1)),
             ).fetchall()
         return [(str(fuente), dia, int(n)) for fuente, dia, n in filas]
+
+    def llegadas_en_plazo(
+        self, fuente: str, *, desde: datetime, hoy: date, pronto: date
+    ) -> tuple[int, int]:
+        """Licitaciones de ``fuente`` vistas por primera vez desde ``desde`` y aún en plazo.
+
+        Y, de ellas, las que cierran como tarde el día ``pronto``.
+        """
+        with connect_read() as c:
+            fila = c.execute(
+                "SELECT COUNT(*), COUNT(*) FILTER (WHERE left(l.fecha_limite, 10) <= %s) "
+                "FROM licitaciones_unicas l "
+                f"WHERE {ORIGEN_DE_FUENTE_SQL} = %s AND {TECHNOLOGY_OBSERVED_SQL} "
+                "  AND l.primera_extraccion_ts >= %s "
+                # Redundante y con índice, como en `altas_por_dia`.
+                "  AND l.fecha_extraccion_ts >= %s "
+                "  AND left(l.fecha_limite, 10) >= %s",
+                (pronto.isoformat(), fuente, desde, desde - timedelta(days=1), hoy.isoformat()),
+            ).fetchone()
+        return int(fila[0]), int(fila[1])
 
     def latency_summary(self, *, limit: int = 50_000) -> dict[str, tuple[int, int]]:
         """Conteos ``{fuente: (en_24h, muestra)}`` agregados en SQL sobre las últimas ``limit`` filas."""

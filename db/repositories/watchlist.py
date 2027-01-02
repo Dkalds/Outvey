@@ -306,7 +306,7 @@ class WatchlistRepository:
                 "       pd.user_id, pd.matched_at, "
                 "       l.titulo, l.descripcion, l.organo_contratacion, "
                 "       l.cpv, l.importe, l.ccaa, l.estado, l.fecha_publicacion, "
-                "       l.fecha_limite, l.tecnologia, l.url, "
+                "       l.fecha_limite, l.primera_extraccion, l.tecnologia, l.url, "
                 # Base del importe (ADR-032): el correo dice «sin IVA» o
                 # «base desconocida», nunca un importe de base ignorada.
                 "       l.importe_tipo, l.importe_base_sin_iva, l.importe_con_iva, "
