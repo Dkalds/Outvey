@@ -111,12 +111,27 @@ def test_ministerio(cadena: tuple[str, ...], esperado: str | None) -> None:
         ("Serveis Municipals SA", ("Ajuntament de Reus",), (), None),
         ("Gerencia Municipal del Ayuntamiento de Móstoles", LOCAL, (1, 10), None),
         ("Servicios de la Comarca de Pamplona S.A.", (), (), None),
+        ("Escuela de Música del Ayuntamiento de Burlada", LOCAL, (1, 9), None),
+        # Un área suya sí, aunque lleve «servicios» en el nombre o la gobierne un consejo.
+        ("Mancomunidad de Servicios de Uribe Kosta", (), (), "administracion_general"),
+        ("Deputación de Lugo", (), (), "administracion_general"),
+        ("Presidencia del Consejo Insular de Menorca", (), (), "administracion_general"),
+        ("Presidencia del Consejo Insular de Aguas de Tenerife", (), (), "agua"),
+        (
+            "Concejalía de Turismo y Servicios Sociales del Ayuntamiento de Jaca",
+            LOCAL,
+            (1, 10),
+            "administracion_general",
+        ),
         # De la lista revisada, que solo rellena: lo que declara SUMA manda sobre ella.
         ("Dirección General de Ejie, S.A.", (), (), "administracion_general"),
         ("Compras de la Corporación de Radio y Televisión Española", (), (4, 8), "cultura"),
         ("Patronat de Turisme de la Diputació de Tarragona", (), (), "economia"),
         ("SUMA Gestión Tributaria", (), (4,), "economia"),
         ("Sprilur", (), (), None),
+        ("Agència per a la Competitivitat de l\u2019Empresa", (), (), "economia"),
+        # Con trozos de dos sectores no se elige uno.
+        ("Institut Municipal d'Urbanisme i Institut Barcelona Esports", (), (), None),
         ("Metro", ("Metro", *LOCAL), (109,), "transporte"),
         ("Canal", ("Canal", *LOCAL), (110,), "agua"),
         # El servicio que presta se lee en su nombre, declare varias actividades o ninguna.
@@ -160,6 +175,7 @@ def test_sector(
 def test_la_lista_usa_sectores_que_existen_y_trozos_que_casan() -> None:
     """Un trozo con tilde o mayúscula no casaría nunca, y nadie lo vería."""
     assert set(NOMBRES_POR_SECTOR) <= set(SECTORES)
-    for trozo in (t for trozos in NOMBRES_POR_SECTOR.values() for t in trozos):
-        assert trozo == sin_tildes(trozo).lower()
-        assert sector_de(trozo, (), ()) is not None, trozo
+    for sector, trozos in NOMBRES_POR_SECTOR.items():
+        for trozo in trozos:
+            assert trozo == sin_tildes(trozo).lower()
+            assert sector_de(trozo, (), ()) == sector, trozo

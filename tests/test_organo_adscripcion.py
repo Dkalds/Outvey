@@ -250,6 +250,28 @@ def test_el_cruce_sigue_a_su_fuente(bd: ModuleType) -> None:
     assert _cadena_de(f"nombre:{_NOMBRE}") is None
 
 
+def test_sin_jerarquia_queda_el_sector_que_dice_el_nombre(bd: ModuleType) -> None:
+    """TED y los RSS solo nombran al organismo: sin esto, lo que entra por ahí no tendría sector."""
+    sectores = {"Ayuntamiento de Jaca": "administracion_general", "Hospital": "sanidad"}
+    _licitacion(bd, "ted:1", fuente="ted", organo_contratacion="Ayuntamiento de Jaca")
+    _licitacion(bd, "ted:2", fuente="ted", organo_contratacion="Empresa X")
+    # Un código con dos nombres de sectores distintos no se sabe cuál es.
+    _licitacion(bd, "placsp:1", organo_ref_fuente="S28", organo_contratacion="Hospital")
+    _licitacion(bd, "placsp:2", organo_ref_fuente="S28", organo_contratacion="Ayuntamiento de Jaca")
+    _licitacion(bd, "placsp:3", organo_ref_fuente="Q15", organo_contratacion="Hospital")
+    assert repo.cruzar_por_nombre(sectores.get) == 2
+    assert repo.cruzar_por_nombre(sectores.get) == 0
+    assert {f.clave: (f.sector, f.cadena) for f in repo.todas()} == {
+        "nombre:Ayuntamiento de Jaca": ("administracion_general", ()),
+        "Q15": ("sanidad", ()),
+    }
+    # Su jerarquía sigue pendiente, y el anuncio que la traiga manda.
+    assert repo.claves_pendientes() == {"S28", "Q15"}
+    repo.guardar([replace(_FILA, clave="Q15")])
+    repo.cruzar_por_nombre(sectores.get)
+    assert _cadena_de("Q15") == _FILA.cadena
+
+
 def test_vincular_toma_el_organo_mas_frecuente_de_la_clave(bd: ModuleType) -> None:
     with bd.connect() as c:
         ids = [
@@ -316,7 +338,7 @@ def test_calidad_dice_que_organismos_faltan_por_sector(bd: ModuleType) -> None:
     _licitacion(bd, "placsp:3", organo_ref_fuente="S")
     _licitacion(bd, "placsp:4", organo_ref_fuente="M")
     _licitacion(bd, "ted:1", fuente="ted", organo_contratacion="Solo en TED")
-    _licitacion(bd, "ted:2", fuente="ted")
+    _licitacion(bd, "ted:2", fuente="ted", organo_contratacion="")
     # Ni los agregados ni los menores ni los duplicados confirmados son licitaciones.
     _licitacion(bd, "placsp:5", organo_ref_fuente="S", estado="AGR")
     _licitacion(bd, "placsp_menores:1", fuente="placsp_menores", organo_ref_fuente="S")

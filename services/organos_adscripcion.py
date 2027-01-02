@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from config.organismos_sector import NOMBRES_POR_SECTOR
+from config.organismos_sector import NOMBRES_POR_SECTOR, SIN_SECTOR_CLARO
 from shared.texto import sin_tildes
 
 #: Cambios de nombre del mismo ministerio. Uno nuevo se guarda tal cual.
@@ -86,22 +86,24 @@ _NODO_SIN_SECTOR_RE = re.compile(
 _NOMBRE_LOCAL_RE = re.compile(r"(?:ayuntamiento|ajuntament|alcaldia)\b")
 #: Una administración local o su gobierno: lleva de todo, que es lo que dice «servicios generales».
 _ADMINISTRACION_LOCAL_RE = re.compile(
-    r"\b(?:ayuntamientos?|ajuntament|concello|alcaldia|diputaci(?:on|o)|cabildo"
-    r"|consell (?:comarcal|insular)|area metropolitana|mancomuni(?:dad|tat)|comarca"
-    r"|entitat municipal descentralitzada)\b|^junta de gobierno local\b"
+    r"\b(?:ayuntamientos?|ajuntament|concello|alcaldia|diputaci(?:on|o)|deputacion|cabildo"
+    r"|conse(?:ll|jo) (?:comarcal|insular)|area metropolitana|mancomuni(?:dad|tat)|comarca"
+    r"|entitat municipal descentralitzada)\b|^junta de (?:gobierno|govern) local\b"
 )
 #: Lo que depende de ella tiene su propio cometido: «Patronat de Turisme de la Diputació».
 _ENTE_DEPENDIENTE_RE = re.compile(
-    r"\b(?:institut[oe]?|organism[eo]|patronato?|gerencia|epe|empresa|sociedad|fundacion?|consorcio?"
-    r"|agencia|conservatori|servicios|serveis|residuos|residus|promocio)\b|\bs\.?[al]\.?(?:u\.?)?$"
+    r"\b(?:institut[oe]?|organism[eo]|patronato?|gerencia|epe|empres[ae]s?|empresarial|sociedad"
+    r"|fundacion?|consorcio?|agencia|conservatorio?|escuela|escola|museo|museu|teatr[eo]"
+    r"|residencia|residuos|residus)\b|^(?:servicios|serveis)\b|\bs\.?[al]\.?(?:u\.?)?$"
 )
 #: Del trozo de nombre al sector, para quien nada de lo anterior aclara.
 _LISTA = {trozo: sector for sector, trozos in NOMBRES_POR_SECTOR.items() for trozo in trozos}
 _LISTA_RE = re.compile(rf"\b(?:{'|'.join(map(re.escape, _LISTA))})\b")
+_SIN_SECTOR_CLARO_RE = re.compile(rf"\b(?:{'|'.join(map(re.escape, SIN_SECTOR_CLARO))})\b")
 
 
 def _plegado(texto: str) -> str:
-    return sin_tildes(texto).lower()
+    return sin_tildes(texto).lower().replace("\u2019", "'")  # El apóstrofo tipográfico.
 
 
 def ministerio_de(cadena: Sequence[str]) -> str | None:
@@ -137,8 +139,14 @@ def _sector_por_servicio(nombre: str) -> str | None:
 
 
 def _sector_de_la_lista(nombre: str) -> str | None:
-    hallado = _LISTA_RE.search(_plegado(nombre))
-    return _LISTA[hallado.group()] if hallado else None
+    """El de los trozos que contiene su nombre, si todos son del mismo."""
+    dichos = {_LISTA[trozo] for trozo in _LISTA_RE.findall(_plegado(nombre))}
+    return dichos.pop() if len(dichos) == 1 else None
+
+
+def sin_sector_claro(nombre: str) -> bool:
+    """Ya se miró, y no le encaja ninguno."""
+    return bool(_SIN_SECTOR_CLARO_RE.search(_plegado(nombre)))
 
 
 def _es_administracion_local(nombre: str) -> bool:
@@ -156,8 +164,8 @@ def sector_de(nombre: str, cadena: Sequence[str], actividades: Sequence[int]) ->
     """
     return (
         _sector_publicado(nombre, cadena, actividades)
-        or _sector_de_la_lista(nombre)
         or ("administracion_general" if _es_administracion_local(nombre) else None)
+        or _sector_de_la_lista(nombre)
     )
 
 

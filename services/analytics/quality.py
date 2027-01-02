@@ -9,22 +9,20 @@ pandas perdía al convertir la columna a ``Timestamp``.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 from pydantic import BaseModel, Field, TypeAdapter
 
-from config.organismos_sector import SIN_SECTOR_CLARO
 from db.repositories import adjudicaciones as repo_adjudicaciones
 from db.repositories import organo_adscripcion as repo_adscripcion
 from db.repositories.aggregates import AggregateRepository
 from db.repositories.aggregates.calidad_forecast import CompletitudGlobal, CompletitudMesFila
 from observability.logging import get_logger
+from services.organos_adscripcion import sin_sector_claro
 from services.precalculo import Precalculo
 from shared.procedimientos import Familia, no_catalogados
-from shared.texto import sin_tildes
 
 log = get_logger(__name__)
 
@@ -231,7 +229,6 @@ MESES_TENDENCIA = 12
 
 #: Organismos sin sector que se enseñan.
 _MAX_SIN_SECTOR = 10
-_SIN_SECTOR_CLARO_RE = re.compile(rf"\b(?:{'|'.join(map(re.escape, SIN_SECTOR_CLARO))})\b")
 
 #: Desglose por columna de la pantalla, en este orden.
 _COLUMNAS_COMPLETITUD = (
@@ -419,11 +416,7 @@ def _sector_del_comprador() -> SectorDelComprador | None:
     if not total:
         return None
     sin_sector = sum(o["contratos"] for o in medido["organismos"])
-    pendientes = [
-        o
-        for o in medido["organismos"]
-        if not _SIN_SECTOR_CLARO_RE.search(sin_tildes(o["nombre"]).lower())
-    ]
+    pendientes = [o for o in medido["organismos"] if not sin_sector_claro(o["nombre"])]
     return SectorDelComprador(
         pct=round(100.0 * (total - sin_sector) / total, 1),
         sin_sector=sin_sector,

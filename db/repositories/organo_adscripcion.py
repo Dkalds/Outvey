@@ -10,7 +10,7 @@ que el guardado no lo cambia, ni uno sin jerarquía al que la trae.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 from typing import TypedDict
 
@@ -94,8 +94,11 @@ def guardar(filas: Sequence[FilaAdscripcion]) -> int:
 _SIN_ANUNCIO = "1970-01-01T00:00:00+00:00"
 
 
-def cruzar_por_nombre() -> int:
+def cruzar_por_nombre(sector_por_nombre: Callable[[str], str | None] = lambda _: None) -> int:
     """Da la jerarquía a los organismos cuyo código no la trae, por su nombre publicado.
+
+    A los que tampoco así la tienen les queda el sector que diga su nombre, si todos los
+    que usa dicen el mismo.
 
     PLACSP identificaba al organismo por su NIF hasta octubre de 2021, y TED y los RSS
     no dan código. Vale el nombre idéntico, el de ahora o uno anterior, si lleva a una sola
@@ -144,12 +147,28 @@ def cruzar_por_nombre() -> int:
             "ORDER BY x.clave, a.visto_en::timestamptz DESC, a.clave",
             (ESTADO_AGREGADO, *[_SIN_ANUNCIO] * 4),
         ).fetchall()
+        sueltas = c.execute(
+            "SELECT k.clave, array_agg(k.nombre ORDER BY k.n DESC, k.nombre) FROM ("
+            f"  SELECT {clave_adscripcion_sql('l')} AS clave, {nombre('l.organo_contratacion')}, "
+            "          count(*) AS n FROM licitaciones l "
+            "   WHERE COALESCE(l.estado, '') <> %s AND l.fuente <> 'pscp' "
+            "     AND l.organo_contratacion <> '' GROUP BY 1, 2) k "
+            "WHERE NOT EXISTS (SELECT 1 FROM organo_adscripcion a "
+            f"   WHERE a.clave = k.clave AND {leida}) GROUP BY k.clave",
+            (ESTADO_AGREGADO, _SIN_ANUNCIO),
+        ).fetchall()
     cruzadas = [
         FilaAdscripcion(
             clave, nombre, tuple(cadena), tuple(actividades), ministerio, sector, _SIN_ANUNCIO
         )
         for clave, nombre, cadena, actividades, ministerio, sector in filas
     ]
+    con_cadena = {f.clave for f in cruzadas}
+    for clave, nombres in sueltas:
+        sectores = {sector_por_nombre(n) for n in nombres}
+        sector = sectores.pop() if len(sectores) == 1 else None
+        if sector and clave not in con_cadena:
+            cruzadas.append(FilaAdscripcion(clave, nombres[0], (), (), None, sector, _SIN_ANUNCIO))
     with connect() as c:
         borradas = c.execute(
             "DELETE FROM organo_adscripcion WHERE visto_en = %s AND clave <> ALL(%s::text[])",
@@ -159,7 +178,7 @@ def cruzar_por_nombre() -> int:
 
 
 def claves_pendientes() -> set[str]:
-    """Organismos del corpus sin fila que algún anuncio puede dar.
+    """Organismos del corpus sin fila, o solo con su nombre, que algún anuncio puede dar.
 
     No cuentan los que la fuente solo nombra ni los que solo publican contratos menores, en
     la PSCP (``AGR``) o en PLACSP: no están en los ZIP mensuales, y el reproceso los leería
@@ -172,8 +191,9 @@ def claves_pendientes() -> set[str]:
             f"WHERE COALESCE(l.estado, '') <> %s AND {clave} IS NOT NULL "
             f"AND {excluir_contratos_menores_sql('l.id_externo')} "
             "AND (l.organo_ref_fuente IS NOT NULL OR l.fuente = 'pscp') "
-            f"AND NOT EXISTS (SELECT 1 FROM organo_adscripcion a WHERE a.clave = {clave})",
-            (ESTADO_AGREGADO,),
+            f"AND NOT EXISTS (SELECT 1 FROM organo_adscripcion a WHERE a.clave = {clave} "
+            "AND (a.visto_en <> %s OR cardinality(a.cadena) > 0))",
+            (ESTADO_AGREGADO, _SIN_ANUNCIO),
         ).fetchall()
     return {str(fila[0]) for fila in filas}
 
@@ -242,8 +262,8 @@ def sin_sector() -> SinSector:
     with connect_read() as c:
         filas = c.execute(
             "SELECT CASE WHEN a.sector IS NULL THEN "
-            "         COALESCE(a.nombre, l.organo_contratacion, 'Sin organismo publicado') END "
-            "         AS nombre, "
+            "         COALESCE(a.nombre, NULLIF(l.organo_contratacion, ''), "
+            "                  'Sin organismo publicado') END AS nombre, "
             "       CASE WHEN a.sector IS NULL THEN a.cadena[1] END AS depende_de, "
             "       count(*) AS n FROM licitaciones l "
             f"LEFT JOIN organo_adscripcion a ON a.clave = {clave_adscripcion_sql('l')} "

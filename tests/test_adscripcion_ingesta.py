@@ -176,5 +176,11 @@ def test_la_pasada_cruza_por_nombre_lo_que_no_trae_codigo(bd: ModuleType) -> Non
             "fecha_extraccion) SELECT 'ted:1', 'x', 'ted', organo_contratacion, '2026-12-30' "
             "FROM licitaciones"
         )
+        c.execute(
+            "INSERT INTO licitaciones (id_externo, titulo, fuente, organo_contratacion, "
+            "fecha_extraccion) VALUES ('ted:2', 'x', 'ted', 'Ayuntamiento de Jaca', '2026-12-30')"
+        )
     _run_organos_resolve()
-    assert [f.clave.startswith("nombre:") for f in repo.todas()] == [False, True]
+    assert [f.clave.startswith("nombre:") for f in repo.todas()] == [False, True, True]
+    # De quien no se sabe la jerarquía, el sector que dice su nombre.
+    assert "administracion_general" in {f.sector for f in repo.todas() if not f.cadena}
