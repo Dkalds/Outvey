@@ -16,9 +16,11 @@ import pandas as pd
 from pydantic import BaseModel, Field, TypeAdapter
 
 from db.repositories import adjudicaciones as repo_adjudicaciones
+from db.repositories import organo_adscripcion as repo_adscripcion
 from db.repositories.aggregates import AggregateRepository
 from db.repositories.aggregates.calidad_forecast import CompletitudGlobal, CompletitudMesFila
 from observability.logging import get_logger
+from services.organos_adscripcion import sin_sector_claro
 from services.precalculo import Precalculo
 from shared.procedimientos import Familia, no_catalogados
 
@@ -45,7 +47,18 @@ _COMPLETITUD_MENSUAL = Precalculo(
     TypeAdapter(list[CompletitudMesFila]),
     lambda: _repo.quality_completitud_mensual(desde_iso=inicio_ventana_tendencia()),
 )
-PRECALCULOS_CALIDAD = (_COMPLETITUD, _CODELIST, _ADJ_POR_FUENTE, _COMPLETITUD_MENSUAL)
+_SIN_SECTOR = Precalculo(
+    "q_sin_sector",
+    TypeAdapter(repo_adscripcion.SinSector),
+    lambda: repo_adscripcion.sin_sector(),
+)
+PRECALCULOS_CALIDAD = (
+    _COMPLETITUD,
+    _CODELIST,
+    _ADJ_POR_FUENTE,
+    _COMPLETITUD_MENSUAL,
+    _SIN_SECTOR,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +136,24 @@ class CompletitudMes(BaseModel):
     pct_fecha_limite: float
 
 
+class OrganismoSinSector(BaseModel):
+    """Un organismo comprador del que no se sabe el sector."""
+
+    nombre: str
+    depende_de: str | None = None
+    contratos: int
+
+
+class SectorDelComprador(BaseModel):
+    """De cuántas licitaciones se sabe el sector de quien compra, y a quién mirar."""
+
+    pct: float = Field(description="Porcentaje de licitaciones con sector")
+    sin_sector: int
+    #: Los que más contratos tienen, sin los ya mirados que no encajan en ninguno
+    #: (``config.organismos_sector.SIN_SECTOR_CLARO``).
+    pendientes: list[OrganismoSinSector]
+
+
 class QualityResult(BaseModel):
     """Data quality metrics."""
 
@@ -183,6 +214,8 @@ class QualityResult(BaseModel):
     # métricas hasta que alguien decide; la cola se trabaja en
     # `/admin/revision/duplicados`. `None` = NO MEDIDO, misma regla que arriba.
     duplicados_pendientes: int | None = None
+    # Sector del organismo comprador (`config/organismos_sector.py`). `None` = NO MEDIDO.
+    sector_del_comprador: SectorDelComprador | None = None
     # RFC ux-calidad-datos #3 — tendencia de completitud por mes de
     # PUBLICACIÓN, últimos `MESES_TENDENCIA` meses. Cada punto es la cohorte de
     # ese mes medida hoy, no un snapshot histórico (no hay tabla de
@@ -193,6 +226,9 @@ class QualityResult(BaseModel):
 
 #: Meses de la tendencia de completitud (incluido el mes en curso).
 MESES_TENDENCIA = 12
+
+#: Organismos sin sector que se enseñan.
+_MAX_SIN_SECTOR = 10
 
 #: Desglose por columna de la pantalla, en este orden.
 _COLUMNAS_COMPLETITUD = (
@@ -369,6 +405,25 @@ def _duplicados_pendientes() -> int | None:
         return None
 
 
+def _sector_del_comprador() -> SectorDelComprador | None:
+    """Cobertura del sector y los organismos que faltan. Best-effort como sus vecinas."""
+    try:
+        medido = _SIN_SECTOR.obtener()
+    except Exception:
+        log.warning("quality_sector_unavailable", exc_info=True)
+        return None
+    total = medido["contratos"]
+    if not total:
+        return None
+    sin_sector = sum(o["contratos"] for o in medido["organismos"])
+    pendientes = [o for o in medido["organismos"] if not sin_sector_claro(o["nombre"])]
+    return SectorDelComprador(
+        pct=round(100.0 * (total - sin_sector) / total, 1),
+        sin_sector=sin_sector,
+        pendientes=[OrganismoSinSector.model_validate(o) for o in pendientes[:_MAX_SIN_SECTOR]],
+    )
+
+
 def _adjudicaciones_por_fuente() -> list[AdjudicacionesPorFuente]:
     """Cobertura por fuente, tolerante a fallo.
 
@@ -449,6 +504,7 @@ def get_quality() -> QualityResult:
         organos_cobertura_pct=organos_cobertura_pct,
         organos_revision_pendiente=organos_revision_pendiente,
         duplicados_pendientes=_duplicados_pendientes(),
+        sector_del_comprador=_sector_del_comprador(),
     )
     total = stats["total"]
     if total:

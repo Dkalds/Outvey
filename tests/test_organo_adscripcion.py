@@ -9,6 +9,7 @@ import pytest
 
 from db.repositories import organo_adscripcion as repo
 from db.repositories.organo_adscripcion import FilaAdscripcion
+from services.analytics.quality import get_quality
 
 _FILA = FilaAdscripcion(
     clave="10000380051262",
@@ -249,6 +250,42 @@ def test_el_cruce_sigue_a_su_fuente(bd: ModuleType) -> None:
     assert _cadena_de(f"nombre:{_NOMBRE}") is None
 
 
+def test_un_cruce_que_deja_de_valer_pierde_su_jerarquia(bd: ModuleType) -> None:
+    """Aunque su nombre diga un sector: el ministerio que tenía ya no se sabe."""
+    clave = f"nombre:{_NOMBRE}"
+    repo.guardar([replace(_FILA, nombre=_NOMBRE)])
+    _licitacion(bd, "ted:1", fuente="ted", organo_contratacion=_NOMBRE)
+    repo.cruzar_por_nombre(lambda _: "cultura")
+    assert _cadena_de(clave) == _FILA.cadena
+    repo.guardar([replace(_FILA, clave="Z", nombre=_NOMBRE, cadena=("Otro",))])
+    repo.cruzar_por_nombre(lambda _: "cultura")
+    (fila,) = (f for f in repo.todas() if f.clave == clave)
+    assert (fila.cadena, fila.ministerio, fila.sector) == ((), None, "cultura")
+    assert repo.cruzar_por_nombre(lambda _: "cultura") == 0
+
+
+def test_sin_jerarquia_queda_el_sector_que_dice_el_nombre(bd: ModuleType) -> None:
+    """TED y los RSS solo nombran al organismo: sin esto, lo que entra por ahí no tendría sector."""
+    sectores = {"Ayuntamiento de Jaca": "administracion_general", "Hospital": "sanidad"}
+    _licitacion(bd, "ted:1", fuente="ted", organo_contratacion="Ayuntamiento de Jaca")
+    _licitacion(bd, "ted:2", fuente="ted", organo_contratacion="Empresa X")
+    # Un código con dos nombres de sectores distintos no se sabe cuál es.
+    _licitacion(bd, "placsp:1", organo_ref_fuente="S28", organo_contratacion="Hospital")
+    _licitacion(bd, "placsp:2", organo_ref_fuente="S28", organo_contratacion="Ayuntamiento de Jaca")
+    _licitacion(bd, "placsp:3", organo_ref_fuente="Q15", organo_contratacion="Hospital")
+    assert repo.cruzar_por_nombre(sectores.get) == 2
+    assert repo.cruzar_por_nombre(sectores.get) == 0
+    assert {f.clave: (f.sector, f.cadena) for f in repo.todas()} == {
+        "nombre:Ayuntamiento de Jaca": ("administracion_general", ()),
+        "Q15": ("sanidad", ()),
+    }
+    # Su jerarquía sigue pendiente, y el anuncio que la traiga manda.
+    assert repo.claves_pendientes() == {"S28", "Q15"}
+    repo.guardar([replace(_FILA, clave="Q15")])
+    repo.cruzar_por_nombre(sectores.get)
+    assert _cadena_de("Q15") == _FILA.cadena
+
+
 def test_vincular_toma_el_organo_mas_frecuente_de_la_clave(bd: ModuleType) -> None:
     with bd.connect() as c:
         ids = [
@@ -299,3 +336,43 @@ def test_el_script_de_medida_dice_de_quien_depende_cada_uno(bd: ModuleType, caps
     assert "placsp" in salida and "100,0 %" in salida
     assert f"{inta}: Ministerio de Defensa" in salida
     assert "ISDEFE: sin guardar" in salida
+
+
+def test_calidad_dice_que_organismos_faltan_por_sector(bd: ModuleType) -> None:
+    """Cuenta lo que enseña el producto, y no repite lo que ya se miró sin encontrarle sector."""
+    repo.guardar(
+        [
+            _FILA,
+            replace(_FILA, clave="S", nombre="Ente sin aclarar", sector=None, cadena=("Junta",)),
+            replace(_FILA, clave="M", nombre="Mutua Balear", sector=None, cadena=()),
+        ]
+    )
+    _licitacion(bd, "placsp:1", organo_ref_fuente=_FILA.clave)
+    _licitacion(bd, "placsp:2", organo_ref_fuente="S")
+    _licitacion(bd, "placsp:3", organo_ref_fuente="S")
+    _licitacion(bd, "placsp:4", organo_ref_fuente="M")
+    _licitacion(bd, "ted:1", fuente="ted", organo_contratacion="Solo en TED")
+    _licitacion(bd, "ted:2", fuente="ted", organo_contratacion="")
+    # Ni los agregados ni los menores ni los duplicados confirmados son licitaciones.
+    _licitacion(bd, "placsp:5", organo_ref_fuente="S", estado="AGR")
+    _licitacion(bd, "placsp_menores:1", fuente="placsp_menores", organo_ref_fuente="S")
+    _licitacion(bd, "ted:3", fuente="ted", organo_contratacion="Solo en TED")
+    with bd.connect() as c:
+        c.execute(
+            "INSERT INTO licitaciones_duplicados (licitacion_id, canonical_id, status, confianza, "
+            "detectado_en) VALUES ('ted:3', 'ted:1', 'confirmed', 1, '2026-12-30')"
+        )
+
+    sector = get_quality().sector_del_comprador
+
+    assert sector is not None
+    assert (sector.pct, sector.sin_sector) == (16.7, 5)
+    assert [(o.nombre, o.depende_de, o.contratos) for o in sector.pendientes] == [
+        ("Ente sin aclarar", "Junta", 2),
+        ("Sin organismo publicado", None, 1),
+        ("Solo en TED", None, 1),
+    ]
+
+
+def test_sin_licitaciones_el_sector_no_se_mide(bd: ModuleType) -> None:
+    assert get_quality().sector_del_comprador is None

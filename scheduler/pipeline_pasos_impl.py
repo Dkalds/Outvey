@@ -356,13 +356,14 @@ def _run_organos_resolve() -> str:
     from config import settings as _settings
     from db.repositories.organo_adscripcion import cruzar_por_nombre, vincular_organos
     from services.organos import resolver_pendientes
+    from services.organos_adscripcion import sector_de
 
     resumen = resolver_pendientes(
         max_grafias=int(_settings.ORGANOS_RESOLVE_MAX_GRAFIAS),
         presupuesto_s=float(_settings.ORGANOS_RESOLVE_BUDGET_S),
     )
     # Después de resolver: el enlace sale del ``organo_id`` que acaba de asignarse.
-    cruzados = cruzar_por_nombre()
+    cruzados = cruzar_por_nombre(lambda nombre: sector_de(nombre, (), ()))
     vinculados = vincular_organos()
     log.info(
         "pipeline_organos_resolve_completed",
