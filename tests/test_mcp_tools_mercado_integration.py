@@ -262,6 +262,7 @@ def test_similares_da_el_contrato_anterior_y_los_parecidos(mercado: None) -> Non
     # Identidad interna del adjudicatario: no se publica, tampoco en la API.
     assert not {"adjudicatario_clave", "adjudicatario_nif"} & set(anterior)
     assert len(similares("M-NUEVA", limite=1)["similares"]) == 1
+    assert salida["metodo"] in {"fts", "embedding"}
     json.dumps(salida)
 
 
