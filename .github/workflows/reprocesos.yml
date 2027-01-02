@@ -4,7 +4,8 @@ name: Reprocesos nocturnos (reglas nuevas sobre datos guardados)
 # `scheduler/reprocesos.py` y este workflow la aplica a lo ya guardado, por
 # trozos, hasta terminar (docs/runbooks/reprocesos.md). Después relee un mes de
 # los que la cola de fallos tiene pendientes (docs/runbooks/dlq-replay.md) o, si no
-# hay ninguno, el siguiente de `relectura-placsp`. PSCP entera va en
+# hay ninguno, el siguiente de `relectura-placsp` o, acabada esa, de
+# `relectura-placsp-historico`. PSCP entera va en
 # `relectura-pscp.yml`; `rehacer: relectura-pscp` solo la deja pedida para el sábado.
 #
 # Se apaga con la variable de repo `REPROCESOS_ENABLED=false`; `deshacer` sigue
@@ -49,6 +50,7 @@ on:
           - avisos-modificacion
           - buscar-actas
           - relectura-placsp
+          - relectura-placsp-historico
           - relectura-pscp
       deshacer:
         description: "Revertir lo que hizo una reparación en los últimos 30 días (vacío = nada)"

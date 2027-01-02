@@ -251,6 +251,9 @@ def test_terminado_mira_la_version_guardada(db) -> None:
     assert not terminado("separar-empresas")
     db.set_cursor("reproceso_separar-empresas", etag=None, last_modified="1")
     assert terminado("separar-empresas")
+    # Repitiéndose por `repetir_si`: completada una vez, y otra vez a medias.
+    db.set_cursor("reproceso_separar-empresas", etag="1", last_modified="1")
+    assert not terminado("separar-empresas")
 
 
 @pytest.mark.parametrize("reproceso", REPROCESOS, ids=lambda r: r.nombre)

@@ -42,7 +42,7 @@ tiene que contestar: si cambia lo que se escribe, sube también `version`.
 | `pscp-huerfanas` | cambia qué ficha de PSCP se da por retirada |
 | `avisos-modificacion` | cambia qué fila de TED es un aviso de modificación y no una licitación |
 | `buscar-actas` | nunca por versión: pide la ficha de cada expediente adjudicado en la PSCP, Euskadi o Andalucía de la que aún no se sabe quién se presentó (`scraper/actas_plataforma.py`). Releer las ya leídas es subir `EXTRACTION_VERSION` en `services/puntuaciones_acta.py` |
-| `relectura-placsp`, `relectura-ted`, `relectura-pscp` | el lector guarda un campo nuevo que hay que traer al histórico; no llevan huella, lo decide quien cambia el lector. Las de PLACSP y PSCP además se repiten una vez cuando la auditoría de verdad del dato da por malo lo que arreglan ([ADR-049](../adr/ADR-049-cada-umbral-tiene-consecuencia.md)) |
+| `relectura-placsp`, `relectura-placsp-historico`, `relectura-ted`, `relectura-pscp` | el lector guarda un campo nuevo que hay que traer al histórico; no llevan huella, lo decide quien cambia el lector. Para traer un campo de PLACSP también a 2018-2024 hay que subir las dos versiones. `relectura-placsp` y `relectura-pscp` además se repiten una vez cuando la auditoría de verdad del dato da por malo lo que arreglan ([ADR-049](../adr/ADR-049-cada-umbral-tiene-consecuencia.md)) |
 
 Los nombres de los que arreglan un dato mal guardado están en `shared/reparaciones.py`,
 que cualquier capa puede importar para citarlos.
@@ -98,6 +98,7 @@ Un campo que el lector no guardaba solo llega volviendo a leer el anuncio. Lo ha
 | Relectura | Cuándo corre | Qué lee cada vez |
 | --- | --- | --- |
 | `relectura-placsp` | la misma noche, en la hora de la cola de fallos y si esta no gastó el turno | un ZIP mensual, de 2025-01 al mes en curso |
+| `relectura-placsp-historico` | en el mismo hueco, cuando acaba `relectura-placsp` y mientras no se repita ni esté descartada | un ZIP mensual, de 2018-01 a 2024-12: 84 noches como poco. Los que faltan en la base no se suman en el informe mensual |
 | `relectura-ted` | con los demás reprocesos | por la API: primero, de una vez, solo los avisos de modificación de 2024-11 a 2026-05; después, todo, un mes por pasada desde 2026-06, que es desde cuando la base tiene TED |
 | `relectura-pscp` | los sábados, entre las 22:12 y las 22:25 UTC, en `relectura-pscp.yml` | todo |
 
@@ -187,7 +188,8 @@ Con una migración pendiente corre un commit anterior ([ADR-041](../adr/ADR-041-
 cuyas versiones son menores que las guardadas, y no reprocesa.
 
 Su último paso relee un mes de la cola de fallos ([dlq-replay.md](dlq-replay.md)) o, si
-no hay ninguno, el siguiente de `relectura-placsp`.
+no hay ninguno, el siguiente de `relectura-placsp` o, acabada esa, de
+`relectura-placsp-historico`.
 
 ## Apagarlo
 

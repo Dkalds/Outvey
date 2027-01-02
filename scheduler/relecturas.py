@@ -4,9 +4,9 @@ Un campo que el lector no guardaba (el sistema de contratación, el historial de
 modificaciones) solo llega volviendo a leer el anuncio. Son trozos de
 ``scheduler.reprocesos``, sin diario: escribe el upsert de la ingesta, idempotente.
 
-- **PLACSP**, un ZIP mensual por noche. Cada mes se mide antes y después
-  (``db.repositories.verificacion_reingesta``): si aparecen defectos que no había, se
-  para y avisa.
+- **PLACSP**, un ZIP mensual por noche: primero desde 2025 y, al acabar, los de 2018 a
+  2024. Cada mes se mide antes y después (``db.repositories.verificacion_reingesta``): si
+  aparecen defectos que no había, se para y avisa.
 - **TED**, un mes por noche, por la API.
 - **PSCP**, entera de una vez.
 
@@ -37,11 +37,14 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 PLACSP: Final = "relectura-placsp"
+PLACSP_HISTORICO: Final = "relectura-placsp-historico"
 TED: Final = "relectura-ted"
 PSCP: Final = "relectura-pscp"
 
-#: Primer mes de PLACSP que hay en el corpus.
+#: Desde aquí, lo reciente, que es casi todo lo de PLACSP.
 _PRIMER_MES_PLACSP: Final = "2025-01"
+#: Lo anterior, unos 3.500 expedientes, va después y aparte: son 84 noches.
+_HISTORICO_PLACSP: Final = ("2018-01", "2024-12")
 #: La base tiene TED desde el mes siguiente. De este y los anteriores se leen de una vez
 #: solo los avisos de modificación (929), que se enlazan también con expedientes de PLACSP.
 _PRIMER_MES_TED: Final = "2026-05"
@@ -126,21 +129,23 @@ def _por_meses(
     primer_mes: str,
     hay_filas: bool,
     releer: Callable[[str], ConnectorRunResult],
+    ultimo_mes: str = "",
 ) -> Avance:
-    """El mes siguiente a ``cursor``, y hasta la noche que viene."""
+    """El mes siguiente a ``cursor``, y hasta la noche que viene. Sin ``ultimo_mes``, el actual."""
+    ultimo = ultimo_mes or mes_actual()
     e = estado(nombre)
     if not cursor or e is None:
         _guardar(nombre, Estado())
         # Releer es corregir lo que hay: una base que nunca ingirió la fuente no se llena así.
         return Avance(mes_mas(primer_mes, -1), terminado=not hay_filas)
     mes = mes_mas(cursor, 1)
-    if e.descartada or mes > mes_actual():
+    if e.descartada or mes > ultimo:
         return Avance(cursor, terminado=True)
     if not _empezar(nombre, e, mes):
         log.warning("relectura_mes_saltado", reproceso=nombre, mes=mes)
         e.saltados.append(mes)
         _guardar(nombre, e)
-        return Avance(mes, terminado=mes == mes_actual())
+        return Avance(mes, terminado=mes == ultimo)
     try:
         leido = _leido(nombre, e, releer(mes))
     except RelecturaEmpeora as exc:
@@ -148,7 +153,7 @@ def _por_meses(
         return Avance(cursor, terminado=True)
     if not leido:
         return Avance(cursor, terminado=False, pausa=True)
-    return Avance(mes, terminado=mes == mes_actual(), contadores={"meses": 1}, pausa=True)
+    return Avance(mes, terminado=mes == ultimo, contadores={"meses": 1}, pausa=True)
 
 
 # ── PLACSP ───────────────────────────────────────────────────────────────────
@@ -193,6 +198,18 @@ def releer_placsp(cursor: str) -> Avance:
 
     hay_filas = bool(cursor) or licitaciones_placsp()["filas"] > 0
     return _por_meses(PLACSP, cursor, _PRIMER_MES_PLACSP, hay_filas, _releer_mes_placsp)
+
+
+def releer_placsp_historico(cursor: str) -> Avance:
+    from db.repositories.verificacion_reingesta import licitaciones_placsp
+
+    reciente = estado(PLACSP)
+    if reciente is not None and reciente.descartada:
+        # El lector que empeoró lo reciente haría lo mismo aquí: espera a que se arregle.
+        return Avance(cursor, terminado=False, pausa=True)
+    primero, ultimo = _HISTORICO_PLACSP
+    hay_filas = bool(cursor) or licitaciones_placsp()["filas"] > 0
+    return _por_meses(PLACSP_HISTORICO, cursor, primero, hay_filas, _releer_mes_placsp, ultimo)
 
 
 # ── TED ──────────────────────────────────────────────────────────────────────

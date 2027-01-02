@@ -266,7 +266,13 @@ def _reparaciones() -> list[Metrica]:
 
 def _relecturas() -> list[Metrica]:
     estados = {
-        n: relecturas.estado(n) for n in (relecturas.PLACSP, relecturas.TED, relecturas.PSCP)
+        n: relecturas.estado(n)
+        for n in (
+            relecturas.PLACSP,
+            relecturas.PLACSP_HISTORICO,
+            relecturas.TED,
+            relecturas.PSCP,
+        )
     }
     empezadas = {nombre: e for nombre, e in estados.items() if e is not None and e.en_curso}
 
@@ -277,7 +283,9 @@ def _relecturas() -> list[Metrica]:
             if cuenta
         )
 
-    faltan = por_tramo({nombre: e.ausentes for nombre, e in empezadas.items()})
+    # El corpus no quiso cubrir lo anterior a 2025: sumarlo taparía lo que falta de lo demás.
+    ausentes = {n: e.ausentes for n, e in empezadas.items() if n != relecturas.PLACSP_HISTORICO}
+    faltan = por_tramo(ausentes)
     repetidos = por_tramo({nombre: e.repetidos for nombre, e in empezadas.items()})
     fallos = por_tramo({nombre: e.fallos for nombre, e in empezadas.items()})
     notas = []
@@ -292,7 +300,7 @@ def _relecturas() -> list[Metrica]:
         Metrica(
             "relecturas_ausentes",
             "Expedientes que la fuente publica y no están en la base",
-            sum(sum(e.ausentes.values()) for e in empezadas.values()) if empezadas else None,
+            sum(sum(cuenta.values()) for cuenta in ausentes.values()) if ausentes else None,
             # PLACSP repite en cada ZIP lo que cambió ese mes.
             nota=faltan and f"uno puede contar en varios meses; {faltan}",
         ),

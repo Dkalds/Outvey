@@ -79,7 +79,7 @@ _CADA_CUANTO_MIRA_S = 60.0
 
 #: Primer mes con adjudicaciones multilote guardadas sin lote.
 _PRIMER_MES_LOTES = "2025-01"
-#: Primer mes de PLACSP que hay en el corpus: antes no hay organismos que buscar.
+#: Desde aquí, casi todo lo de PLACSP: los organismos anteriores a este mes no se buscan.
 _PRIMER_MES_ADSCRIPCION = "2025-01"
 #: Meses de ZIP hacia atrás en los que se busca el expediente de un aviso TED
 #: vigente: PLACSP lo publica antes que TED, pero no medio año antes.
@@ -281,6 +281,12 @@ def _relectura_placsp(cursor: str) -> Avance:
     from scheduler.relecturas import releer_placsp
 
     return releer_placsp(cursor)
+
+
+def _relectura_placsp_historico(cursor: str) -> Avance:
+    from scheduler.relecturas import releer_placsp_historico
+
+    return releer_placsp_historico(cursor)
 
 
 def _umbral_superado(nombre: str) -> bool:
@@ -685,6 +691,17 @@ REPROCESOS: tuple[Reproceso, ...] = (
         repetir_si=partial(_umbral_superado, "relectura-placsp"),
         carril="mes",
     ),
+    # Aparte para que `repetir_si` no vuelva a pedir estos 84 meses con cada violación.
+    Reproceso(
+        nombre="relectura-placsp-historico",
+        version=1,
+        hecha_al_estrenar=0,
+        trozo=_relectura_placsp_historico,
+        regla=(),
+        huella=_SIN_REGLA,
+        despues_de="relectura-placsp",
+        carril="mes",
+    ),
     Reproceso(
         nombre="relectura-pscp",
         version=3,
@@ -855,9 +872,10 @@ def _sin_avanzar(reproceso: Reproceso, completada: int) -> bool:
 
 
 def terminado(nombre: str, registro: tuple[Reproceso, ...] = REPROCESOS) -> bool:
-    """¿Se completó su versión actual? Sin fila de estado, no."""
+    """¿Se completó su versión actual? Sin fila de estado, o mientras se repite, no."""
     (reproceso,) = (r for r in registro if r.nombre == nombre)
-    return _completada(reproceso) >= reproceso.version
+    a_medias = str((get_cursor(_fila(nombre)) or {}).get("etag") or "") == str(reproceso.version)
+    return _completada(reproceso) >= reproceso.version and not a_medias
 
 
 # ── Pasada ───────────────────────────────────────────────────────────────────

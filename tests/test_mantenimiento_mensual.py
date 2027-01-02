@@ -199,7 +199,12 @@ def test_el_informe_cuenta_lo_que_no_se_pudo_releer(tmp_db) -> None:
     reprocesos._guardar("relectura-placsp", completada=99)
     pscp = {"en_curso": "entera", "repetidos": {"entera": 112}}
     registros.registrar(registros.RELECTURA, "relectura-pscp", ok=True, datos=pscp)
-    _, sin_corregir, sin_leer = informe._relecturas()
+    historico = {"en_curso": "2019-02", "ausentes": {"2019-02": 900}}
+    registros.registrar(registros.RELECTURA, "relectura-placsp-historico", ok=True, datos=historico)
+    ausentes, sin_corregir, sin_leer = informe._relecturas()
+    # El corpus nunca quiso cubrir 2018-2024: sumarlos taparía lo que falta de lo reciente.
+    assert (ausentes.valor, "2019-02" in ausentes.nota) == (3, False)
+    assert "relectura-placsp-historico: va por 2019-02" in sin_leer.nota
     assert sin_leer.nota.startswith("relectura-placsp: terminada, saltados 2025-02; ")
     assert (sin_corregir.valor, sin_corregir.nota) == (
         113,

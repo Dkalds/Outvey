@@ -12,8 +12,18 @@ import pytest
 from config import settings
 from db.database import connect
 from scheduler import dlq_retry, relecturas
-from scheduler.relecturas import PLACSP, PSCP, TED, estado, releer_placsp, releer_pscp, releer_ted
-from scheduler.reprocesos import Avance
+from scheduler.relecturas import (
+    PLACSP,
+    PLACSP_HISTORICO,
+    PSCP,
+    TED,
+    estado,
+    releer_placsp,
+    releer_placsp_historico,
+    releer_pscp,
+    releer_ted,
+)
+from scheduler.reprocesos import REPROCESOS, Avance
 from scraper.connectors.base import ConnectorRunResult, run_connector
 from scraper.connectors.placsp import PlacspBulkConnector
 from scraper.connectors.pscp import PscpConnector
@@ -67,6 +77,38 @@ def test_placsp_relee_un_mes_por_noche_hasta_el_actual(conector: MagicMock) -> N
     e = estado(PLACSP)
     assert e is not None and e.ausentes == {"2025-02": 3}
     assert (e.repetidos, e.fallos) == ({"2025-02": 2}, {"2025-02": 1})
+
+
+def test_el_historico_va_de_2018_a_2024_y_no_toca_la_otra_relectura(conector: MagicMock) -> None:
+    _fila("placsp:1", "placsp")
+    cursor = releer_placsp_historico("").cursor
+    enero = releer_placsp_historico(cursor)
+    assert (enero.cursor, enero.terminado, enero.pausa) == ("2018-01", False, True)
+    # Acaba donde empieza la otra, aunque el mes actual vaya más allá.
+    ultimo = releer_placsp_historico("2024-11")
+    assert (ultimo.cursor, ultimo.terminado) == ("2024-12", True)
+    assert releer_placsp_historico("2024-12").terminado
+    assert [(c.args[0].year, c.args[0].month) for c in conector.call_args_list] == [
+        (2018, 1),
+        (2024, 12),
+    ]
+    assert estado(PLACSP) is None
+    e = estado(PLACSP_HISTORICO)
+    assert e is not None and e.en_curso == "2024-12"
+
+
+def test_el_historico_no_sigue_si_la_reciente_empeoro_el_dato(conector: MagicMock) -> None:
+    """El mismo lector haría lo mismo con 84 meses más."""
+    _fila("placsp:1", "placsp")
+    relecturas._guardar(PLACSP, relecturas.Estado(en_curso="2025-03", descartada=True))
+    assert releer_placsp_historico("2019-02") == Avance("2019-02", terminado=False, pausa=True)
+    conector.assert_not_called()
+
+
+def test_el_historico_espera_a_que_acabe_la_relectura_de_2025() -> None:
+    """Lo reciente se consulta más: los 84 meses viejos no le quitan la noche."""
+    historico = next(r for r in REPROCESOS if r.nombre == PLACSP_HISTORICO)
+    assert (historico.carril, historico.despues_de) == ("mes", PLACSP)
 
 
 def test_un_zip_que_no_se_publica_no_cuenta_como_mes_leido(monkeypatch: pytest.MonkeyPatch) -> None:
