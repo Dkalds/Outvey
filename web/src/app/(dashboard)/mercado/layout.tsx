@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 
-// El título vive en un layout de servidor porque la página del espacio es
-// cliente (necesita `?vista=`) y no puede exportar `metadata`. Sin esto la
-// pestaña del navegador decía sólo la marca en los cinco espacios nuevos,
-// mientras que las rutas que absorbieron sí tenían nombre propio.
+// El título vive en el layout, como en los demás espacios: sin él la pestaña del
+// navegador dice solo la marca.
 export const metadata: Metadata = {
   title: "Mercado",
 };

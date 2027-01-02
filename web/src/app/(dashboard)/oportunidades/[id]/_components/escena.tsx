@@ -178,7 +178,7 @@ export function Escena({
       {/* El relleno de abajo guarda el sitio del río: con un título largo crece la escena, no se pisan. */}
       <div
         className={cn(
-          "relative flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-4 pb-5 md:px-7 lg:min-h-[24.125rem] lg:flex-nowrap",
+          "relative flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-4 pb-5 md:px-6 lg:min-h-[24.125rem] lg:flex-nowrap",
           // Por debajo de `xl` la fila de acciones llega hasta el rótulo del dique.
           rotulado ? "lg:pb-54" : acciones ? "lg:pb-54 xl:pb-41" : "lg:pb-58",
         )}

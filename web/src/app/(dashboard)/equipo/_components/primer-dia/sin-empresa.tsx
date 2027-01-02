@@ -28,7 +28,7 @@ export function SinEmpresa({
             <PrimerasLicitaciones canManage={canManage}>
               <p className="text-tf-body text-muted-foreground">También puedes empezar por tu cuenta, sin equipo.</p>
             </PrimerasLicitaciones>
-            <div className="text-tf-body flex flex-wrap gap-x-6 gap-y-3 px-4 py-6 md:px-7">
+            <div className="text-tf-body flex flex-wrap gap-x-6 gap-y-3 px-4 py-6 md:px-6">
               <button type="button" className={enlace} onClick={() => ponerAncla(anclaDe("biblioteca"))}>
                 Abrir tu biblioteca
               </button>

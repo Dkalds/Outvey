@@ -60,7 +60,7 @@ function Banda({
   const frase = repaso ? fraseDeAvisos(repaso) : { primera: fallo ? "Tus avisos." : "Repasando tus avisos." };
   return (
     <div className={cn(MARCO, "overflow-hidden")}>
-      <div className="px-4 pt-5 pb-6 md:px-7">
+      <div className="px-4 pt-5 pb-6 md:px-6">
         <FraseBanda {...frase} />
         {repaso && (
           <p className="text-tf-body text-rail-foreground mt-3 max-w-[66ch] text-pretty">

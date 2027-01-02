@@ -175,7 +175,7 @@ export function EmbudoAncho({
           hondo={rio.hondo}
         />
       </svg>
-      <div className="relative px-7 pt-3.5">{children}</div>
+      <div className="relative px-6 pt-3.5">{children}</div>
       <ul aria-label={LISTA}>
         <Brazo en={SITIOS.identificadas}>
           <span className={ROTULO}>

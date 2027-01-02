@@ -60,7 +60,7 @@ export function ConexionesView({ organizacion }: { organizacion: Organization })
       <div className="bg-rail xl:grid xl:grid-cols-[minmax(0,1fr)_26rem]">
         <section
           aria-label="A qué programas avisa Outvey"
-          className={cn(MARCO, "min-w-0 px-4 pt-3 pb-4 md:px-7 md:pb-9")}
+          className={cn(MARCO, "min-w-0 px-4 pt-3 pb-4 md:px-6 md:pb-9")}
         >
           <div aria-live="polite">
             {data ? (
@@ -133,7 +133,7 @@ export function ConexionesView({ organizacion }: { organizacion: Organization })
         ) : null}
       </div>
       {organizacion.is_personal ? null : (
-        <div className="px-4 py-6 md:px-7 md:py-8">
+        <div className="px-4 py-6 md:px-6 md:py-8">
           <Llaves organizationId={organizacion.id} />
         </div>
       )}

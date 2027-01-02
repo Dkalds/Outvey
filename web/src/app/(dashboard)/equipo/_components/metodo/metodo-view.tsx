@@ -99,12 +99,12 @@ export function MetodoView({
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <div className={cn(MARCO, "flex-none")}>
-        <div aria-live="polite" className="px-4 pt-3 pb-4.5 md:px-7 md:pb-1.5">
+        <div aria-live="polite" className="px-4 pt-3 pb-4.5 md:px-6 md:pb-1.5">
           <FraseBanda primera="Así vive una oferta en tu equipo." {...fraseDe(abierta, metodo)} />
         </div>
         <Camino carteles={carteles} abierta={abierta} onAbrir={ponerAncla} />
       </div>
-      <div className="flex-1 px-4 pt-7 pb-10 md:px-7">
+      <div className="flex-1 px-4 pt-7 pb-10 md:px-6">
         {!canManage && abierta !== "informe" ? (
           <p className="text-tf-body text-muted-foreground mb-4">Lo cambia quien administra el equipo.</p>
         ) : null}
@@ -128,7 +128,7 @@ export function MetodoView({
 function Guardar({ metodo }: { metodo: Metodo }) {
   const { esPersonal, impedimento, guardando, guardar, descartar } = metodo;
   return (
-    <div className="sticky bottom-0 z-20 flex-none px-3 pb-3 md:px-7 md:pb-5">
+    <div className="sticky bottom-0 z-20 flex-none px-3 pb-3 md:px-6 md:pb-5">
       <div
         className={cn(
           MARCO,

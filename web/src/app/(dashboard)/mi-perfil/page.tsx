@@ -26,7 +26,7 @@ import { CONSOLE_SPACES } from "@/lib/console-spaces";
 import { VISTAS_FUSIONADAS } from "@/lib/space-views";
 import { PrimeraVez } from "./_components/primera-vez";
 import { QueBuscoView } from "./_components/que-busco/que-busco-view";
-import { cuerpoDePerfil, type Perfil, usePerfilScoring } from "./_hooks/use-perfil-scoring";
+import { cuerpoDePerfil, type Perfil, usePerfilScoring, valoresDe } from "./_hooks/use-perfil-scoring";
 import { useVistaPrevia } from "./_hooks/use-vista-previa";
 
 const SPACE = CONSOLE_SPACES.find((space) => space.key === "mi-perfil")!;
@@ -46,6 +46,8 @@ function QueBusco({ perfil, enBlanco, onEnBlanco }: { perfil: Perfil; enBlanco: 
   const primeraVez = !enBlanco && !perfil.hasProfile && !perfil.inherited;
   const previa = useVistaPrevia(cuerpoDePerfil(perfil.valores, perfil.organizationId), {
     enabled: data !== undefined && perfil.weightsValid && !primeraVez,
+    // Con cambios sin guardar, al volver de otra pestaña enseñaría lo de antes de cambiarlo.
+    guardado: data && !perfil.dirty ? cuerpoDePerfil(valoresDe(data), perfil.organizationId) : undefined,
   });
 
   if (perfil.isLoading) return <VistaMarcoEsqueleto />;
@@ -103,7 +105,15 @@ export default function MiPerfilPage() {
       marco
     >
       <AvisoCambiosSinGuardar activo={perfil.dirty} />
-      {vista === "que-busco" && <QueBusco perfil={perfil} enBlanco={enBlanco} onEnBlanco={() => setEnBlanco(true)} />}
+      {vista === "que-busco" && (
+        // Por organización: si no, la vista previa de una saldría con el perfil de la anterior.
+        <QueBusco
+          key={perfil.organizationId}
+          perfil={perfil}
+          enBlanco={enBlanco}
+          onEnBlanco={() => setEnBlanco(true)}
+        />
+      )}
       {vista === "avisos" && <AvisosView />}
       {vista === "cuenta" && <CuentaView ancla={fusionada?.ancla} />}
     </SpaceShell>

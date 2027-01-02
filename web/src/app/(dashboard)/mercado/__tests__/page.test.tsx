@@ -16,14 +16,14 @@ import { MERCADO } from "./datos";
 vi.mock("next/navigation", () => import("@/test/navegacion-superficial"));
 vi.mock("@/components/layout/menus-diferidos", () => ({ CampanaDiferida: () => null }));
 
-import MercadoPage from "../page";
+import { MercadoView } from "../_components/mercado-view";
 
 const RUTA = "GET /api/v1/analytics/mercado";
 
 function abrir(url = "/mercado", contesta: Contestacion = [200, MERCADO]) {
   irA(url);
   const api = apiDoble({ [RUTA]: contesta });
-  render(<MercadoPage />, { wrapper: conProveedores() });
+  render(<MercadoView />, { wrapper: conProveedores() });
   return api;
 }
 const titular = (texto: string | RegExp) => screen.findByRole("heading", { level: 2, name: texto });

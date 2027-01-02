@@ -121,7 +121,7 @@ export function PrimeraVez({ perfil, onEnBlanco }: { perfil: Perfil; onEnBlanco:
   return (
     <div className="h-full overflow-y-auto">
       <div className={MARCO}>
-        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-5 pb-6 md:px-7">
+        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-5 pb-6 md:px-6">
           <div className="min-w-0 flex-[1_1_20rem]">
             {conContratos && previa ? (
               <FraseBanda
@@ -169,7 +169,7 @@ export function PrimeraVez({ perfil, onEnBlanco }: { perfil: Perfil; onEnBlanco:
           />
         </div>
         <Mar previa={previa} rango={marcas} />
-        <div className="px-4 pt-1 pb-8 md:px-7">
+        <div className="px-4 pt-1 pb-8 md:px-6">
           <RangoDeImporte rango={marcas} onCambio={cambiar} />
         </div>
       </div>
