@@ -815,6 +815,35 @@ describe("EnPlazoView: filtrar", () => {
     await enUrl("importe_min=10000&importe_max=50000");
     expect(informar).toHaveBeenCalledOnce();
   });
+
+  it("si el rango al revés ya venía en el enlace, cerrar el menú no dice que no se ha aplicado", async () => {
+    const informar = vi.spyOn(toast, "info").mockImplementation(() => undefined);
+    pintar("?importe_min=200000&importe_max=50000");
+    await titular(/^Ninguna|^0 /);
+    await pulsar(/^Menú de Importe/);
+    const menu = await screen.findByRole("dialog", { name: "Columna Importe" });
+    expect(within(menu).getByRole("alert")).toHaveTextContent("«Desde» es mayor que «Hasta».");
+    fireEvent.keyDown(menu, { key: "Escape" });
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
+    expect(informar).not.toHaveBeenCalled();
+  });
+
+  it("un rango al revés que se deja por un atajo no vuelve al repetir el atajo de antes", async () => {
+    const enUrl = pintar("?importe_min=100000");
+    await titular(/^\d/);
+    await pulsar(/^Menú de Importe/);
+    const menu = await screen.findByRole("dialog", { name: "Columna Importe" });
+    const hasta = () => within(menu).getByLabelText("Hasta");
+    fireEvent.change(hasta(), { target: { value: "50 mil" } });
+    fireEvent.blur(hasta());
+    expect(within(menu).getByRole("alert")).toBeInTheDocument();
+    await pulsar("1 M € o más", menu);
+    await enUrl("importe_min=1000000");
+    await pulsar("100 mil € o más", menu);
+    await enUrl("importe_min=100000");
+    expect(within(menu).queryByRole("alert")).not.toBeInTheDocument();
+    expect(hasta()).toHaveDisplayValue("");
+  });
 });
 
 describe("EnPlazoView: ordenar, agrupar y columnas", () => {
@@ -2065,6 +2094,24 @@ describe("EnPlazoView: cuando no hay lista", () => {
     await titular(/^1 /);
     await waitFor(() => expect(pedidas(api, "/meta/filters")).not.toEqual([]));
     expect(screen.queryByRole("button", { name: "Avísame cuando salga otra" })).not.toBeInTheDocument();
+  });
+
+  it("de una provincia de la que no se sabe la comunidad tampoco se ofrece el aviso", async () => {
+    items = [licitacion({ id_externo: "m", ccaa: null, provincia: "Murcia" })];
+    pintar("?provincia=Murcia");
+    await titular(/^1 /);
+    await waitFor(() => expect(pedidas(api, "/meta/filters")).not.toEqual([]));
+    // El catálogo llega después de pedirlo: con él tampoco aparece.
+    await act(async () => new Promise((listo) => setTimeout(listo, 50)));
+    expect(screen.queryByRole("button", { name: "Avísame cuando salga otra" })).not.toBeInTheDocument();
+  });
+
+  it("un texto con comas cabe en un aviso", async () => {
+    pintar(`?${new URLSearchParams({ q: "campus, aulas" })}`);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Avísame cuando salga otra" }))[0]);
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(
+      `/mi-watchlist?prefill=${encodeURIComponent(JSON.stringify({ q: "campus, aulas" }))}`,
+    );
   });
 
   it.each(["sin_tecnologia=SAP", "fecha_desde=2026-12-31&tecnologia=ORACLE", "procedimiento=3&esperadas_max=1"])(

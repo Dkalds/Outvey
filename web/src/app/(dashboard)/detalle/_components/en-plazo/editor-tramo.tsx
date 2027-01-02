@@ -143,8 +143,10 @@ function Extremos({ mesa, m }: { mesa: Mesa; m: Magnitud }) {
   const { estado, filtrar } = mesa;
   const puesto = estado.filtros.tramos[m];
   const [pendiente, setPendiente] = useState<{ tramo: Tramo; sobre: string } | null>(null);
-  // Si el filtro cambia por otro lado (un atajo, quitarlo), lo que esperaba ya no cuenta.
-  const tramo = pendiente?.sobre === puesto.join() ? pendiente.tramo : puesto;
+  // Si el filtro cambia por otro lado (un atajo, quitarlo), lo que esperaba ya no cuenta, ni aunque vuelva a ser el de antes.
+  const caducado = pendiente != null && pendiente.sobre !== puesto.join();
+  if (caducado) setPendiente(null);
+  const tramo = pendiente && !caducado ? pendiente.tramo : puesto;
   const [desde, hasta] = tramo;
   // También lo que se aplica al cerrar el menú, cuando ya no se vuelve a pintar.
   const ultimo = useRef(tramo);
@@ -158,7 +160,9 @@ function Extremos({ mesa, m }: { mesa: Mesa; m: Magnitud }) {
     ultimo.current = tramo;
   });
   const alCerrar = useEffectEvent(() => {
-    if (alReves(ultimo.current)) toast.info(`No se ha aplicado el rango de ${enFrase(m)}`, { description: porque });
+    // Uno al revés que ya venía puesto, de un enlace, sí está aplicado.
+    if (!alReves(ultimo.current) || ultimo.current.join() === puesto.join()) return;
+    toast.info(`No se ha aplicado el rango de ${enFrase(m)}`, { description: porque });
   });
   // En otra tarea: al cerrar, los dos extremos aplican después lo que tuvieran a medio escribir.
   useEffect(() => () => queueMicrotask(() => alCerrar()), []);

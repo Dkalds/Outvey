@@ -38,7 +38,8 @@ export function useAviso({ estado: { filtros }, comunidadDe }: Mesa): { href: st
 
   const caben =
     escritos.length === Object.keys(delAviso).length &&
-    Object.entries(delAviso).every(([param, valor]) => DE_UN_AVISO.has(param) && !valor.includes(","));
+    // En el texto, la coma es texto.
+    Object.entries(delAviso).every(([param, v]) => DE_UN_AVISO.has(param) && (param === "q" || !v.includes(",")));
   if (!caben) {
     return no(
       "Un aviso vigila un texto, el importe, las ofertas esperadas y un solo valor de tecnología, comunidad, provincia y procedimiento.",
@@ -48,13 +49,13 @@ export function useAviso({ estado: { filtros }, comunidadDe }: Mesa): { href: st
     return no("De un negociado sin publicidad no se calculan las ofertas esperadas: el aviso no llegaría nunca.");
   }
   if (!provincia || catalogo?.some(({ nombre }) => nombre === provincia)) return alta(delAviso);
-  if (!catalogo) return no(null);
   // Las provincias que sabe vigilar son las del catálogo. Si falta la única de su comunidad, como Madrid, es lo
   // mismo pedir la comunidad; si tiene otras, como Valencia, avisaría también de ellas.
   const ccaa = comunidadDe.get(provincia);
-  return ccaa && !catalogo.some((otra) => otra.ccaa === ccaa)
-    ? alta({ ...sinProvincia, ...ofertas, ccaa })
-    : no(`Un aviso no sabe vigilar solo ${provincia}. Filtra por su comunidad, que sí puede.`);
+  if (!catalogo || !ccaa) return no(null);
+  return catalogo.some((otra) => otra.ccaa === ccaa)
+    ? no(`Un aviso no sabe vigilar solo ${provincia}. Filtra por su comunidad, que sí puede.`)
+    : alta({ ...sinProvincia, ...ofertas, ccaa });
 }
 
 /**

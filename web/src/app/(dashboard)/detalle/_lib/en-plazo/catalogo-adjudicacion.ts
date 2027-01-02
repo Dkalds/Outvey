@@ -7,7 +7,7 @@ export const ADJUDICACION = {
     nombre: "Adjudicatario",
     familia: "adjudicacion",
     solo: "cerradas",
-    ancho: "w-48 max-xl:w-36",
+    ancho: "w-46 max-xl:w-36",
     lee: (lic) => lic.adjudicatarios,
     sinDato: "sin adjudicatario",
     union: ["adjudicadas a", "sin contar las adjudicadas a", "o"],

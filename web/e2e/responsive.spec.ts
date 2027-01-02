@@ -126,15 +126,7 @@ async function expectUtilidadesALaVista(page: import("@playwright/test").Page) {
   }).toPass({ timeout: 10_000 });
 }
 
-/**
- * La superficie pública, a los tres anchos.
- *
- * No estaba cubierta: los tests de abajo miden el dashboard, que es donde vive
- * el problema histórico de las tablas anchas. Pero la portada es la única
- * página que ve alguien que no ha entrado nunca, y un scroll horizontal ahí se
- * paga en la primera pantalla. Sin sesión, porque con cookie `/` redirige.
- */
-/** En una tableta, de pie o tumbada, la tabla de Licitaciones no se desplaza de lado con sus columnas de entrada. */
+/** En una tableta, de pie o tumbada, y en un portátil pequeño, la tabla de Licitaciones no se desplaza de lado con sus columnas de entrada. */
 function laTablaDeLicitacionesCabe() {
   for (const [plazo, ordena] of [
     ["abiertas", "Score"],
@@ -154,6 +146,14 @@ function laTablaDeLicitacionesCabe() {
   }
 }
 
+/**
+ * La superficie pública, a los tres anchos.
+ *
+ * No estaba cubierta: los tests de abajo miden el dashboard, que es donde vive
+ * el problema histórico de las tablas anchas. Pero la portada es la única
+ * página que ve alguien que no ha entrado nunca, y un scroll horizontal ahí se
+ * paga en la primera pantalla. Sin sesión, porque con cookie `/` redirige.
+ */
 test.describe("Superficie pública sin sesión", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -641,6 +641,12 @@ test.describe("Tableta vertical (768×1024)", () => {
     await fila.getByRole("button", { name: /^Ver ficha de / }).click();
     await expect(page.getByRole("dialog", { name: "Ficha de la señal" })).toBeVisible();
   });
+
+  laTablaDeLicitacionesCabe();
+});
+
+test.describe("Portátil pequeño (1280×800)", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
 
   laTablaDeLicitacionesCabe();
 });
