@@ -90,9 +90,9 @@ export function useActiveOrganizationId(): OrganizacionActiva {
     if (porDefecto === undefined) return;
     const store = useOrganizationStore.getState();
     if (store.ultimaPorDefecto !== porDefecto) store.recordarPorDefecto(porDefecto);
-    // El store conserva la elegida, que puede ser de otra persona de este navegador; el
-    // servidor, con ella, pediría en cada visita algo que la API le niega.
-    if (selected && !pertenece) dejarEnCookie(porDefecto);
+    // La que se usa de verdad: el store conserva la elegida aunque sea de otra persona de
+    // este navegador, y el servidor pediría con ella algo que la API le niega.
+    dejarEnCookie(pertenece ? selected : porDefecto);
   }, [porDefecto, selected, pertenece]);
 
   // Una elección guardada se adelanta al listado: quien ya eligió no espera. Si

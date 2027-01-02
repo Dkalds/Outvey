@@ -21,6 +21,8 @@ import { origenApi } from "@/lib/runtime-config";
  *    (`lib/filtered-query.ts`, `lib/filter-params.ts`, `lib/query-keys.ts`),
  *    nunca escritas a mano aquí. Y el `transformar` de cada consulta tiene que
  *    hacer lo mismo que el `queryFn` del hook (p. ej. `.ids` en los descartes).
+ *    Excepción: lo que el marco ya pide antes que la página va en una entrada
+ *    propia (`radarKeys.rolDelServidor`, `radarKeys.seguidasDelServidor`).
  * 2. **Sólo se prefetchea lo que el servidor puede saber igual que el
  *    navegador.** La organización activa vive en `localStorage`
  *    (`useOrganizationStore`) y el servidor recibe una copia en una cookie
@@ -67,7 +69,7 @@ import { origenApi } from "@/lib/runtime-config";
 export const PRESUPUESTO_PREFETCH_MS = 600;
 
 export interface ConsultaServidor {
-  /** La misma clave que usa el hook del cliente. */
+  /** La misma clave que usa el hook del cliente (o una propia: ver la regla 1). */
   queryKey: QueryKey;
   /** Ruta de la API con su query ya resuelta (`/api/v1/...?a=b`). */
   path: string;

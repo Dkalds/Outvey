@@ -105,8 +105,7 @@ export function useRadarConsola(): RadarConsola {
   // sobrevive a la sesión y no se apaga mientras estás mirando la lista.
   // El servidor no lo conoce: mientras hidrata, como si no hubiera visita previa.
   const [visitaGuardada] = React.useState<number>(() => getJSON<number>(LAST_VISIT_KEY, 0));
-  const hidratado = useHidratado();
-  const lastVisit = hidratado ? visitaGuardada : 0;
+  const lastVisit = useHidratado() ? visitaGuardada : 0;
   React.useEffect(() => {
     return () => {
       setJSON(LAST_VISIT_KEY, Date.now());
@@ -239,8 +238,10 @@ export function useRadarConsola(): RadarConsola {
   );
 
   const toggleFollow = React.useCallback(
-    (tender: RadarTender) => avisarSeguimiento(tender, alternar(tender.id_externo)),
-    [alternar, avisarSeguimiento],
+    (tender: RadarTender) => {
+      if (!seguimiento.isLoading) avisarSeguimiento(tender, alternar(tender.id_externo)); // como el botón
+    },
+    [seguimiento.isLoading, alternar, avisarSeguimiento],
   );
 
   const openPursuit = React.useCallback(
