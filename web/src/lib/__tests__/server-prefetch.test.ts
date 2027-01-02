@@ -66,6 +66,23 @@ describe("prefetchEnServidor", () => {
     expect(client.getQueryState(["lenta"])).toBeUndefined();
   });
 
+  it.each([
+    ["se entregan las dos si llegan", 200, { ok: 1 }],
+    ["no se entrega ninguna si falla una", 403, undefined],
+  ])("las que van juntas: %s", async (_caso, estado, esperado) => {
+    vi.stubGlobal("fetch", async (url: string) => respuesta(url.includes("/ajena") ? estado : 200, { ok: 1 }));
+
+    const client = await hidratar(
+      { queryKey: ["ajena"], path: "/api/v1/ajena", juntas: true },
+      { queryKey: ["pareja"], path: "/api/v1/pareja", juntas: true },
+      { queryKey: ["suelta"], path: "/api/v1/suelta" },
+    );
+
+    expect(client.getQueryData(["ajena"])).toEqual(esperado);
+    expect(client.getQueryData(["pareja"])).toEqual(esperado);
+    expect(client.getQueryData(["suelta"])).toEqual({ ok: 1 });
+  });
+
   it("sin cookie no pide nada: una petición anónima sólo devolvería 401", async () => {
     cabeceras.actual = new Headers();
     const fetchMock = apiResponde(200, {});

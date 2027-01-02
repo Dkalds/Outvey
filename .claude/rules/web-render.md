@@ -6,10 +6,12 @@ paths:
   - "web/src/app/**/_lib/prefetch*"
   - "web/src/components/layout/**"
   - "web/src/components/prefetch-servidor.tsx"
+  - "web/src/hooks/use-organizacion-precargada.tsx"
   - "web/src/lib/server-prefetch.ts"
   - "web/src/lib/auth.tsx"
   - "web/src/lib/query-keys.ts"
   - "web/src/lib/claves-raiz.ts"
+  - "web/src/lib/organizacion-cookie.ts"
   - "web/src/lib/organization-store.ts"
   - "web/src/lib/forms/esquemas-acceso.ts"
   - "web/src/app/login/**"
@@ -24,21 +26,30 @@ paths:
 Las pantallas del dashboard son `"use client"`, pero su primer dato puede pedirse
 en servidor y llegar hidratado al `QueryClient` del navegador: una `page.tsx` de
 servidor envuelve la vista cliente en `PrefetchServidor`. Referencias: `resumen`
-(con el ámbito de la URL) y `radar` (sin él). Las reglas y los límites están en
+(con el ámbito de la URL) y `radar` (con la organización). Las reglas y los límites están en
 `web/src/lib/server-prefetch.ts`.
 
 1. **La clave sale de los mismos módulos puros que usa el hook**
    (`web/src/lib/filtered-query.ts`, `web/src/lib/filter-params.ts`,
    `web/src/lib/query-keys.ts`), nunca escrita a mano, y un test de paridad por
    ruta monta el hook real y comprueba que cachea bajo ella. Una clave distinta
-   se paga dos veces.
-2. **Nada que dependa de la organización activa**: vive en `localStorage` y el
-   servidor no la ve, así que el HTML no casaría con el primer render del cliente.
+   se paga dos veces. Excepción: lo que el marco pide antes que la página. Una
+   consulta que ya está en caché, aunque sea en vuelo, no recibe lo del servidor
+   hasta después de hidratar: eso va en una entrada propia (`radarKeys.rolDelServidor`
+   y `radarKeys.seguidasDelServidor`), que se lee hasta que el hook contesta.
+2. **Lo que dependa de la organización activa, solo con la cookie**: vive en
+   `localStorage` y el servidor recibe una copia (`web/src/lib/organizacion-cookie.ts`).
+   La página la pasa a `OrganizacionDelServidor` y el hook de esa consulta, y solo
+   ese, la lee con `useOrganizacionPrecargada`
+   (`web/src/hooks/use-organizacion-precargada.tsx`); sin eso el HTML no casa con el
+   primer render del cliente. Referencia: `radar`. La cookie es una preferencia: quién
+   puede ver qué lo decide la API en cada petición.
 3. **El prefetch nunca rompe y retiene poco**: cada consulta tiene un presupuesto
    corto (`PRESUPUESTO_PREFETCH_MS`); lo que falla o no llega no se hidrata y el
    hook lo pide desde el navegador. Las consultas pendientes no se deshidratan.
-4. **Pocas consultas por ruta**: salen de la IP del servidor de Next y cuentan
-   contra el rate limit por IP de la API.
+4. **Pocas consultas por ruta**: cuentan contra el rate limit por IP de la API, con
+   la del visitante si está `API_ORIGIN_SECRET` y, si no, con la del servidor de
+   Next, que comparten todos.
 5. **Ningún contexto por encima de las pantallas cambia de valor al cargar.** El
    cuerpo llega en streaming tras el esqueleto; si en ese intervalo cambia un
    proveedor que lo envuelve, React descarta su HTML y la pantalla queda dos veces
@@ -46,10 +57,10 @@ servidor envuelve la vista cliente en `PrefetchServidor`. Referencias: `resumen`
    leído con `useSyncExternalStore` (patrón: `web/src/lib/auth.tsx`; test:
    `web/src/lib/__tests__/auth-streaming.test.tsx`).
 6. **Lo que el navegador sabe y el servidor no, tras `useHidratado`**
-   (`web/src/hooks/use-hidratado.ts`): `localStorage` y las consultas sin prefetch
-   que la página comparte con el marco, o una vista diferida (`next/dynamic`) con
-   su página. Lo de fuera se hidrata antes, así que el dato puede estar ya en caché
-   y el HTML no casa (error #418). Las fechas de licitación que pinta el servidor
+   (`web/src/hooks/use-hidratado.ts`): `localStorage` y las consultas que la página
+   comparte con el marco, o una vista diferida (`next/dynamic`) con su página. Lo de
+   fuera se hidrata antes, así que el dato puede estar ya en caché y el HTML no casa
+   (error #418). Las fechas de licitación que pinta el servidor
    van con `formatFechaExpediente` y el día de hoy con `diaISO`: su zona es UTC.
    Test: `web/src/__tests__/hidratacion-con-dato-en-cache.test.tsx`.
 7. **Ningún `Suspense` propio alrededor de los `children` de un layout.** La pieza

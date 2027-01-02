@@ -24,7 +24,7 @@ describe("prefetch de la ficha de la oportunidad", () => {
     await waitFor(() => expect(client.isFetching()).toBe(0));
 
     // Una sola consulta, y ni en la ruta ni en la clave hay organización activa:
-    // el servidor no la conoce (regla 2 de `lib/server-prefetch.ts`).
+    // esta página no se la pasa a sus hooks (regla 2 de `lib/server-prefetch.ts`).
     expect(consultasFicha()).toEqual([{ queryKey: ["organizations"], path: "/api/v1/organizations" }]);
     const [consulta] = consultasFicha();
     expect(fetchMock.mock.calls.map(callUrl)).toContain(consulta.path);

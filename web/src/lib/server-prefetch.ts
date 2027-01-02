@@ -21,12 +21,17 @@ import { origenApi } from "@/lib/runtime-config";
  *    (`lib/filtered-query.ts`, `lib/filter-params.ts`, `lib/query-keys.ts`),
  *    nunca escritas a mano aquí. Y el `transformar` de cada consulta tiene que
  *    hacer lo mismo que el `queryFn` del hook (p. ej. `.ids` en los descartes).
+ *    Excepción: lo que el marco ya pide antes que la página va en una entrada
+ *    propia (`radarKeys.rolDelServidor`, `radarKeys.seguidasDelServidor`).
  * 2. **Sólo se prefetchea lo que el servidor puede saber igual que el
  *    navegador.** La organización activa vive en `localStorage`
- *    (`useOrganizationStore`): el servidor no la ve, así que una consulta que
- *    dependa de ella se hidrataría con la organización por defecto y quien
- *    eligió otra recibiría un HTML distinto del de su primer render — un
- *    desajuste de hidratación. Esas consultas se quedan en el cliente.
+ *    (`useOrganizationStore`) y el servidor recibe una copia en una cookie
+ *    (`lib/organizacion-cookie.ts`). Una consulta que dependa de ella se
+ *    prefetchea solo si la página pasa esa organización a
+ *    `OrganizacionDelServidor` y su hook la lee con `useOrganizacionPrecargada`
+ *    (`hooks/use-organizacion-precargada.tsx`): con la de por defecto, quien
+ *    eligió otra recibiría un HTML distinto del de su primer render. Hoy lo hace
+ *    el ranking del Radar; las demás se quedan en el cliente.
  * 3. **El prefetch nunca rompe la página, y la retiene poco.** Cada consulta
  *    tiene un presupuesto de {@link PRESUPUESTO_PREFETCH_MS} ms; `prefetchQuery`
  *    no lanza, y `dehydrate` sólo vuelca las que acabaron bien. Una API lenta o
@@ -64,7 +69,7 @@ import { origenApi } from "@/lib/runtime-config";
 export const PRESUPUESTO_PREFETCH_MS = 600;
 
 export interface ConsultaServidor {
-  /** La misma clave que usa el hook del cliente. */
+  /** La misma clave que usa el hook del cliente (o una propia: ver la regla 1). */
   queryKey: QueryKey;
   /** Ruta de la API con su query ya resuelta (`/api/v1/...?a=b`). */
   path: string;
@@ -73,6 +78,11 @@ export interface ConsultaServidor {
    * defecto, nada: el cuerpo JSON tal cual (`fetchWithAuth`, `apiGet`).
    */
   transformar?: (cuerpo: unknown) => unknown;
+  /**
+   * Las que lo llevan se entregan todas o ninguna: con una sola, el servidor
+   * pintaría algo que el navegador corrige en cuanto llega la otra.
+   */
+  juntas?: true;
 }
 
 /**
@@ -117,6 +127,10 @@ export async function prefetchEnServidor(consultas: readonly ConsultaServidor[])
         }),
       ),
     );
+    const juntas = consultas.filter((consulta) => consulta.juntas);
+    if (juntas.some(({ queryKey }) => queryClient.getQueryData(queryKey) === undefined)) {
+      for (const { queryKey } of juntas) queryClient.removeQueries({ queryKey, exact: true });
+    }
   }
   return dehydrate(queryClient);
 }

@@ -29,6 +29,7 @@ const estado = {
   cargando: false,
   descartadas: [] as string[],
   seguidas: [] as string[],
+  seguidasEnCamino: false,
   // Los que se están abriendo como oportunidad, desde la lista o desde la ficha.
   abiertos: [] as string[],
   // Seguidas que no entran en el top-24 del ranking: sólo llegan por `ids=`.
@@ -81,7 +82,10 @@ vi.mock("@/hooks/use-radar", async (importOriginal) => {
 const addWatchlist = vi.fn();
 const removeWatchlist = vi.fn();
 vi.mock("@/hooks/use-watchlist-items", () => ({
-  useWatchlistItems: () => ({ data: estado.seguidas.map((id_externo) => ({ id_externo })) }),
+  useWatchlistItems: () =>
+    estado.seguidasEnCamino
+      ? { data: undefined, isLoading: true }
+      : { data: estado.seguidas.map((id_externo) => ({ id_externo })), isLoading: false },
   useAddWatchlistItem: () => ({ mutate: addWatchlist }),
   useRemoveWatchlistItem: () => ({ mutate: removeWatchlist }),
 }));
@@ -146,6 +150,7 @@ beforeEach(() => {
   ];
   estado.descartadas = ["D"];
   estado.seguidas = ["C"];
+  estado.seguidasEnCamino = false;
   estado.abiertos = [];
   estado.fueraDelRanking = [];
   estado.conOportunidad = [];
@@ -440,6 +445,16 @@ describe("useRadarConsola", () => {
     expect(removeWatchlist).toHaveBeenCalledWith("C");
     act(() => result.current.toggleFollow(tender("A")));
     expect(addWatchlist).toHaveBeenCalledWith("A");
+  });
+
+  // Como el botón, que está apagado: sin la lista no se sabe si «S» sigue o deja de seguir.
+  it("el atajo de seguir espera a saber qué se sigue", () => {
+    estado.seguidasEnCamino = true;
+    const { result } = montar();
+    act(() => result.current.toggleFollow(tender("C")));
+    expect(addWatchlist).not.toHaveBeenCalled();
+    expect(removeWatchlist).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("abrir oportunidad cambia a su organización y navega", async () => {

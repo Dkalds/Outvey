@@ -39,6 +39,7 @@ import { useCallback, useMemo } from "react";
 import { useAddWatchlistItem, useRemoveWatchlistItem, useWatchlistItems } from "@/hooks/use-watchlist-items";
 import { useEmpresasWatchlist, useToggleEmpresaWatch } from "@/hooks/use-empresas-watchlist";
 import { useDejarDeSeguir, useFollows, useSeguir, type FollowKind, type TargetType } from "@/hooks/use-follows";
+import { useHidratado } from "@/hooks/use-hidratado";
 
 export type FuenteSeguimiento = "favoritos" | "empresas" | "follows";
 export type TipoSeguible = Exclude<TargetType, "organo">;
@@ -70,6 +71,8 @@ function lista(ids: string | readonly string[]): readonly string[] {
 
 export function useSeguimiento(tipo: TipoSeguible, kind: FollowKind = "seguir"): Seguimiento {
   const fuente = fuenteDe(tipo, kind);
+  // El marco puede tener ya la lista, que el servidor no esperó: al hidratar, como si cargara.
+  const hidratado = useHidratado();
 
   const favoritos = useWatchlistItems({ enabled: fuente === "favoritos" });
   const altaFavorito = useAddWatchlistItem();
@@ -89,6 +92,7 @@ export function useSeguimiento(tipo: TipoSeguible, kind: FollowKind = "seguir"):
   const datosFollows = follows.data;
 
   const ids = useMemo(() => {
+    if (!hidratado) return new Set<string>();
     if (fuente === "favoritos") return new Set((datosFavoritos ?? []).map((f) => f.id_externo));
     if (fuente === "empresas") {
       const seguidas = new Set([...idsEmpresas].map(String));
@@ -99,7 +103,7 @@ export function useSeguimiento(tipo: TipoSeguible, kind: FollowKind = "seguir"):
       return seguidas;
     }
     return new Set((datosFollows ?? []).map((f) => f.target_id));
-  }, [fuente, datosFavoritos, idsEmpresas, empresaEnVuelo, datosFollows]);
+  }, [hidratado, fuente, datosFavoritos, idsEmpresas, empresaEnVuelo, datosFollows]);
 
   const sigue = useCallback((objetivo: string | readonly string[]) => lista(objetivo).some((id) => ids.has(id)), [ids]);
 
@@ -147,11 +151,12 @@ export function useSeguimiento(tipo: TipoSeguible, kind: FollowKind = "seguir"):
   );
 
   const isLoading =
-    fuente === "favoritos"
+    !hidratado ||
+    (fuente === "favoritos"
       ? Boolean(favoritos.isLoading)
       : fuente === "empresas"
         ? Boolean(empresas.isLoading)
-        : Boolean(follows.isLoading);
+        : Boolean(follows.isLoading));
 
   const enVuelo =
     fuente === "favoritos"

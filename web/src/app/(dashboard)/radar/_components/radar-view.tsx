@@ -5,7 +5,6 @@ import * as React from "react";
 import { TODAS_LAS_ETIQUETAS } from "@/components/etiquetas/filtro-etiqueta";
 import { abrirFicha } from "@/components/ficha/enlace-ficha";
 import { useAmbitoEquipo } from "@/hooks/use-ambito-equipo";
-import { useRolActivo } from "@/hooks/use-organization";
 import { useDensity } from "@/lib/density";
 import { useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
@@ -20,6 +19,7 @@ import { useFichaDeLaFila } from "../_hooks/use-ficha-de-la-fila";
 import { useAnchoDeTabla, useModoInspector } from "../_hooks/use-media-query";
 import { useRadarConsola } from "../_hooks/use-radar-consola";
 import { useRadarTeclado } from "../_hooks/use-radar-teclado";
+import { useSoloLee } from "../_hooks/use-solo-lee";
 
 const RadarProximas = dynamic(() => import("./radar-proximas").then((m) => m.RadarProximas), {
   loading: () => (
@@ -80,15 +80,15 @@ const RestaurarDescartadas = dynamic(() => import("./restaurar-descartadas").the
  *
  * La pantalla es la composición; el estado y las escrituras viven en
  * `_hooks/use-radar-consola.ts` y cada bloque de UI en `_components/`. La
- * envuelve `page.tsx`, en servidor, con el prefetch de las consultas que no
- * dependen de la organización activa (`_lib/prefetch.ts`).
+ * envuelve `page.tsx`, en servidor, con el prefetch de la Bandeja
+ * (`_lib/prefetch.ts`).
  */
 export function RadarView() {
   const { consola, ver } = useFichaDeLaFila(useRadarConsola());
   const compact = useDensity((s) => s.compact);
   const enTabla = useAnchoDeTabla();
   const modo = useModoInspector();
-  const soloLee = useRolActivo() === "viewer";
+  const soloLee = useSoloLee();
   const [fichaAbierta, setFichaAbierta] = React.useState(false);
   const seccion = React.useRef<HTMLElement>(null);
 
@@ -193,7 +193,7 @@ export function RadarView() {
               rows={consola.rows}
               activeIndex={consola.activeIndex}
               lastVisit={consola.lastVisit}
-              rowHeight={compact ? 44 : 60}
+              compacta={compact}
               enTabla={enTabla}
               modo={modo}
               isLoading={consola.isLoading}

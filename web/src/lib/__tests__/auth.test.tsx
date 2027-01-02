@@ -57,6 +57,13 @@ describe("useSession", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("sin sesión cierra el cuerpo que no lee: si no, la petición se queda abierta", async () => {
+    const sinSesion = respuesta(401, { detail: "No session" });
+    const { result } = sesion([() => sinSesion]);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await expect(sinSesion.body!.getReader().read()).resolves.toMatchObject({ done: true });
+  });
+
   it("`refresh` vuelve a pedir la sesión", async () => {
     const { result } = sesion([() => respuesta(401, {}), () => respuesta(200, YO)]);
     await waitFor(() => expect(result.current.isLoading).toBe(false));

@@ -7,10 +7,10 @@ import type { ConsultaServidor } from "@/lib/server-prefetch";
  *
  * Es poco, y no por descuido. Todo lo que pinta la ficha —el pursuit, el
  * contraste del pliego, el kit, la matriz go/no-go, las etiquetas y los
- * miembros— va con `organization_id` de la organización activa, que vive en
- * `localStorage` y el servidor no ve (`lib/server-prefetch.ts`, regla 2): una
- * sola de esas consultas hidratada con la organización por defecto le daría a
- * quien eligió otra un HTML distinto del de su primer render.
+ * miembros— va con `organization_id` de la organización activa, que esta página
+ * no lee (`lib/server-prefetch.ts`, regla 2): una sola de esas consultas
+ * hidratada con la organización por defecto le daría a quien eligió otra un
+ * HTML distinto del de su primer render.
  *
  * El listado de organizaciones no depende de ella, y es justo el primer
  * eslabón de la cascada de la ficha: sin una organización recordada en el

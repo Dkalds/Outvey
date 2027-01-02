@@ -6,7 +6,7 @@ import { useHidratado } from "@/hooks/use-hidratado";
 import { apiGet, apiMutate, fetchWithAuth } from "@/lib/api-client";
 import type { OrganizationMembershipOut, OrganizationMembershipUpsert, OrganizationSummary } from "@/lib/api-types";
 import { organizationKeys, PURSUITS_RAIZ } from "@/lib/claves-raiz";
-import { useOrganizationStore } from "@/lib/organization-store";
+import { dejarEnCookie, useOrganizationStore } from "@/lib/organization-store";
 
 // El store y `olvidarOrganizacionPorDefecto` viven en `lib/organization-store.ts`
 // para que `/login` no cargue este módulo entero; se reexportan porque el resto
@@ -79,6 +79,7 @@ export function useActiveOrganizationId(): OrganizacionActiva {
   const recordada = useOrganizationStore((state) => state.ultimaPorDefecto);
   const organizations = useOrganizations();
   const porDefecto = organizations.data ? organizacionPorDefecto(organizations.data) : undefined;
+  const pertenece = organizations.data?.some((organization) => organization.id === selected);
 
   // Con el listado delante se apunta cuál es la de por defecto, para que la
   // próxima carga completa no tenga que esperarlo. En un efecto y no mientras
@@ -89,7 +90,10 @@ export function useActiveOrganizationId(): OrganizacionActiva {
     if (porDefecto === undefined) return;
     const store = useOrganizationStore.getState();
     if (store.ultimaPorDefecto !== porDefecto) store.recordarPorDefecto(porDefecto);
-  }, [porDefecto]);
+    // La que se usa de verdad: el store conserva la elegida aunque sea de otra persona de
+    // este navegador, y el servidor pediría con ella algo que la API le niega.
+    dejarEnCookie(pertenece ? selected : porDefecto);
+  }, [porDefecto, selected, pertenece]);
 
   // Una elección guardada se adelanta al listado: quien ya eligió no espera. Si
   // resulta que ya no pertenece a esa organización, los casos de abajo la
@@ -97,7 +101,7 @@ export function useActiveOrganizationId(): OrganizacionActiva {
   if (selected && !organizations.data) {
     return selected;
   }
-  if (selected && organizations.data?.some((organization) => organization.id === selected)) {
+  if (selected && pertenece) {
     return selected;
   }
   if (porDefecto !== undefined) {
@@ -111,7 +115,7 @@ export function useActiveOrganizationId(): OrganizacionActiva {
   // consultas cambian de clave y se repiten con la buena. Se lee del store y
   // no de `localStorage` a mano: durante la hidratación zustand entrega el
   // estado inicial, así que el primer render del cliente coincide con el HTML
-  // del servidor, que no ve esta caché.
+  // del servidor, que tampoco la sabe (salvo por `useOrganizacionPrecargada`).
   if (recordada !== undefined) {
     return recordada;
   }

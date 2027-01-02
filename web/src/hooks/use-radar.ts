@@ -1,6 +1,7 @@
 "use client";
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOrganizacionPrecargada } from "@/hooks/use-organizacion-precargada";
 import { organizacionResuelta, useActiveOrganizationId } from "@/hooks/use-organization";
 import { apiGet, apiMutate } from "@/lib/api-client";
 import { registrarEvento } from "@/lib/analytics";
@@ -12,6 +13,7 @@ import type {
 } from "@/lib/api-types";
 import { followKeys, pursuitKeys, radarKeys } from "@/lib/query-keys";
 import { META_ERROR_EN_LINEA } from "@/lib/query-feedback";
+import { comprobarRanking, peticionRanking } from "@/lib/radar-ranking";
 
 /**
  * Proyección que renderiza el Radar.
@@ -20,9 +22,6 @@ import { META_ERROR_EN_LINEA } from "@/lib/query-feedback";
  * envía deja de compilar aquí en vez de aparecer como `undefined` en pantalla.
  */
 export type RadarTender = ScoredOpportunity;
-
-/** Cuántas señales de tus alertas trae el Radar de una vez. */
-const LIMITE_ALERTAS = 100;
 
 /** De qué señales está hecho el score que se está mostrando. */
 export type ScoringSignals = ScoringSignalsHealth;
@@ -89,34 +88,13 @@ export function useRadar(
     enabled = true,
   }: { conOportunidad?: boolean; paraTi?: boolean; enabled?: boolean } = {},
 ) {
-  const organizationId = useActiveOrganizationId();
+  const organizationId = useOrganizacionPrecargada();
+  const filtros = { tecnologia, soloElegibles, deMisAlertas, conOportunidad, paraTi };
+  const { queryKey, query } = peticionRanking(organizationId, filtros);
   const scoring = useQuery({
-    queryKey: radarKeys.scopedScoring(organizationId, tecnologia, soloElegibles, deMisAlertas, conOportunidad, paraTi),
-    queryFn: async ({ signal }) => {
-      const ranking = await apiGet("/api/v1/analytics/scoring", {
-        params: {
-          query: {
-            limit: deMisAlertas ? LIMITE_ALERTAS : 24,
-            exclude_dismissed: true,
-            exclude_con_oportunidad: !conOportunidad || undefined,
-            solo_elegibles: soloElegibles || undefined,
-            de_mis_alertas: deMisAlertas || undefined,
-            para_ti: paraTi || undefined,
-            // `null`/`""` no llegan a la URL: sin tecnología seleccionada el
-            // ranking es el global, no el de la tecnología vacía.
-            tecnologia: tecnologia || undefined,
-            organization_id: organizationId ?? undefined,
-          },
-        },
-        signal,
-      });
-      // La web se publica antes que la API (ADR-042): una que aún no conoce el
-      // filtro lo ignora y devuelve el mercado entero, que no es de tus alertas.
-      if (deMisAlertas && ranking.reglas_activas == null)
-        throw new Error("El filtro de alertas aún no está disponible.");
-      if (paraTi && ranking.terminos_perfil == null) throw new Error("Ahora mismo no se puede leer tu perfil.");
-      return ranking;
-    },
+    queryKey,
+    queryFn: async ({ signal }) =>
+      comprobarRanking(await apiGet("/api/v1/analytics/scoring", { params: { query }, signal }), filtros),
     // El ranking se puntúa con los pesos del perfil de la organización activa:
     // pedirlo antes de saber cuál es devuelve el orden de la personal.
     enabled: enabled && organizacionResuelta(organizationId),

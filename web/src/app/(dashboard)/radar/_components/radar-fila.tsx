@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { BarraPct } from "@/components/console/dibujos";
 import { plazoVisual, statusLabel, tonoPlazo } from "@/components/pursuits/pursuit-presenters";
 import { TituloLicitacion } from "@/components/titulo-licitacion";
@@ -37,7 +36,7 @@ export function RadarFila({
   index,
   isActive,
   isNew,
-  rowHeight,
+  compacta,
   enTabla,
   modo,
   onSelect,
@@ -53,7 +52,8 @@ export function RadarFila({
   index: number;
   isActive: boolean;
   isNew: boolean;
-  rowHeight: number;
+  /** Filas de 44 px en la tabla: no caben dos líneas de título y la de datos. */
+  compacta: boolean;
   /**
    * De dónde sale el portfolio con el que se calculó la afinidad (S2.4). Es
    * de la respuesta entera, no de la fila: el scorer lo resuelve una vez por
@@ -83,20 +83,18 @@ export function RadarFila({
   const { accion, generica } = accionRadar(tender, plazo?.dias ?? null, plazo);
   const fuera = yaDescartada(tender.id_externo, descarte);
   const nota = fuera?.texto ?? (generica ? null : accion);
-  // A menos de 56 px no caben dos líneas de título y la de datos.
-  const compacta = rowHeight < 56;
 
   return (
     <div
       ref={filaQueSeCierra}
       data-active={isActive}
       aria-current={isActive && !enMovil ? "true" : undefined}
-      // El alto fijo de fila es de la tabla: en la ficha el título
-      // ocupa dos líneas y recortarla a 44 px la dejaría sin nada.
-      style={{ "--tf-radar-fila": `${rowHeight}px` } as React.CSSProperties}
       className={cn(
         "border-divider-subtle relative flex flex-col gap-2 border-b px-4 py-3 md:px-3.5 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:py-1.5",
-        "lg:grid lg:h-[var(--tf-radar-fila)] lg:items-center lg:py-0",
+        // El alto fijo de fila es de la tabla: en la ficha el título
+        // ocupa dos líneas y recortarla a 44 px la dejaría sin nada.
+        "lg:grid lg:items-center lg:py-0",
+        compacta ? "lg:h-11" : "lg:h-15",
         RADAR_GRID,
         // Pulsado: el tinte de la fila activa en el mismo frame, sin el fundido
         // del hover. Solo el botón en capa, no «Seguir» ni «Descartar»:

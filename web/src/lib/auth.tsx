@@ -45,7 +45,11 @@ interface SessionContextValue {
  */
 export async function pedirSesion(signal?: AbortSignal): Promise<AuthUser | null> {
   const res = await fetch(RUTA_ME, { credentials: "include", signal });
-  if (res.status === 401 || res.status === 403) return null;
+  if (res.status === 401 || res.status === 403) {
+    // Con `no-store`, Chromium deja abierta la petición mientras nadie lea o cierre su cuerpo.
+    await res.body?.cancel();
+    return null;
+  }
   if (!res.ok) throw await errorDeRespuesta(res, "GET", RUTA_ME);
   return (await res.json()) as AuthUser;
 }
