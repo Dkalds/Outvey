@@ -40,6 +40,11 @@ describe("getErrorMessage", () => {
       "Sin conexión. Vuelve a intentarlo.",
     ],
     ["un fallo de red en Safari", new Error("Load failed"), "Sin conexión. Vuelve a intentarlo."],
+    [
+      "un trozo de la web que no llega",
+      Object.assign(new Error("Failed to load chunk /_next/a.js"), { name: "ChunkLoadError" }),
+      "Vuelve a intentarlo. Si se repite, recarga la página.",
+    ],
     ["un Error cualquiera", new Error("Something broke"), "Something broke"],
     ["una cadena", "string error", "Ocurrió un error inesperado."],
     ["null", null, "Ocurrió un error inesperado."],

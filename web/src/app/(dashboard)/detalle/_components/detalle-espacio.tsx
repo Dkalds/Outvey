@@ -3,18 +3,19 @@
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
+import { cn } from "@/lib/utils";
 import { pasosDeFicha } from "../_hooks/use-ficha-completa";
 import type { FichaEnPantalla } from "../_hooks/use-ficha-en-pantalla";
 import type { Licitacion } from "../_lib/en-plazo/filtros";
+import { usePieza } from "../_hooks/use-pieza";
 import { DetalleFichaCompleta } from "./detalle-ficha-completa";
+import { DetalleFichaEnCamino } from "./detalle-ficha-en-camino";
 
 // El inspector no pinta nada hasta que se abre una fila, y arrastra los once
 // bloques de la ficha (IA, documentos, eventos). Fuera del First Load de la
-// tabla, que es lo que se mide al entrar.
-const DetalleInspectorPanel = dynamic(
-  () => import("./detalle-inspector-panel").then((modulo) => modulo.DetalleInspectorPanel),
-  { ssr: false },
-);
+// tabla, que es lo que se mide al entrar. Se pide al entrar sin que nadie lo
+// abra, como la barra de selección: si no llega, la tabla sigue.
+const cargarInspector = () => import("./detalle-inspector-panel").then((modulo) => modulo.DetalleInspectorPanel);
 // El comparador solo existe con dos filas seleccionadas y tras pulsar
 // «Comparar»: su diálogo (Radix Dialog) y sus tablas llegan entonces.
 const DetalleComparador = dynamic(() => import("./detalle-comparador").then((modulo) => modulo.DetalleComparador), {
@@ -22,9 +23,7 @@ const DetalleComparador = dynamic(() => import("./detalle-comparador").then((mod
 });
 // La barra de selección solo existe con filas marcadas. Exportar desde ella
 // importa el mismo módulo, que para entonces ya está descargado.
-const DetalleSeleccion = dynamic(() => import("./detalle-seleccion").then((modulo) => modulo.DetalleSeleccion), {
-  ssr: false,
-});
+const cargarSeleccion = () => import("./detalle-seleccion").then((modulo) => modulo.DetalleSeleccion);
 // La franja de triaje solo existe al llegar desde un enlace del resumen diario.
 const TriajeResumen = dynamic(() => import("./triaje-resumen").then((modulo) => modulo.TriajeResumen), { ssr: false });
 
@@ -69,6 +68,11 @@ export function DetalleEspacio({
   children: ReactNode;
 }) {
   const { detailId, ficha, intencion, comparando, dejarDeComparar } = pantalla;
+  const { Pieza: Inspector, ...inspector } = usePieza(ficha.activa ? null : cargarInspector, detailId);
+  // Sin él tampoco llega su hoja: en una tableta, la ficha que lo dice va encima de la tabla en el mismo lado.
+  const sinInspector = !Inspector && inspector.caida;
+  const anclado = pantalla.modo === "anclado";
+  const { Pieza: Seleccion } = usePieza(cargarSeleccion, String(seleccionadas.length));
   const limpiar = () => {
     onLimpiar();
     dejarDeComparar();
@@ -96,37 +100,57 @@ export function DetalleEspacio({
             {/* El ancho de la ficha anclada se guarda aquí, y no en su trozo: al llegar, la tabla no salta. */}
             <div
               className={
-                detailId && pantalla.modo === "anclado"
-                  ? "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none"
+                detailId && (anclado || sinInspector)
+                  ? cn(
+                      "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none",
+                      !anclado && "fixed inset-y-0 right-0 z-30 shadow-lg",
+                    )
                   : "contents"
               }
             >
-              <DetalleInspectorPanel
-                modo={pantalla.modo}
-                idExterno={detailId}
-                fila={fila}
-                licitacion={licitacion}
-                error={error}
-                onReintentar={onReintentar}
-                onClose={pantalla.closeDetail}
-                onExpandir={ficha.abrir}
-              />
+              {Inspector ? (
+                <Inspector
+                  modo={pantalla.modo}
+                  idExterno={detailId}
+                  fila={fila}
+                  licitacion={licitacion}
+                  error={error}
+                  onReintentar={onReintentar}
+                  onClose={pantalla.closeDetail}
+                  onExpandir={ficha.abrir}
+                />
+              ) : (
+                detailId &&
+                sinInspector && (
+                  <DetalleFichaEnCamino
+                    // Otra al fallar y al reintentar: así recoge el foco del botón que se quita.
+                    key={inspector.error ? "caida" : "en-camino"}
+                    idExterno={detailId}
+                    fila={fila}
+                    error={inspector.error}
+                    onReintentar={inspector.reintentar}
+                    onClose={pantalla.closeDetail}
+                  />
+                )
+              )}
             </div>
           </>
         )}
 
-        <DetalleSeleccion
-          seleccionadas={seleccionadas.length}
-          todasMarcadas={todasMarcadas}
-          onAlternarTodas={onAlternarTodas}
-          onComparar={pantalla.comparar}
-          onExportar={onExportar}
-          onSeguir={() => {
-            onSeguir(seleccionadas.map((fila) => fila.id_externo));
-            limpiar();
-          }}
-          onLimpiar={limpiar}
-        />
+        {Seleccion && (
+          <Seleccion
+            seleccionadas={seleccionadas.length}
+            todasMarcadas={todasMarcadas}
+            onAlternarTodas={onAlternarTodas}
+            onComparar={pantalla.comparar}
+            onExportar={onExportar}
+            onSeguir={() => {
+              onSeguir(seleccionadas.map((fila) => fila.id_externo));
+              limpiar();
+            }}
+            onLimpiar={limpiar}
+          />
+        )}
 
         {comparando && seleccionadas.length >= 2 && (
           <DetalleComparador filas={seleccionadas} onClose={dejarDeComparar} />

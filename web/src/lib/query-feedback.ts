@@ -102,6 +102,8 @@ export function getErrorMessage(error: unknown, uso: "consulta" | "accion" = "co
   }
   if (error instanceof Error) {
     if (esFalloDeRed(error)) return MENSAJE_SIN_CONEXION;
+    // Un trozo de la web que no llega: por la red, o porque un despliegue lo ha cambiado y solo sirve recargar.
+    if (error.name === "ChunkLoadError") return "Vuelve a intentarlo. Si se repite, recarga la página.";
     return error.message || "Ocurrió un error inesperado.";
   }
   return "Ocurrió un error inesperado.";
