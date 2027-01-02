@@ -96,8 +96,8 @@ def _entrenar(carpeta: Path) -> None:
     pares = _pares_retencion()
     columnas = list(FEATURE_COLUMNS_RETENCION)
     clf = CalibratedClassifierCV(
-        HistGradientBoostingClassifier(random_state=42), method="isotonic", cv=3
-    ).fit(retencion._matriz(pares, columnas), np.array([p.label for p in pares]))
+        HistGradientBoostingClassifier(random_state=42), method="sigmoid", cv=3
+    ).fit(retencion._matriz_de_ajuste(pares, columnas), np.array([p.label for p in pares]))
     retencion.RetencionModel(clf, {"feature_columns": columnas}).save(carpeta / "retencion.pkl")
 
     tabla = pd.DataFrame(

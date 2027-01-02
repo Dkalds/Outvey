@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
+from random import Random
 
 import numpy as np
 import pytest
@@ -141,6 +144,31 @@ def test_la_validacion_no_entrena_con_desenlaces_que_aun_no_se_sabian():
 
     previos = [conocido, tardio, compartido]
     assert retencion_model_mod._conocidos_antes(previos, valid) == [conocido]
+
+
+def test_sin_numero_de_ofertas_no_se_predice_como_un_solo_licitador(db, monkeypatch, tmp_path):
+    """Casi ningún par de entrenamiento viene sin el dato, pero TED nunca lo trae."""
+
+    def con_ofertas(par: rl.ParRetencion, ofertas: float | None) -> rl.ParRetencion:
+        return replace(par, features={**par.features, "n_ofertas_original": ofertas})
+
+    azar = Random(7)
+    pares = []
+    for i in range(300):
+        fin = (date(2020, 1, 1) + timedelta(days=5 * i)).isoformat()
+        solo = azar.random() < 0.65
+        par = _par(f"C{i}", fin=fin, sucesor=f"S{i}", fecha_sucesor=fin)
+        label = int(azar.random() < (0.9 if solo else 0.2))
+        pares.append(replace(con_ofertas(par, 1.0 if solo else 6.0), label=label))
+    monkeypatch.setattr(rl, "construir_pares", lambda: pares)
+
+    resumen = entrenar(model_path=tmp_path / "ret.pkl")
+
+    modelo = RetencionModel.load(Path(resumen["path"]))
+    una, sin_dato, seis = modelo.predict_proba_retencion(
+        [con_ofertas(pares[0], n) for n in (1.0, None, 6.0)]
+    )
+    assert una - 0.1 > sin_dato > seis + 0.1
 
 
 def test_con_la_base_vacia_ni_se_entrena_ni_se_mide_el_drift(db):
