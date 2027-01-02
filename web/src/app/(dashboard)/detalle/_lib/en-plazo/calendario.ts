@@ -3,8 +3,20 @@ import { diaDeNumero } from "./filtros";
 import { NUMERO } from "./frase-cifras";
 
 const MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
+const MES_CORTO = "ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic";
 /** Patrones para una expresión regular, sobre texto ya sin tildes ni mayúsculas. */
-export const MES = `(${MESES}|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)`;
+export const MES = `(${MESES}|${MES_CORTO})`;
+/** El día de un mes, y el mes detrás: «15 de enero», «15 enero», «15/1», «15-01». */
+export const DIA = "(0?[1-9]|[12]\\d|3[01])";
+export const DE_MES = `(?:(?: de)? (?=[a-z])|[/-](?=\\d))(${MESES}|${MES_CORTO}|1[0-2]|0?[1-9])`;
+/** «Desde el 15 de enero», y en cifras también sin el artículo: «desde 15/01». */
+const EN_CIFRAS = "(?= +\\d{1,2}[/-]\\d)";
+export const EL = `(?: el|${EN_CIFRAS})`;
+export const DEL = `de(?:l|${EN_CIFRAS})`;
+export const AL = `a(?:l|${EN_CIFRAS})`;
+/** «El 15 de marzo de 2024», «15/03/24»: el año, si se dice. */
+export const DE_ANIO = "(?:(?: del? |[/-])((?:19|20)\\d\\d|(?<=[/-])\\d\\d))?";
+export const elAnio = (dicho: string) => Number(dicho) + (dicho.length === 2 ? 2000 : 0);
 const DIAS_SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
 export const DIA_SEMANA = `(${DIAS_SEMANA.join("|")})`;
 
@@ -22,16 +34,23 @@ export const UNIDAD = "(dias?|semanas?|quincenas?|mes(?:es)?|trimestres?|semestr
 /** «Del mes», «de enero», «de 2026»: de cuándo es «la última semana». */
 export const DE_CUANDO = `(?: del? (?:mes|trimestre|semestre|ano|${MES}|(?:19|20)\\d\\d))`;
 /** «A finales de mes», «el último trimestre de 2026», «en unos días»: un plazo que no se sabe leer. */
-export const TIEMPO =
+const TIEMPO =
   `(?:(?:a |en |de )?(?:(?:principios|comienzos|mediados|final(?:es)?) del? (?:${UNIDAD}|${MES})|fin(?:es)? del? (?!semana)(?:${UNIDAD}|${MES}))` +
   `|(?:(?:en|de) )?(?:el |l[ao]s? )?(?:primer[oa]?|segund[oa]|tercer[oa]?|cuarto|proxim[oa]s?|ultim[oa]s?) (?:${NUMERO} )?${UNIDAD}` +
   `|(?:en |dentro de |hace )(?:un par de|unos|unas|pocos|pocas|varios|varias) ${UNIDAD}` +
   `|(?:un[oa]? |\\d+ )?${UNIDAD} y medi[oa])${DE_CUANDO}*`;
+const LIMITE = "(?:antes|despues|hasta|desde|a partir)";
+const CON_BARRAS = "\\d{1,2}(?:/\\d{1,2}(?:/\\d{2,4})?|[.-]\\d{1,2}[.-]\\d{2,4})";
+/** Lo que es una fecha y no se sabe cuál. Tampoco un día sin mes, «antes del 15», ni «el 45/13». */
+export const SIN_LEER =
+  `(?:${LIMITE} )?(?:(?:del?|el) )*${TIEMPO}|(?:${LIMITE} |entre )?(?:del?|el) ${CON_BARRAS}` +
+  `|${LIMITE} ${CON_BARRAS}|${LIMITE} (?:del|el) \\d{1,2}(?! ?[%€]|[/.-]\\d)`;
 export const diasDe = (n: number, unidad: string) =>
   Math.round(n * EN_DIAS.find(([nombre]) => unidad.startsWith(nombre))![1]);
 
 /** El número de un mes, desde 0. */
-export const numeroMes = (mes: string) => MESES.split("|").findIndex((m) => m.startsWith(mes.slice(0, 3)));
+export const numeroMes = (mes: string) =>
+  /^\d/.test(mes) ? Number(mes) - 1 : MESES.split("|").findIndex((m) => m.startsWith(mes.slice(0, 3)));
 
 /** El primer día de un mes (0, enero); los meses que no caben en el año corren al siguiente. */
 export const primerDiaDeMes = (anio: number, mes = 0) => Date.UTC(anio, mes) / 86_400_000;

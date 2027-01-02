@@ -15,7 +15,10 @@ const FORMA_JURIDICA = /^[\s,]*s\.? ?[al]\.?(?: ?u\.?)?(?![a-z\d])/;
 const A_QUIEN = /^(?:adjudic[a-z]+)?(?:[\s,]+(?:en|de|del|por|el|la|los|las|y|pero|no|ni|solo|solamente))*[\s,]+al?\s+/;
 /** Cualquier «a» de más allá, cuando ya se ha leído lo demás: «adjudicadas de mantenimiento en Madrid, a Indra». */
 const A_ALGO = /(?<=[\s,])al?\s+/g;
-const Y_A_QUIEN = /^(?:\s*(,)|\s+(?:o|u|y|e|ni))(\s+al?)?\s+/;
+/** «Ganadas por», «ganadas en Madrid por»: ahí el «por» es de quien gana, y en «adjudicadas por», de quien adjudica. */
+const POR_QUIEN = /^(?:ganad[ao]s)?(?:[\s,]+(?:en|de|del|el|la|los|las|y|pero|no|ni|solo|solamente))*[\s,]+por\s+/;
+const POR_ALGO = /(?<=[\s,])por\s+/g;
+const Y_A_QUIEN = /^(?:\s*(,)|\s+(?:o|u|y|e|ni))(\s+(?:al?|por))?\s+/;
 
 const noNombra = (palabra: string) => PALABRAS_VACIAS.has(palabra) || /^empresas?$/.test(palabra);
 
@@ -83,15 +86,21 @@ function lista(texto: string, donde: number, terminos: readonly Termino[], empre
 }
 
 /**
- * Las empresas que se nombran detrás de «adjudicadas», que está en `donde` aunque ya se haya
- * tapado con su fecha. Con `lejos`, aunque haya otras cosas entre medias.
+ * Las empresas que se nombran detrás de «adjudicadas» o «ganadas», que está en `donde` aunque ya se
+ * haya tapado con su fecha: `ganadas` dice cuál de las dos era. Con `lejos`, aunque haya otras cosas entre medias.
  */
-export function empresasDichas(texto: string, donde: number, terminos: readonly Termino[], lejos: boolean): Visto[] {
+export function empresasDichas(
+  texto: string,
+  donde: number,
+  terminos: readonly Termino[],
+  { ganadas, lejos }: { ganadas: boolean; lejos: boolean },
+): Visto[] {
   const empresas = terminos.filter(({ d }) => d === "adjudicatario");
   const detras = texto.slice(donde);
-  const empiezan = lejos ? [...detras.matchAll(A_ALGO)] : [A_QUIEN.exec(detras)];
+  const [justo, algo] = ganadas ? [POR_QUIEN, POR_ALGO] : [A_QUIEN, A_ALGO];
+  const empiezan = lejos ? [...detras.matchAll(algo)] : [justo.exec(detras)];
   /** «Adjudicadas de apoyo… a»: entre medias queda algo que no se ha entendido. */
-  const deOtraCosa = lejos && !A_QUIEN.test(detras);
+  const deOtraCosa = lejos && !justo.test(detras);
   for (const a of empiezan) {
     if (!a) continue;
     const inicio = donde + a.index + a[0].length;

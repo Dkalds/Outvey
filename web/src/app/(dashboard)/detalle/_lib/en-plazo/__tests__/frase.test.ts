@@ -153,6 +153,16 @@ describe("leer una frase", () => {
       ...["lotes", "3 lotes", "más de 3 lotes", "lote único", "2 años", "más de 2 años", "una sola oferta", "ofertas"],
       ...["competencia", "baja de más del 20%", "prórroga", "acuerdo marco", "importe", "adjudicatario", "adjudicadas"],
       ...["mantenimiento", "soporte 24 horas", "finales de mes", "2027", "3 técnicos", "S/4HANA", "100.000"],
+      ...["urgentes", "ISO 27001", "pliegos", "ministerio de justicia", "fondos europeos", "score alto", "desiertas"],
+      ...["medio millón", "el 15/01/2027", "sector sanitario"],
+    ];
+    const CON_MAS = [
+      ...TERMINOS,
+      ...terminosDe("tramitacion", [uno("2", "Urgente")]),
+      ...terminosDe("certificaciones", [uno("ISO 27001")]),
+      ...terminosDe("pliegos", [uno("leidos"), uno("publicados")]),
+      ...terminosDe("sector", [uno("sanidad", "Sanidad")]),
+      ...terminosDe("ministerio", [uno("Ministerio de Justicia"), uno("Ministerio de Presidencia, Justicia y Cortes")]),
     ];
     const DIRECTOS = ["sin", "que no sean de", "menos las de", "excepto", "nada de", "fuera de", "que no tengan"];
     // Con una palabra que no se conoce entre medias, y al final de una lista.
@@ -169,7 +179,7 @@ describe("leer una frase", () => {
       for (const no of [...DIRECTOS, ...LEJOS]) {
         for (const que of QUE) {
           if (LEJOS.includes(no) && SUYOS.test(que)) continue;
-          const [si, negada] = [que, `${no} ${que}`].map((frase) => leerFrase(frase, TERMINOS, HOY, plazo));
+          const [si, negada] = [que, `${no} ${que}`].map((frase) => leerFrase(frase, CON_MAS, HOY, plazo));
           const dice = `«${no} ${que}»`;
           expect(negada.filtros.q, `${dice} se busca`).toBe("");
           expect(negada, `${dice} es «${que}»`).not.toEqual(si);
@@ -676,10 +686,8 @@ describe("leer una frase", () => {
     ["en un par de semanas", [null, null]],
     ["en unos días", [null, null]],
     ["publicadas antes de un mes", [null, null]],
-    ["antes del 20/01", [null, null]],
-    ["hasta el 20/01/2027", [null, null]],
     ["antes del 20.01.2027", [null, null]],
-    ["cierran el 20/01", [null, null]],
+    ["antes del 45/13", [null, null]],
   ])("un plazo que no cabe en un tramo se dice, y no se busca: «%s»", (frase, esperado, noEntiendo = frase) => {
     expect(cierre(frase)).toEqual(esperado);
     expect(lee(frase)).toMatchObject({ noEntiendo, filtros: { q: "" } });

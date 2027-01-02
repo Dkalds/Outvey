@@ -2,19 +2,23 @@
 import type { Plazo } from "@/lib/plazo-licitaciones";
 import { leerFechas } from "./frase-fechas";
 import { NIEGA, noDetras, type Trozo } from "./frase-negacion";
+import { ADJUDICADAS } from "./frase-verbos";
 
 /** «También las cerradas»: esas además de las que hay. */
 const ADEMAS = /(?<![a-z])(?:tambien|ademas|inclu[a-z]+)(?: (?:de|con|las))* $/;
-const PLAZOS = "abiertas|cerrad[ao]s|cerraron|adjudicad[ao]s|adjudicaron|(?<=(?:^|[^a-z])sin )adjudica(?:r|tario)";
+/** Cómo acabaron: también solo pueden estar cerradas. «Que repiten una desierta» son las de ahora. */
+const ACABADAS = "(?<!repiten )(?:desiert[ao]s|anulad[ao]s|desistid[ao]s)";
+const PLAZOS = `abiertas|cerrad[ao]s|cerraron|${ADJUDICADAS}|(?<=(?:^|[^a-z])sin )adjudica(?:r|tario)|${ACABADAS}`;
 
-/** El plazo que se nombra. «Adjudicadas» vale entre todas; «cerradas», no. */
+/** El plazo que se nombra. «Adjudicadas» y «anuladas» valen entre todas; «cerradas», no. */
 export function plazoDicho(texto: string, hoy: number, actual: Plazo, detras: readonly Trozo[]): Plazo | null {
   // «Abiertos» no: son los procedimientos.
   const vistos = texto.matchAll(new RegExp(`(?<![a-z])(?:${PLAZOS})(?![a-z])`, "g"));
   const dichos = [...vistos].map(({ 0: dicho, index }): Plazo | null => {
-    if (dicho.startsWith("adjudic")) return actual === "todas" ? null : "cerradas";
     const antes = texto.slice(0, index);
     const niega = NIEGA.test(antes) || noDetras(texto, index, detras) > 0;
+    if (/^(?:desiert|anulad|desistid)/.test(dicho)) return niega || actual === "todas" ? null : "cerradas";
+    if (/^(?:adjudic|ganad)/.test(dicho)) return actual === "todas" ? null : "cerradas";
     // «Menos las cerradas este año» niega la fecha, no que hayan cerrado.
     if (niega && leerFechas(texto, hoy, actual, detras).conFecha(index)) return null;
     if (!niega && ADEMAS.test(antes)) return "todas";

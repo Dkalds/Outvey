@@ -20,12 +20,13 @@ import {
   type Dimension,
   type Filtros,
 } from "./filtros";
-import { importeDicho, LETRAS, SUELO, TOPE } from "./frase-cifras";
+import { LETRAS } from "./frase-cifras";
 import { apartarCitas } from "./frase-citas";
 import { conDicho, leerColumnas } from "./frase-columnas";
 import { empresasDichas, type Visto } from "./frase-empresas";
 import { leerFechas } from "./frase-fechas";
-import { DE_LUGAR, desdeDonde, finDeLista, noAmbiguo, sigueElNo, sinLeerDetras } from "./frase-listas";
+import { leerImportes } from "./frase-importes";
+import { desdeDonde, desdeSuNombre, finDeLista, noAmbiguo, sigueElNo, sinLeerDetras } from "./frase-listas";
 import {
   apartarNo,
   apellidoDe,
@@ -42,6 +43,7 @@ import {
   type Trozo,
 } from "./frase-negacion";
 import { plazoDicho } from "./frase-plazo";
+import { ADJUDICADAS } from "./frase-verbos";
 import { dice, type Termino } from "./terminos";
 
 export interface Lectura {
@@ -54,23 +56,12 @@ export interface Lectura {
   noEntiendo: string;
 }
 
-/** «Con un presupuesto» delante de la cifra, que no se busca como texto. */
-const DE_IMPORTE = "(?:(?:con |de )?(?:(?:un |el )?(?:presupuesto|importe|valor) ))?";
-/** «Licencias 2026 a 2027»: un número suelto que puede ser un año, sin unidad ni moneda, no es un importe. */
-const ANIO = String.raw`(?!(?:19|20)\d\d(?!\d|[.,]\d|\s*(?:mil|millon|millones|k|m|€|eur|euros)(?![a-z])))`;
-const CIFRA = String.raw`(\d[\d.,]*)\s*(mil(?!l)|k|millones|millon|m)?(?:\s*(€|euros|eur))?(?![a-z\d])`;
-const IMPORTE = `${ANIO}${CIFRA}`;
-
-/** El mismo lector que el del campo del importe. La coma de «100.000,» es de la frase. */
-const importe = (cifra: string, unidad = ""): number => importeDicho(`${cifra.replace(/[.,]+$/, "")} ${unidad}`) ?? NaN;
-
-/** Por debajo de mil euros y sin unidad es un número cualquiera: «menos de 3 técnicos». */
-const esImporte = (v: number, unidad: string | undefined) => Number.isFinite(v) && (!!unidad || v >= 1000);
-
 const PALABRA = /[^\s,;]+/g;
-const UNA_CIFRA = new RegExp(`\\d|(?<![a-z])(?:${LETRAS})(?![a-z])`);
-const ADJUDICADAS = /(?<![a-z])adjudic(?:ad[ao]s|aron)(?![a-z])/;
-const NO_AL_PLAZO = new RegExp(`${NO_A}(?=(?:abiertas|cerrad[ao]s|cerraron|adjudicad[ao]s|adjudicaron)(?![a-z]))`, "g");
+const UNA_CIFRA = new RegExp(`\\d|medio millon|(?<![a-z])(?:${LETRAS})(?![a-z])`);
+const DE_ADJUDICAR = new RegExp(`(?<![a-z])(?:${ADJUDICADAS})(?![a-z])`);
+const NO_AL_PLAZO = new RegExp(`${NO_A}(?=(?:abiertas|cerrad[ao]s|cerraron|${ADJUDICADAS})(?![a-z]))`, "g");
+/** La lista no trae cuáles acabaron así: «anuladas» es un estado, y «desiertas» no. */
+const SIN_DATO_DE_ESO = "(?:que )?(?:se )?(?:qued[a-z]+ |fueron )?(?:desiert[ao]s|desistid[ao]s)";
 /** «Fuera de plazo», «que no sean abiertos»: solas no dicen nada, pero negadas sí. */
 const CON_NO = /(?<![a-z])(?:plazo|presupuesto|importe|valor|procedimiento|abiertos)(?![a-z])/;
 /** De quién o de dónde es lo que se pide: «sin migración a la nube en Aragón» no niega Aragón. */
@@ -102,7 +93,7 @@ export function leerFrase(
   const { plegada: sinCitas, textos, sinEntender } = apartarCitas(original, foldText(original));
   const { texto: plegada, detras } = apartarNo(sinCitas);
   const pedido = plazoDicho(plegada, hoy, actual, detras);
-  const adjudicadas = plegada.search(ADJUDICADAS);
+  const adjudicadas = plegada.search(DE_ADJUDICAR);
   const fechas = leerFechas(plegada, hoy, pedido ?? actual, detras);
   // El «no» de «no cerradas» y «no adjudicadas» ya se ha tenido en cuenta.
   const sinPlazo = fechas.resto.replace(NO_AL_PLAZO, (todo) => " ".repeat(todo.length));
@@ -132,52 +123,24 @@ export function leerFrase(
 
   // Los importes ya van sin él.
   comer("sin iva", () => {});
+  resto = tapar(resto, `${NEGADO}${SIN_DATO_DE_ESO}`, (trozo) => void sinEntender.push(trozo));
   let leidos: Filtros = { ...SIN_FILTROS, tramos: { ...SIN_FILTROS.tramos, ...fechas.tramos } };
-  comer("(?:con )?(?:un )?score (?:(?:de|desde|mas|por|encima|minimo|al|que) )*(\\d{1,3})(?: o mas)?", (niega, n) => {
-    if (niega) return false;
-    leidos = conTramo(leidos, "score", [Math.min(100, Number(n)), null]);
-  });
-  comer("(?:las )?calientes?", (niega) => {
-    leidos = conTramo(leidos, "score", niega ? [null, 74] : [75, null]);
-  });
   // Antes que los importes: «más de 3 lotes» también empieza como «más de 3 millones».
-  leidos = leerColumnas(comer, leidos, pedido ?? actual);
-
-  // Primero lo largo: «entre» antes que «más de».
-  // Sin el «entre», solo una unidad o una moneda dicen que es dinero: «expediente 1234-5678», «1500 a 3000 usuarios».
-  const rango =
-    (conEntre: boolean) =>
-    (niega: boolean, ...[a, ua, moneda, b, ub, otra]: string[]) => {
-      const pareceAnio = [a, b].some((n) => /^(19|20)\d\d$/.test(n));
-      const esDinero = ua || moneda || ub || otra || (conEntre && !pareceAnio);
-      const [desde, hasta] = [importe(a, ua || ub), importe(b, ub)];
-      if (niega || !esDinero || !esImporte(hasta, ub)) return false;
-      leidos = conTramo(leidos, "importe", [Math.min(desde, hasta), Math.max(desde, hasta)]);
-    };
-  comer(`${DE_IMPORTE}(?:de )?entre ${CIFRA} y ${CIFRA}`, rango(true));
-  // «De 100 a 300 mil euros», sin el «entre».
-  comer(`${DE_IMPORTE}(?:de )?${CIFRA}(?: a | ?[-–] ?)${CIFRA}`, rango(false));
-  /** «No más de 100 mil» es «hasta 100 mil», y «no menos de», «desde». */
-  const limite = (esTope: boolean) => (niega: boolean, n: string, u: string) => {
-    const v = importe(n, u);
-    if (!esImporte(v, u)) return false;
-    const [desde, hasta] = leidos.tramos.importe;
-    leidos = conTramo(leidos, "importe", esTope !== niega ? [desde, v] : [v, hasta]);
-  };
-  comer(`${DE_IMPORTE}(?:de )?(?:${SUELO}) ${IMPORTE}`, limite(false));
-  comer(`${DE_IMPORTE}(?:de )?(?:${TOPE}) ${IMPORTE}`, limite(true));
+  leidos = leerImportes(comer, leerColumnas(comer, leidos, pedido ?? actual, terminos));
 
   const vistos: Visto[] = [];
   const leerEmpresas = (lejos = false) => {
     if (adjudicadas < 0 || vistos.some(({ d }) => d === "adjudicatario")) return;
-    for (const empresa of empresasDichas(resto, adjudicadas, terminos, lejos)) {
+    const ganadas = plegada.startsWith("ganad", adjudicadas);
+    for (const empresa of empresasDichas(resto, adjudicadas, terminos, { ganadas, lejos })) {
       vistos.push(empresa);
       blanquear(empresa.inicio, empresa.fin);
     }
   };
   // Antes que los demás nombres, que pueden empezar igual: «Oracle Ibérica» no es la tecnología.
   leerEmpresas();
-  for (const termino of deLargoACorto(terminos)) {
+  const nombres = deLargoACorto(terminos);
+  for (const termino of nombres) {
     let inicio = resto.indexOf(termino.nombre);
     while (termino.nombre && inicio >= 0) {
       const fin = inicio + termino.nombre.length;
@@ -185,10 +148,11 @@ export function leerFrase(
         inicio = resto.indexOf(termino.nombre, fin);
         continue;
       }
-      vistos.push({ ...termino, inicio, fin });
-      blanquear(inicio, fin);
+      // «Ministerio de Justicia» es también el de la Presidencia, Justicia y Relaciones con las Cortes.
+      const iguales = nombres.filter(({ d, nombre }) => d === termino.d && nombre === termino.nombre);
+      vistos.push(...iguales.map((igual) => ({ ...igual, inicio, fin })));
       // Antes de mirar si se niega: «fuera de la provincia de Sevilla».
-      if (esLugar(termino.d)) blanquear(inicio - (DE_LUGAR.exec(resto.slice(0, inicio))?.[0].length ?? 0), inicio);
+      blanquear(desdeSuNombre(resto, { d: termino.d, inicio }), fin);
       inicio = resto.indexOf(termino.nombre, fin);
     }
   }

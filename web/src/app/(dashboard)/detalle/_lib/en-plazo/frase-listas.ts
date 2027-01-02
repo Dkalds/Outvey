@@ -13,10 +13,18 @@ interface Nombre {
 const CON_SI = new RegExp(`^ si${AHI_ACABA}`);
 const Y_OTRO = /^ (?:y|e|o|u|ni) (?:(?:en|de|del|la|el|los|las) )*$/;
 /** «La provincia de Sevilla», «en la comunidad de Aragón»: lo que va delante de un lugar. */
-export const DE_LUGAR = /(?<![a-z])(?:provincias?|comunidad(?: autonoma)?|ciudad|region)(?: de(?: la| las| los|l)?)? $/;
+const DE_LUGAR = /(?<![a-z])(?:provincias?|comunidad(?: autonoma)?|ciudad|region)(?: de(?: la| las| los|l)?)? $/;
+/** «Que pidan certificación ISO 27001»: lo que va delante de un certificado. */
+const DE_NORMA =
+  /(?<![a-z])(?:(?:pid[ae]n?|exij[ae]n?|exigen?|re(?:quiere|quieren|quieran?)|necesit[ae]n?|certificad[ao]s?|certificacion(?:es)?|acreditacion|norma) (?:(?:de|del|la|el|en|con|segun) )*)+$/;
+/** Dónde empieza un nombre, con lo que es parte de cómo se dice. */
+export function desdeSuNombre(texto: string, { d, inicio }: Pick<Nombre, "d" | "inicio">): number {
+  const delante = esLugar(d) ? DE_LUGAR : d === "certificaciones" ? DE_NORMA : null;
+  return delante?.exec(texto.slice(0, inicio))?.index ?? inicio;
+}
 
 const entreDos = (texto: string, antes: Nombre, despues: Nombre) =>
-  texto.slice(antes.fin, despues.inicio).replace(DE_LUGAR, "");
+  texto.slice(antes.fin, Math.max(antes.fin, desdeSuNombre(texto, despues)));
 const delMismoTipo = (a: Nombre, b: Nombre) => a.d === b.d || (esLugar(a.d) && esLugar(b.d));
 
 const conSi = (texto: string, { fin }: Nombre) => CON_SI.test(texto.slice(fin));
@@ -62,6 +70,8 @@ export function sigueElNo(
 ): boolean | null {
   const entre = (k: number) => entreDos(texto, vistos[k - 1], vistos[k]);
   const [previo, enlace] = [vistos[i - 1], entre(i)];
+  // «Sin pliegos»: los dos valores que se dicen así.
+  if (previo.inicio === vistos[i].inicio) return true;
   // El guion de «-Oracle SAP» es solo de Oracle.
   if (!ENLACE.test(enlace) || texto[previo.inicio - 1] === "-") return false;
   // «No obras, servicios sí» pide servicios; «no obras, servicios y SAP sí» puede pedir los dos.
