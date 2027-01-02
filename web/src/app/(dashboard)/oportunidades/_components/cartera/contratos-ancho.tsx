@@ -29,7 +29,7 @@ export function ContratosAncho({ datos }: { datos: DatosContratos }) {
   const visibles = todos || contratos.indexOf(elegido!) >= DE_ENTRADA ? contratos : contratos.slice(0, DE_ENTRADA);
   return (
     <div className="flex min-h-full flex-col">
-      <div className={cn(MARCO, "px-7 pt-5 pb-5")}>
+      <div className={cn(MARCO, "px-6 pt-5 pb-5")}>
         <ContratosTitular datos={datos} />
         <div className="relative mt-5 pt-8">
           <CarrilDeMeses eje={eje} />

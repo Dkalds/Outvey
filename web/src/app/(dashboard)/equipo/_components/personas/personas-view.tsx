@@ -67,7 +67,7 @@ export function PersonasView({
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="bg-rail flex-none xl:grid xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className={cn(MARCO, "relative min-w-0 pb-4")}>
-          <div className="relative z-10 space-y-4 px-4 pt-3 md:px-7 xl:absolute xl:max-w-2xl">
+          <div className="relative z-10 space-y-4 px-4 pt-3 md:px-6 xl:absolute xl:max-w-2xl">
             {miembros.data ? (
               <FraseBanda
                 primera={
@@ -126,7 +126,7 @@ export function PersonasView({
               <IslaDibujo isla={isla} />
             </div>
           ) : vista === "lista" ? (
-            <div className="px-4 pt-5 md:px-7 xl:pt-48">
+            <div className="px-4 pt-5 md:px-6 xl:pt-48">
               <ListaPersonas
                 equipo={equipo}
                 invitaciones={invitaciones}
@@ -153,7 +153,7 @@ export function PersonasView({
               />
               {canManage && equipo.length > 1 ? (
                 // 12 px, y más con la letra del navegador agrandada: los nombres de la isla crecen y su alto no.
-                <p className="text-tf-body text-rail-muted relative px-4 pt-[calc(4rem-52px)] md:px-7">
+                <p className="text-tf-body text-rail-muted relative px-4 pt-[calc(4rem-52px)] md:px-6">
                   Arrastra a alguien a otra altura para cambiar lo que puede hacer. Al agua, para quitar.
                 </p>
               ) : null}
@@ -165,7 +165,7 @@ export function PersonasView({
         </div>
       </div>
       {esPersonal ? null : (
-        <div className="flex flex-1 flex-col gap-x-16 gap-y-8 px-4 py-6 md:flex-row md:px-7">
+        <div className="flex flex-1 flex-col gap-x-16 gap-y-8 px-4 py-6 md:flex-row md:px-6">
           <YaNoEstan
             miembros={miembros.data ?? []}
             puedeReadmitir={(alguien) => personas.rolesDe(alguien).includes(alguien.role as RolAsignable)}

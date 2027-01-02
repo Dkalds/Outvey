@@ -28,7 +28,7 @@ function Cabecera({ sinContrasena, alta }: { sinContrasena: boolean; alta: Alta 
   const segundoPaso = useSession().user?.mfa_required === true;
   const sesiones = useSesiones();
   return (
-    <div className={cn(MARCO, "relative overflow-hidden px-4 pt-5 pb-16 md:px-7")}>
+    <div className={cn(MARCO, "relative overflow-hidden px-4 pt-5 pb-16 md:px-6")}>
       <FraseBanda {...fraseDeCuenta(segundoPaso, sesiones.data?.items)} />
       {!segundoPaso && (
         <>
@@ -80,7 +80,7 @@ export default function CuentaView({ ancla }: { ancla?: string }) {
   return (
     <div className="h-full overflow-y-auto">
       {cargando ? (
-        <div className={cn(MARCO, "space-y-3 px-4 pt-5 pb-16 md:px-7")}>
+        <div className={cn(MARCO, "space-y-3 px-4 pt-5 pb-16 md:px-6")}>
           <Skeleton className="h-9 w-72 max-w-full rounded-md" />
           <Skeleton className="h-9 w-64 max-w-full rounded-md" />
         </div>

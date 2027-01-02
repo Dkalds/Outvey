@@ -20,11 +20,16 @@ import {
   type Tramo,
 } from "./filtros";
 import { COLA, NUMERO, numero, SUELO, TOPE, tramoDe } from "./frase-cifras";
+import type { Termino } from "./terminos";
 
-/** Lee lo que case y lo tapa; con `false`, no era eso. */
-export type Comer = (patron: string, leer: (niega: boolean, ...grupos: string[]) => boolean | void) => void;
+/** Lee lo que case y lo tapa; con `false`, no era eso. `suelto`, si no vale colgando de otra cosa: «gestión de fondos europeos». */
+export type Comer = (
+  patron: string,
+  leer: (niega: boolean, ...grupos: string[]) => boolean | void,
+  suelto?: boolean,
+) => void;
 
-const LIMITES = [`(${SUELO}) `, `(${TOPE}) `, "()"];
+const LIMITES = [`(${SUELO}) ?`, `(${TOPE}) ?`, "()"];
 /** «De 2 a 5», «entre 2 y 5», «2-5». */
 const HASTA = "(?: [ayo] | ?- ?)";
 const OFERTAS = "(?:ofertas?|ofertantes?|licitador(?:es)?|competidor(?:es)?)";
@@ -64,8 +69,17 @@ export function conDicho(filtros: Filtros, d: Dimension, valor: string, fuera: b
   return conCorte(filtros, d, fuera ? { si, no: [...no, valor] } : { si: [...si, valor], no });
 }
 
+const PCT = `(?:un |el )?${NUMERO} ?(?:%|por ciento)`;
+/** «Peso del precio», «que el precio pese». */
+const PRECIO =
+  "(?:con )?(?:que )?(?:un |el )?(?:(?:peso|ponderacion) (?:del? )?(?:el )?precio|precio (?:pes[ae]|cuent[ae]|puntu[ae]|valga))";
+const ALTO = "(?:con )?(?:un )?(?:(?:buen|alto) score|score (?:muy )?(?:alto|bueno))";
+const FONDOS =
+  "(?:los )?(?:fondos (?:europeos|ue|feder|next ?generation(?: eu)?|de (?:la )?(?:ue|union europea)|del? (?:prtr|feder))|prtr)";
+const CODIGO = "\\d{2,8}(?:-\\d)?";
+
 /** Los filtros con las columnas que se nombran. `comer` tapa lo que se lee. */
-export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo): Filtros {
+export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo, terminos: readonly Termino[] = []): Filtros {
   let leidos = filtros;
   const acotar = (m: Magnitud, tramo: Tramo | false): boolean => {
     if (!tramo) return false;
@@ -104,6 +118,45 @@ export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo): Filt
   // Antes que «prórroga» y «acuerdo marco», que también están en «sin dato de prórroga».
   for (const d of DIMENSIONES) falta(d, foldText(DIMENSION[d].sinDato).replace(/^sin /, ""));
 
+  comer(`(?:con )?(?:un )?score (?:de )?(?:entre )?(\\d{1,3})${HASTA}(\\d{1,3})`, (niega, a, b) =>
+    acotar("score", !niega && [Number(a), Number(b)]),
+  );
+  comer(`${PRECIO} (?:entre (?:el )?|del? )?${NUMERO} ?%?(?: y | al? | ?- ?)${PCT}`, (niega, a, b) =>
+    acotar("precio", !niega && [numero(a), numero(b)]),
+  );
+  for (const conLimite of LIMITES) {
+    comer(`(?:con )?(?:un )?score(?: de)? ?${conLimite}(\\d{1,3})(?: puntos)?${COLA}`, (niega, limite, n, cola) =>
+      // «Score 70» es de 70 para arriba: se busca lo que encaja.
+      acotar("score", tramoDe(Math.min(100, Number(n)), { niega, limite, cola: limite ? cola : (cola ?? " o mas") })),
+    );
+    comer(`${PRECIO}(?: del?)? ${conLimite}${PCT}${COLA}`, (niega, limite, n, cola) =>
+      acotar("precio", tramoDe(numero(n), { niega, limite, cola })),
+    );
+  }
+  comer(`(?:las )?calientes?|${ALTO}`, (niega) => acotar("score", niega ? [null, 74] : [75, null]));
+
+  // «CPV 72» y «CPV 72000000» son toda la división, y «CPV 72267100-0», su grupo de tres cifras. También «CPV 48 o 72».
+  // Los de detrás, solo si los hay: el «2026» de «CPV 72, 2026» no se puede perder sin decirlo.
+  const hay = [...new Set(terminos.flatMap(({ d, valor }) => (d === "cpv" ? [valor] : [])))];
+  const division = [...new Set(hay.map((valor) => valor.slice(0, 2)))].join("|");
+  const otro = hay.length ? `(?:(?:${hay.join("|")})\\d{0,5}|(?:${division})(?:0{6})?)(?:-\\d)?${Y_YA}` : "(?!)";
+  const cpv = `(?:(?:con|del?|el|grupo|codigo) )*cpv (${CODIGO}(?:(?:,| (?:[yeou¬]|ni)) ${otro})*)`;
+  comer(cpv, (niega, codigos) => {
+    const grupos = codigos.match(/\d{2,8}/g)!.map((codigo) => codigo.slice(0, /^\d\d0*$/.test(codigo) ? 2 : 3));
+    const suyos = terminos.filter(({ d, valor }) => d === "cpv" && grupos.some((grupo) => valor.startsWith(grupo)));
+    for (const { valor } of suyos) leidos = conDicho(leidos, "cpv", valor, niega);
+    return suyos.length > 0;
+  });
+  const conFondos = (niega: boolean) => {
+    leidos = conDicho(leidos, "fondos", niega ? "no" : "si", false);
+  };
+  comer(`(?:con|financiad[ao]s (?:con|por)) ${FONDOS}`, conFondos);
+  comer(FONDOS, conFondos, true);
+  comer(`sin certificaciones(?: de empresa)?${Y_YA}`, (niega) => {
+    if (niega) return false;
+    leidos = conDicho(leidos, "certificaciones", "ninguna", false);
+  });
+
   contar("lotes", "lotes?");
   comer("(?:divi(?:d[a-z]+|sion|sibles?) )?((?:con|en|por|ten(?:er|gan?)|tienen?|varios) )*lotes", (niega, lleva) => {
     const primero = lleva === "varios " ? 2 : 1;
@@ -123,7 +176,6 @@ export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo): Filt
     // «Escuelas de 0 a 3 años» es la edad.
     acotar("duracion", !niega && numero(a) > 0 && [enMeses(a, unidad), enMeses(b, unidad)]),
   );
-  const PCT = `(?:un |el )?${NUMERO} ?(?:%|por ciento)`;
   const CUAL = "(?:( esperada| estimada| real)(?: central)?)?";
   const baja = (cual = plazo === "abiertas" ? " estimada" : " real"): Magnitud =>
     cual === " real" ? "baja_real" : "baja";

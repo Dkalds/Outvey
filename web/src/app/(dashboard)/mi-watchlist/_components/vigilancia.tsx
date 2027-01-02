@@ -186,7 +186,7 @@ export function Vigilancia({ w }: { w: MiWatchlistState }) {
           aria-label="Más reglas"
           className={cn(
             MARCO,
-            "border-rail-line grid gap-x-8 gap-y-3 px-4 pb-4 sm:grid-cols-2 md:px-7 lg:grid-cols-3 xl:grid-cols-4 xl:border-t xl:pt-3",
+            "border-rail-line grid gap-x-8 gap-y-3 px-4 pb-4 sm:grid-cols-2 md:px-6 lg:grid-cols-3 xl:grid-cols-4 xl:border-t xl:pt-3",
           )}
         >
           {v.aparte.map(placa)}

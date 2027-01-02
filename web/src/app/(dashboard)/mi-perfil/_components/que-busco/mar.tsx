@@ -116,7 +116,7 @@ export function Mar({
         AGUAS.map(({ clave, rotulo, y }) => (
           <Sitio key={clave} y={y} className="[&>span]:justify-end">
             <span
-              className={cn("text-tf-meta mr-4 md:mr-7", clave === "caliente" ? "text-sol" : "text-rail-foreground")}
+              className={cn("text-tf-meta mr-4 md:mr-6", clave === "caliente" ? "text-sol" : "text-rail-foreground")}
             >
               {rotulo}{" "}
               <span className="font-display tf-tnum text-tf-lede font-semibold">{previa.bandas?.[clave] ?? 0}</span>

@@ -24,19 +24,27 @@ export const RETRASO_VISTA_PREVIA_MS = 600;
 /** Las que caben en «Lo primero de tu Radar». */
 const PRIMERAS = 7;
 
-export function useVistaPrevia(cuerpo: CuerpoPerfil, { enabled }: { enabled: boolean }) {
-  // `visibility` no cambia el orden: fuera de la clave, para que compartir o
-  // dejar de compartir no cueste una petición.
-  const pedido = JSON.stringify({ ...cuerpo, visibility: undefined });
-  // `null` hasta que el formulario lleva quieto el retraso entero. La primera
-  // petición también espera: al terminar de cargar, el formulario tarda un
-  // render en recibir el perfil guardado, y pedir ya puntuaría los valores
-  // por defecto para tirarlos un instante después.
-  const [asentado, setAsentado] = useState<string | null>(null);
+// `visibility` no cambia el orden: fuera de la clave, para que compartir o
+// dejar de compartir no cueste una petición.
+const pedidoDe = (cuerpo: CuerpoPerfil) => JSON.stringify({ ...cuerpo, visibility: undefined });
+
+/**
+ * `guardado` es el perfil tal como llega: con él se pide la primera sin esperar. El
+ * formulario tarda un render en tenerlo, y pedir con lo que hay en él puntuaría los
+ * valores por defecto.
+ */
+export function useVistaPrevia(
+  cuerpo: CuerpoPerfil,
+  { enabled, guardado }: { enabled: boolean; guardado?: CuerpoPerfil },
+) {
+  const pedido = pedidoDe(cuerpo);
+  // `null` hasta que el formulario lleva quieto el retraso entero.
+  const [quieto, setQuieto] = useState<string | null>(null);
+  const asentado = quieto ?? (guardado ? pedidoDe(guardado) : null);
 
   useEffect(() => {
     if (!enabled) return;
-    const espera = setTimeout(() => setAsentado(pedido), RETRASO_VISTA_PREVIA_MS);
+    const espera = setTimeout(() => setQuieto(pedido), RETRASO_VISTA_PREVIA_MS);
     return () => clearTimeout(espera);
   }, [enabled, pedido]);
 

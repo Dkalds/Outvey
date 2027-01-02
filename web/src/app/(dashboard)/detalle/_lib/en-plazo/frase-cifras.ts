@@ -22,37 +22,63 @@ const EN_LETRA: Readonly<Record<string, number>> = {
   veinte: 20,
   veinticuatro: 24,
   treinta: 30,
+  cuarenta: 40,
+  cincuenta: 50,
+  sesenta: 60,
+  setenta: 70,
+  ochenta: 80,
+  noventa: 90,
+  cien: 100,
+  ciento: 100,
+  doscientos: 200,
+  trescientos: 300,
+  cuatrocientos: 400,
+  quinientos: 500,
+  seiscientos: 600,
+  setecientos: 700,
+  ochocientos: 800,
+  novecientos: 900,
 };
 
 /** Patrones para una expresión regular. */
 export const LETRAS = Object.keys(EN_LETRA).join("|");
-export const NUMERO = `((?<![\\d.,])\\d{1,3}(?:[.,]\\d{1,2})?|${LETRAS})`;
+const DECENA = "(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa) y ";
+const SU_UNIDAD = "(?:un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)(?![a-z])";
+/** «Cuarenta y ocho» es una sola cifra, y no de 40 a 8: ni se corta detrás ni se empieza por el 8. */
+export const UNA_EN_LETRA = `(?:${DECENA}${SU_UNIDAD}|(?!${DECENA}${SU_UNIDAD}|(?<=${DECENA})${SU_UNIDAD})(?:${LETRAS}))`;
+export const NUMERO = `((?<![\\d.,])\\d{1,3}(?:[.,]\\d{1,2})?|${UNA_EN_LETRA})`;
 /** «Mayores de 65 años» no: son personas. Los que dejan fuera su propia cifra van en `limiteDe`. */
 export const SUELO =
   "mas del?|desde|minim[oa](?: de)?|(?:al|por lo) menos|a partir del?|por encima del?|superior(?:es)? al?|mayor (?:del?|que)|" +
   // «Que no superen los 2 años» y «sin pasar de 2 años» son un tope.
-  "(?:super(?:[ae]n?|ar)|(?:excede|exceda)[nr]?(?: del?)?|pas(?:[ae]n?|ar) del?|lleg(?:an?|uen?|ar) al?)(?: el| l[ao]s)?";
+  "(?:super(?:[ae]n?|ar)|(?:excede|exceda)[nr]?(?: del?)?|pas(?:[ae]n?|ar) del?|lleg(?:an?|uen?|ar) al?)(?: el| l[ao]s)?|>=?";
 export const TOPE =
-  "menos del?|hasta|maxim[oa](?: de)?|como mucho|por debajo del?|inferior(?:es)? al?|menor (?:del?|que)";
+  "menos del?|hasta|maxim[oa](?: de)?|como mucho|por debajo del?|inferior(?:es)? al?|menor (?:del?|que)|<=?";
 export const LIMITE_DE = `${SUELO}|${TOPE}`;
 export const COLA = "( o mas| o menos)?";
 
 /** Si un límite pone el suelo o el tope, y si se salta su propia cifra: «más de 3» no es «desde 3». */
 export const limiteDe = (limite: string) => ({
   suelo: new RegExp(`^(?:${SUELO})`).test(limite),
-  salta: /^(?:mas|menos|por (?:en|de)|super|exce|pas|inferior|mayor|menor)/.test(limite),
+  salta: /^(?:mas|menos|por (?:en|de)|super|exce|pas|inferior|mayor|menor|[<>]$)/.test(limite),
 });
 
-export const numero = (dicho: string): number => EN_LETRA[dicho] ?? Number(dicho.replace(",", "."));
+/** «2», «2,5», «dos» o «doscientos cincuenta»; si no es una cifra, `NaN`. */
+export const numero = (dicho: string): number =>
+  /^\d/.test(dicho)
+    ? Number(dicho.replace(",", "."))
+    : dicho.split(/ (?:y )?/).reduce((suma, letras) => suma + (EN_LETRA[letras] ?? NaN), 0);
 
-const IMPORTE = /^(\d[\d.,]*)\s*(?:(mil|k)|(m|millon(?:es)?))?\s*(?:€|eur|(?:de )?euros?)?$/;
+const IMPORTE =
+  /^(\d[\d.,]*|[a-z]+(?: [a-z]+)*?)\s*(?:(mil|k)|(m|millon(?:es)?)( y medio)?)?\s*(?:€|eur|(?:de )?euros?)?$/;
 
-/** «100.000», «100 mil», «1,5 M€» o «2 millones de euros» en euros, o `null` si no es un importe. */
+/** «100.000», «100 mil», «1,5 M€», «medio millón» o «2 millones de euros» en euros, o `null` si no es un importe. */
 export function importeDicho(texto: string): number | null {
-  const [, dicho, miles, millones] = IMPORTE.exec(foldText(texto.trim())) ?? [];
+  const [, dicho, miles, millones, yMedio] = IMPORTE.exec(foldText(texto.trim())) ?? [];
   if (!dicho) return null;
   // En grupos de tres, el punto separa miles y no decimales.
-  const n = numero(/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(dicho) ? dicho.replaceAll(".", "") : dicho);
+  const cifra = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(dicho) ? dicho.replaceAll(".", "") : dicho;
+  const n = (cifra === "medio" && millones ? 0.5 : numero(cifra)) + (yMedio ? 0.5 : 0);
   // Al céntimo: 1,1 millones son 1.100.000,0000000002.
   return Number.isNaN(n) ? null : Math.round(n * (miles ? 1e3 : millones ? 1e6 : 1) * 100) / 100;
 }

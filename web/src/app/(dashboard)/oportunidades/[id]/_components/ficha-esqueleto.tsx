@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export function VistaEsqueleto() {
   return (
     <div aria-hidden="true">
-      <div className={cn(MARCO, "h-96 px-4 pt-6 md:px-7 lg:h-[24.125rem]")}>
+      <div className={cn(MARCO, "h-96 px-4 pt-6 md:px-6 lg:h-[24.125rem]")}>
         <Skeleton className="bg-rail-hover h-9 w-72 max-w-full rounded-sm" />
         <Skeleton className="bg-rail-hover mt-3 h-9 w-52 max-w-full rounded-sm" />
         <Skeleton className="bg-rail-hover mt-5 h-4 w-full max-w-md rounded-sm" />

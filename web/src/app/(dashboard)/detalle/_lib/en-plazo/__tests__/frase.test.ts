@@ -147,12 +147,23 @@ describe("leer una frase", () => {
     },
   );
 
-  it("nada de lo que se niega da lo mismo que sin negar, ni se busca, ni se cuela un trozo", () => {
+  const PLAZOS = ["abiertas", "cerradas", "todas"] as const;
+  it.each(PLAZOS)("mirando las %s, nada de lo que se niega da lo mismo que sin negar, ni se busca", (plazo) => {
     const QUE = [
       ...["SAP", "Madrid", "servicios", "más de 100 mil euros", "calientes", "15 días", "el viernes", "este trimestre"],
       ...["lotes", "3 lotes", "más de 3 lotes", "lote único", "2 años", "más de 2 años", "una sola oferta", "ofertas"],
       ...["competencia", "baja de más del 20%", "prórroga", "acuerdo marco", "importe", "adjudicatario", "adjudicadas"],
       ...["mantenimiento", "soporte 24 horas", "finales de mes", "2027", "3 técnicos", "S/4HANA", "100.000"],
+      ...["urgentes", "ISO 27001", "pliegos", "ministerio de justicia", "fondos europeos", "score alto", "desiertas"],
+      ...["medio millón", "el 15/01/2027", "sector sanitario"],
+    ];
+    const CON_MAS = [
+      ...TERMINOS,
+      ...terminosDe("tramitacion", [uno("2", "Urgente")]),
+      ...terminosDe("certificaciones", [uno("ISO 27001")]),
+      ...terminosDe("pliegos", [uno("leidos"), uno("publicados")]),
+      ...terminosDe("sector", [uno("sanidad", "Sanidad")]),
+      ...terminosDe("ministerio", [uno("Ministerio de Justicia"), uno("Ministerio de Presidencia, Justicia y Cortes")]),
     ];
     const DIRECTOS = ["sin", "que no sean de", "menos las de", "excepto", "nada de", "fuera de", "que no tengan"];
     // Con una palabra que no se conoce entre medias, y al final de una lista.
@@ -165,27 +176,26 @@ describe("leer una frase", () => {
     ];
     // «Sin mantenimiento de más de 100 mil» y «sin mantenimiento en Madrid» no niegan el importe ni Madrid.
     const SUYOS = /^(?:Madrid|más de|baja|2 años|15 días|el viernes|este trimestre|finales|adjudicadas|calientes)/;
-    for (const plazo of ["abiertas", "cerradas", "todas"] as const) {
+    for (const que of QUE) {
+      const si = leerFrase(que, CON_MAS, HOY, plazo);
       for (const no of [...DIRECTOS, ...LEJOS]) {
-        for (const que of QUE) {
-          if (LEJOS.includes(no) && SUYOS.test(que)) continue;
-          const [si, negada] = [que, `${no} ${que}`].map((frase) => leerFrase(frase, TERMINOS, HOY, plazo));
-          const dice = `«${no} ${que}»`;
-          expect(negada.filtros.q, `${dice} se busca`).toBe("");
-          expect(negada, `${dice} es «${que}»`).not.toEqual(si);
-          for (const [d, { si: pide }] of Object.entries(si.filtros.cortes)) {
-            const suyos = negada.filtros.cortes[d as keyof Filtros["cortes"]].si;
-            expect(
-              suyos.filter((v) => pide.includes(v)),
-              dice,
-            ).toEqual([]);
-          }
-          for (const m of MAGNITUDES) {
-            const [[a, b], [c, d]] = [si.filtros.tramos[m], negada.filtros.tramos[m]];
-            if ((a ?? b) == null || (c ?? d) == null) continue;
-            const comun = Math.min(b ?? Infinity, d ?? Infinity) - Math.max(a ?? -Infinity, c ?? -Infinity);
-            expect(comun, `${dice} repite ${m}`).toBeLessThanOrEqual(0);
-          }
+        if (LEJOS.includes(no) && SUYOS.test(que)) continue;
+        const negada = leerFrase(`${no} ${que}`, CON_MAS, HOY, plazo);
+        const dice = `«${no} ${que}»`;
+        expect(negada.filtros.q, `${dice} se busca`).toBe("");
+        expect(negada, `${dice} es «${que}»`).not.toEqual(si);
+        for (const [d, { si: pide }] of Object.entries(si.filtros.cortes)) {
+          const suyos = negada.filtros.cortes[d as keyof Filtros["cortes"]].si;
+          expect(
+            suyos.filter((v) => pide.includes(v)),
+            dice,
+          ).toEqual([]);
+        }
+        for (const m of MAGNITUDES) {
+          const [[a, b], [c, d]] = [si.filtros.tramos[m], negada.filtros.tramos[m]];
+          if ((a ?? b) == null || (c ?? d) == null) continue;
+          const comun = Math.min(b ?? Infinity, d ?? Infinity) - Math.max(a ?? -Infinity, c ?? -Infinity);
+          expect(comun, `${dice} repite ${m}`).toBeLessThanOrEqual(0);
         }
       }
     }
@@ -676,10 +686,8 @@ describe("leer una frase", () => {
     ["en un par de semanas", [null, null]],
     ["en unos días", [null, null]],
     ["publicadas antes de un mes", [null, null]],
-    ["antes del 20/01", [null, null]],
-    ["hasta el 20/01/2027", [null, null]],
     ["antes del 20.01.2027", [null, null]],
-    ["cierran el 20/01", [null, null]],
+    ["antes del 45/13", [null, null]],
   ])("un plazo que no cabe en un tramo se dice, y no se busca: «%s»", (frase, esperado, noEntiendo = frase) => {
     expect(cierre(frase)).toEqual(esperado);
     expect(lee(frase)).toMatchObject({ noEntiendo, filtros: { q: "" } });

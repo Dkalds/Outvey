@@ -55,7 +55,7 @@ export function Ficha({
         SUPERFICIE_PANEL,
         "anim-duration-200 animate-in fade-in-0 relative p-4 shadow-md outline-none md:absolute md:bottom-2.5 md:z-10 md:w-108",
         // Al lado contrario del punto, para no taparlo.
-        xDeImporte(importe) > 560 ? "md:left-7" : "md:right-7",
+        xDeImporte(importe) > 560 ? "md:left-6" : "md:right-6",
       )}
     >
       <Button

@@ -708,6 +708,27 @@
       "status": "202"
     },
     {
+      "fixture": "pursuit-adjunto-indexable.json",
+      "method": "PUT",
+      "path": "/api/v1/pursuits/adjuntos/{attachment_id}/indexable",
+      "kind": "response",
+      "status": "200"
+    },
+    {
+      "fixture": "pursuit-memoria.json",
+      "method": "GET",
+      "path": "/api/v1/pursuits/{pursuit_id}/memoria",
+      "kind": "response",
+      "status": "200"
+    },
+    {
+      "fixture": "pursuit-memoria-corregida.json",
+      "method": "PATCH",
+      "path": "/api/v1/pursuits/{pursuit_id}/memoria/{apartado_id}",
+      "kind": "response",
+      "status": "200"
+    },
+    {
       "fixture": "pursuit-adjuntos-politica.json",
       "method": "GET",
       "path": "/api/v1/pursuits/adjuntos/politica",
