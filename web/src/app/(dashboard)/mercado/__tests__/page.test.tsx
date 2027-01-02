@@ -172,7 +172,9 @@ describe("Panorama", () => {
         ? { ...a, presupuesto_tipico: null, tramos: a.tramos.map((t) => ({ ...t, licitaciones: 0, importe: 0 })) }
         : a;
     abrir("/mercado?tecnologia=SAP", [200, { ...MERCADO, ambitos: MERCADO.ambitos.map(sinPresupuesto) }]);
-    expect(await screen.findByRole("heading", { name: "Muy pocas dicen su presupuesto" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Muy pocos presupuestos para dar uno típico" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/En total/)).not.toBeInTheDocument();
     expect(screen.queryByText(/de las que dicen/)).not.toBeInTheDocument();
   });

@@ -52,10 +52,17 @@ describe("presupuesto", () => {
       nota: "Sin IVA. La mitad está entre 55.444 € y 439.661 €. Más que en el conjunto de la tecnología, 68.005 €.",
       total: expect.stringMatching(/^En total, 13,6 M €\. Las 8 de más de 5 millones son el 6 %\.$/),
     });
-    expect(presupuesto({ ...SAP, presupuesto_tipico: null, sin_importe: 129 }, TODA)).toMatchObject({
-      titulo: "Muy pocas dicen su presupuesto",
-      nota: "Con presupuesto sin IVA, 8 de 137. Hacen falta 20 para dar uno típico.",
+    expect(presupuesto({ ...SAP, presupuesto_tipico: null, sin_importe: 127, marcos: 2 }, TODA)).toMatchObject({
+      titulo: "Muy pocos presupuestos para dar uno típico",
+      nota: "Con presupuesto sin IVA, 8 de 137. Hacen falta 20. Sin contar 2 acuerdos marco y sistemas dinámicos, cuyo importe es un techo.",
     });
+  });
+
+  it.each([
+    [1, "un acuerdo marco o sistema dinámico"],
+    [46, "46 acuerdos marco y sistemas dinámicos"],
+  ])("dice que el techo de %i no suma", (marcos, cuales) => {
+    expect(presupuesto({ ...SAP, marcos }, TODA).total).toContain(` Sin contar ${cuales}, cuyo importe es un techo.`);
   });
 
   it("rotula cada tramo entero y en breve", () => {

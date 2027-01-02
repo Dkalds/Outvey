@@ -120,6 +120,10 @@ function ComoSeCalcula() {
           El presupuesto típico es el del medio: la mitad de las licitaciones tiene uno más alto y la mitad, más bajo.
         </li>
         <li>
+          Los acuerdos marco y los sistemas dinámicos cuentan como licitaciones, pero no en los presupuestos: su importe
+          es lo máximo que se podrá pedir. Lo que se compra con ellos son sus contratos, que sí suman.
+        </li>
+        <li>
           La oferta única y lo que baja el precio salen de los contratos adjudicados en los dos últimos años que dicen
           cuántas ofertas recibieron. Lo que baja el precio también es el del medio.
         </li>

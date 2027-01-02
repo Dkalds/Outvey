@@ -162,6 +162,42 @@ def test_presupuestos_por_tramo_y_tipico_solo_si_hay_bastantes(tmp_db: Any) -> N
     assert sap.tramos[-1].importe == 6_000_000.0
 
 
+def test_un_acuerdo_marco_cuenta_como_licitacion_pero_su_techo_no_suma(tmp_db: Any) -> None:
+    _lic("MARCO", sistema_contratacion="marco", importe_base_sin_iva=331_000_000.0)
+    _lic("SDA", sistema_contratacion="sda", importe_base_sin_iva=None)
+    sembrar_licitacion(
+        "POR-TITULO",
+        "Acuerdo marco de servicios SAP",
+        tecnologia="SAP",
+        fecha_publicacion="2026-03-10",
+        estado="ADJ",
+        ccaa="Madrid",
+        importe_base_sin_iva=20_000_000.0,
+    )
+    _lic("PEDIDO", sistema_contratacion="basado_marco", importe_base_sin_iva=50_000.0)
+
+    sap = _ambito("SAP")
+    assert (sap.actual, sap.marcos, sap.sin_importe) == (4, 2, 1)
+    assert [t.licitaciones for t in sap.tramos] == [0, 1, 0, 0, 0, 0, 0]
+    assert sum(t.importe for t in sap.tramos) == 50_000.0
+    # Al nombrarlas una a una, cada cual con lo que publica.
+    assert {r.id_externo: r.importe for r in sap.recientes} == {
+        "MARCO": 331_000_000.0,
+        "SDA": None,
+        "POR-TITULO": 20_000_000.0,
+        "PEDIDO": 50_000.0,
+    }
+
+    # Con bastantes, el típico es el de los contratos.
+    for i in range(20):
+        _lic(f"MARCO-{i}", sistema_contratacion="marco", importe_base_sin_iva=9_000_000.0)
+    assert _ambito("SAP").presupuesto_tipico is None
+    for i in range(19):
+        _lic(f"P{i}", importe_base_sin_iva=50_000.0)
+    sap = _ambito("SAP")
+    assert (sap.presupuesto_tipico, sap.presupuesto_p75) == (50_000.0, 50_000.0)
+
+
 def test_ofertas_por_contrato_y_cuanto_baja_el_precio(tmp_db: Any) -> None:
     for i in range(39):
         _lic(f"O{i}", ccaa="Madrid" if i < 19 else "Murcia")

@@ -25,6 +25,7 @@ export function ambito(codigo: string, anterior: number, actual: number, resto: 
     actual,
     por_mes: [...Array<number>(12).fill(anterior / 12), ...Array<number>(12).fill(actual / 12)],
     sin_importe: 0,
+    marcos: 0,
     sin_comunidad: 0,
     presupuesto_p25: 55_444,
     presupuesto_tipico: 132_000,

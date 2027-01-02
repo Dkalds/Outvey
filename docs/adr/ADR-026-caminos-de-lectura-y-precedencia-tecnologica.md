@@ -743,6 +743,8 @@ los dejaba fuera al sumar; los rankings, no.
   retirado del radar y los contratos menores de PLACSP (`NO_RETIRADA_SQL`).
 - El que solo lo dice en su título sale como acuerdo marco también en Renovaciones, Cartera
   y Agenda (`DATOS_PRORROGA_SQL`), que no le estiman prórroga.
+- En Mercado cuenta como licitación, pero su presupuesto no entra en el típico, los tramos
+  ni el total: eran 801 de los 6.015 M€ de 2026, en 32 de sus 46 marcos y SDA.
 - **Medido el 2027-01-02:** 94 expedientes sin el dato de la fuente, 12.215 M€ en todos los
   años. Se leyeron 45 títulos de los dos lados de la regla y los 45 estaban bien.
 - Quedan fuera la baja, que tiene su propia regla
