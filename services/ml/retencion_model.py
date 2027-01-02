@@ -1,7 +1,7 @@
 """Modelo de retención de renovaciones (Fase 6.2 v1, RFC 20260611-2).
 
-``HistGradientBoostingClassifier`` + calibración isotónica (patrón
-``ml_classifier``) sobre los pares etiquetados de ``retencion_labels``.
+``HistGradientBoostingClassifier`` + calibración sigmoide sobre los pares
+etiquetados de ``retencion_labels``.
 Output de negocio: "riesgo de cambio de manos" (= 1 - P(retención)) en la
 vista Renovaciones.
 
@@ -73,6 +73,24 @@ def _matriz(
             valor = par.features.get(col)
             if valor is not None:
                 X[i, j] = float(valor)
+    return X
+
+
+def _matriz_de_ajuste(
+    pares: list[ParRetencion], columnas: Sequence[str] = FEATURE_COLUMNS_RETENCION
+) -> npt.NDArray[np.float64]:
+    """La matriz con la que se entrena: sin el nº de ofertas en una fila de cada tres.
+
+    Casi todos los pares lo traen, pero 1.335 de los 20.532 contratos puntuados el
+    2027-01-02 no (TED entero y parte de la PSCP). Un árbol que nunca ve un vacío
+    lo manda con la mayoría, que es «un solo licitador», y a esos contratos les
+    quitaba el riesgo alto.
+    """
+    import numpy as np
+
+    X = _matriz(pares, columnas)
+    if "n_ofertas_original" in columnas:
+        X[::3, columnas.index("n_ofertas_original")] = np.nan
     return X
 
 
@@ -291,7 +309,7 @@ def _comparar_con_activa(
             return {"comparacion_activa": "artefacto_irresoluble"}
         modelo = RetencionModel.load(artefacto)
         columnas = modelo.metadata["feature_columns"]
-        receta = clone(modelo.clf).fit(_matriz(train, columnas), [p.label for p in train])
+        receta = clone(modelo.clf).fit(_matriz_de_ajuste(train, columnas), [p.label for p in train])
         proba = receta.predict_proba(_matriz(valid, columnas))[:, 1]
         pr_auc_activa = float(average_precision_score([p.label for p in valid], proba))
     except ArtefactoIncompatible as exc:
@@ -348,11 +366,15 @@ def entrenar(
         return {"status": "datos_insuficientes", "n": len(pares)}
 
     def ajustar(muestra: list[ParRetencion]) -> CalibratedClassifierCV:
+        # Pequeño y con calibración sigmoide porque aprende de unos 350 pares. Con
+        # 300 árboles de 6 niveles e isotónica memorizaba: el PR-AUC medio de seis
+        # tramos temporales sube de 0,861 a 0,896 con esta receta y el nº de ofertas
+        # (2027-01-02, 693 pares). Volver a medir si los pares pasan de unos miles.
         base = HistGradientBoostingClassifier(
-            max_iter=300, learning_rate=0.06, max_depth=6, min_samples_leaf=20, random_state=42
+            max_iter=80, learning_rate=0.05, max_depth=3, min_samples_leaf=20, random_state=42
         )
-        clf = CalibratedClassifierCV(base, method="isotonic", cv=3)
-        return clf.fit(_matriz(muestra), np.array([p.label for p in muestra]))
+        clf = CalibratedClassifierCV(base, method="sigmoid", cv=3)
+        return clf.fit(_matriz_de_ajuste(muestra), np.array([p.label for p in muestra]))
 
     proba = ajustar(train).predict_proba(_matriz(valid))[:, 1]
     prevalencia = float(y_valid.mean())

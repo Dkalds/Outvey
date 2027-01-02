@@ -18,9 +18,9 @@ vuelve a licitar con un objeto reconocible**.
 Features anti-fuga: todas se calculan con adjudicaciones estrictamente
 anteriores al **ancla** del par (antigüedad de la relación órgano-empresa, nº
 de contratos previos, cuota en el segmento CPV-4, HHI del segmento, contratos de otras
-empresas en el mismo órgano y CPV-4, el propio CPV-4, baja con
-la que se ganó el original, y nº de modificaciones / prórrogas del original en
-``contrato_eventos`` como proxy de satisfacción).
+empresas en el mismo órgano y CPV-4, el propio CPV-4, baja con la que se ganó
+el original y cuántas ofertas hubo, y nº de modificaciones / prórrogas del
+original en ``contrato_eventos`` como proxy de satisfacción).
 
 **El ancla no es el vencimiento**, es ``min(fin, fecha de adjudicación de la
 sucesora)`` (:func:`_emparejar`). Cuando el órgano re-licita ANTES de que
@@ -144,6 +144,11 @@ FEATURE_COLUMNS_RETENCION: tuple[str, ...] = (
     # no suma nada encima y con pares cerrados lo empeora, así que no está.
     "cpv4",
     "contratos_ajenos_segmento",
+    # Cuánta competencia hubo al ganarlo: con un solo licitador repite el 88 %, con
+    # más de cinco el 28 % (693 pares por trigramas, 2027-01-02). Medido ahí y no
+    # añadido, porque no suma encima: procedimiento, duración, prórroga prevista y
+    # cuántas ediciones anteriores ganó la misma empresa.
+    "n_ofertas_original",
 )
 
 
@@ -268,7 +273,7 @@ def _agregar_historico(
 def _features_del_contrato(
     adj: AdjudicacionRetencionRow, eventos: dict[str, dict[str, int]]
 ) -> dict[str, float | None]:
-    """Las features del propio contrato: CPV, baja, importe, modificaciones y prórrogas.
+    """Las features del propio contrato: CPV, baja, importe, ofertas, modificaciones y prórrogas.
 
     El CPV-4 va como número: el código es jerárquico, así que un corte del
     árbol separa familias contiguas.
@@ -285,7 +290,9 @@ def _features_del_contrato(
     )
     ev = eventos.get(str(adj["licitacion_id"]), {})
     cpv4 = _cpv4(adj.get("cpv"))
+    ofertas = adj.get("n_ofertas")
     return {
+        "n_ofertas_original": float(ofertas) if ofertas else None,
         "cpv4": float(cpv4) if cpv4 else None,
         "baja_original": baja_original,
         "n_modificaciones": float(ev.get("modificacion", 0)),

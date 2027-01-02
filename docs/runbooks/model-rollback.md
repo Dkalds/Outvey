@@ -143,8 +143,24 @@ Decisiones que siguen rigiendo:
   etiqueta ni la prevalencia son las de la v9 y anteriores.
 - **`retencion_model` v9 y anteriores: no activar**, aunque en la fila de la v9 ponga
   `promocionable`: aprendieron de etiquetas provisionales (v2–v7) o de sucesoras mal emparejadas
-  (v8 y v9). La v10 tampoco pasa: su mejora sobre la antigüedad sola (0,060) no llega a la
-  dispersión (0,080).
+  (v8 y v9). De la v10 a la v12 tampoco pasan: su mejora sobre la antigüedad sola (0,048 a 0,067)
+  no llega a la dispersión (0,079 a 0,101).
+- **Retención: modelo pequeño y el número de ofertas** (`n_ofertas_original`), la receta posterior a
+  la v12. Con unos 350 pares para entrenar, 300 árboles de seis niveles memorizaban. Medido el
+  2027-01-02 sobre 693 pares: en seis tramos temporales el PR-AUC medio pasa de 0,861 a 0,896, y el
+  gate entero se cumple en 16 de 28 simulaciones (siete ventanas solapadas por cuatro umbrales de
+  título) frente a 7. Ni el gate ni las etiquetas cambian. Sirve para comparar recetas, no para
+  predecir si la próxima versión pasa:
+  - los pares se reconstruyeron en SQL (trigramas en vez de TF-IDF, siete de las diez variables) y
+    son más fáciles: ahí la receta anterior pasa el último tramo en tres de cuatro umbrales, y en
+    producción falló las tres veces;
+  - la receta se eligió con esos mismos tramos, así que la mejora sale algo optimista. La prueba
+    limpia es la fila «Calibración de retención», ya con la versión activa.
+- **El número de ofertas se oculta en un tercio del entrenamiento** (`_matriz_de_ajuste`). No lo
+  traen 1.335 de los 20.532 contratos puntuados (TED y parte de la PSCP), y sin ocultarlo el modelo
+  los trataba como de un solo licitador. Simulado borrando el dato a los pares de la muestra, de
+  riesgo alto salían entre el 4 y el 22 % según el umbral, y ahora entre el 18 y el 36 % según
+  también qué filas toca ocultar: con tan pocos pares, un reentreno puede moverlo varios puntos.
 
 Evidencia fuera de la validación, en el resumen de `ml-scoring`:
 

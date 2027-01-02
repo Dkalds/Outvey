@@ -62,6 +62,8 @@ class AdjudicacionRetencionRow(TypedDict):
     importe: float | None
     titulo: str | None
     fecha_fin_efectiva: str | None
+    #: Cuántas empresas se presentaron. Un 0 es dato que falta: hubo adjudicatario.
+    n_ofertas: int | None
     #: Ya acabó, pero su prórroga puede seguir viva hoy.
     en_prorroga: bool
 
@@ -800,6 +802,7 @@ class AdjudicacionRepository:
                    a.importe_adjudicado, l.organo_contratacion AS organo, l.cpv,
                    l.ccaa, l.importe, l.titulo,
                    {fecha_fin_sql()} AS fecha_fin_efectiva,
+                   NULLIF(a.n_ofertas_recibidas, 0) AS n_ofertas,
                    COALESCE({en_prorroga_sql()}, FALSE) AS en_prorroga
             FROM adjudicaciones a
             JOIN licitaciones l ON l.id_externo = a.licitacion_id

@@ -85,6 +85,21 @@ def test_load_para_retencion_ordena_ascendente_y_excluye_duplicados(db) -> None:
     ]
 
 
+def test_el_numero_de_ofertas_llega_de_la_base_a_las_features(db) -> None:
+    """Un 0 es dato que falta, no «sin competencia»: hubo adjudicatario."""
+    for lic, ofertas in (("TRES", 3), ("CERO", 0), ("SIN-DATO", None)):
+        sembrar_licitacion(lic, "Soporte", fecha_fin="2025-12-31")
+        sembrar_adjudicacion(
+            lic, "ALFA SA", fecha_adjudicacion="2024-01-15", n_ofertas_recibidas=ofertas
+        )
+
+    filas = AdjudicacionRepository().load_para_retencion()
+
+    assert {
+        f["licitacion_id"]: rl._features_del_contrato(f, {})["n_ofertas_original"] for f in filas
+    } == {"TRES": 3.0, "CERO": None, "SIN-DATO": None}
+
+
 @pytest.mark.parametrize(
     ("filas", "esperado"),
     [
