@@ -24,15 +24,15 @@ from observability.logging import get_logger
 log = get_logger(__name__)
 
 _TTL_SEGUNDOS: Final = 600.0
-#: Dos casos de los cuarenta del etiquetado, o un peso sin leer de los cerca de cuarenta de
-#: las fichas (mal leído cuesta dos): hasta ahí, la diferencia es ruido.
+#: Dos casos de los cuarenta del etiquetado, o cuatro pesos sin leer de los cerca de ochenta
+#: de las fichas (mal leído cuesta dos): hasta ahí, la diferencia es ruido.
 _MARGEN: Final = 0.05
 
 #: Desde cuándo se puntúa así cada tarea. Una nota o una referencia de antes no se compara
 #: con las de ahora. Cambiar la forma de puntuar es cambiar esta fecha.
 PUNTUA_DESDE: Final[dict[Tarea, datetime]] = {
     "etiquetado": datetime(2026, 12, 30, tzinfo=UTC),
-    "fichas": datetime(2027, 1, 2, tzinfo=UTC),
+    "fichas": datetime(2027, 1, 2, 18, 30, tzinfo=UTC),
 }
 
 _cache: tuple[float, list[ModeloEvaluado]] | None = None

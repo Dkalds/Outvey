@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -500,6 +501,7 @@ def test_una_pregunta_nueva_de_fichas_se_examina_una_vez_y_no_entra_si_acierta_m
         return [SimpleNamespace(weight_pct=60.0 if bien else 1.0, evidence=[])]
 
     pliegos = [(str(i), [], [60.0]) for i in range(20)]
+    vigente = fact_sheet.pregunta_vigente().texto
     monkeypatch.setattr(fact_sheet, "PREGUNTA_CANDIDATA", fact_sheet.Pregunta("v-nueva", "Texto"))
     monkeypatch.setattr(bateria_modelos, "_expedientes_fichas", lambda: pliegos)
     monkeypatch.setattr(fact_sheet, "extraer_criterios", _extraer)
@@ -514,11 +516,18 @@ def test_una_pregunta_nueva_de_fichas_se_examina_una_vez_y_no_entra_si_acierta_m
     modelos_ia.run()
     modelos_ia.run()
     assert sorted(leidos, key=str) == sorted(
-        ((i, _A, p) for i, *_ in pliegos for p in ("Texto", None)), key=str
+        ((i, _A, p) for i, *_ in pliegos for p in ("Texto", vigente)), key=str
     ), "las dos preguntas, con el titular, los mismos pliegos y una sola vez"
     assert guardados["v-nueva"].ok is entra
     assert guardados["v-nueva"].datos["vigente"] == 0.9
     assert (fact_sheet.pregunta_vigente().version == "v-nueva") is entra
+
+
+def test_el_tope_de_tiempo_de_las_fichas_sale_de_lo_que_dura_una_pasada() -> None:
+    """Más lento no acabaría: gastaría la pasada de cada día sin llegar a tener nota."""
+    pasada = inspect.signature(modelos_ia.run).parameters["max_segundos"].default
+    fichas = bateria_modelos.BATERIAS["fichas"]
+    assert bateria_modelos._EXPEDIENTES * fichas.descarte_s <= pasada
 
 
 def test_sin_tiempo_sigue_otro_dia(mundo: _Mundo) -> None:

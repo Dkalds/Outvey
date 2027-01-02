@@ -389,6 +389,16 @@ def cantidad_con_unidad(texto: str) -> bool:
     return any(_de_la_unidad(plano, cifras, u) for u in (*_UNIDADES, _PERSONAS, _COSAS))
 
 
+def da_como_puntos(texto: str, valores: Iterable[float]) -> bool:
+    """¿Da el texto cada valor como puntos o porcentaje? «Cláusula 35» y «punto 35» no.
+
+    Para unas páginas: en un pliego entero tarda minutos.
+    """
+    plano = _plano(texto)
+    dados = _de_la_unidad(plano, _cifras(plano), _UNIDAD_DE["weight_pct"])
+    return all(any(_es(valor, c.valor) for c in dados) for valor in valores)
+
+
 #: «Fase 1», «hito 2»: numeran lo que propone quien redacta, no dan un dato.
 _ORDINAL_PROPIO = re.compile(r"\b(?:fase|etapa|paso|hito|bloque)s?\s+(?:\d{1,2}\s*(?:,|y|a)\s*)*$")
 #: De una en una, no como en ``_OTRAS`` y ``_COSAS``: 24 meses no respaldan 24 horas.

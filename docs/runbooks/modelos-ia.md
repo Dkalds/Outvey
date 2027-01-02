@@ -57,6 +57,7 @@ degradado, lo confirma todo.
 | `documentos_relectura_sin_segundo_lector` en el log de `pliegos.yml` | No hay dos familias aptas para `fichas`, o el examen aún no ha corrido (`llm_modelos` vacía). Las fichas nuevas se hacen; las «a revisar» y las fallidas no se releen. Se arregla solo cuando apruebe otra |
 | «No hay segundo lector» en el log `fact_sheet_segundo_lector_fallido` | La ficha se guarda sin lo dudoso y marcada para releerla |
 | Fichas fallidas con «el segundo lector no contestó» | La respuesta salió cortada y nadie pudo confirmarla. Se reintenta sola sin gastar intentos; la guardada no se toca |
+| La nota de un modelo de fichas baja y no se sabe por qué | `bateria_ficha_puntuada`, una línea por pliego en el log del examen: los pesos del anuncio, los leídos, los encontrados, los que faltan y los que restan. `sin_escribir` no está en la página que cita; `de_mas` hace que se repartan más de 100 puntos |
 | «La lectura nueva trae menos criterios y con otro reparto» en el log | No se pudo juntar con la guardada, que se conserva. A la tercera se deja |
 | `fact_sheet_hechos_rescatados` en el log | La lectura nueva se dejó hechos que la guardada tenía y siguen en el pliego; se han añadido |
 | Un job de «Reprocesar» con `conservada: true` en su resultado | La lectura nueva falló y sigue la ficha que había. El motivo está en el log |
@@ -71,8 +72,8 @@ WHERE tipo = 'calidad_fichas' ORDER BY registrado_at DESC LIMIT 8;
 
 **Cambiar la pregunta.** No se edita la vigente: se escribe la nueva en `PREGUNTA_CANDIDATA`
 (`services/rag/fact_sheet.py`) con la versión siguiente y se despliega. La pasada diaria
-examina con el titular la nueva y la vigente sobre los mismos pliegos, hasta 24 lecturas; si
-no caben ese día, se repite entero al siguiente. Si acierta al menos lo mismo, entra y las
+examina con el titular la nueva y la vigente sobre los mismos pliegos, hasta 48 lecturas de la
+llamada general sola; si no caben ese día, se repite entero al siguiente. Si acierta al menos lo mismo, entra y las
 fichas se rehacen por lotes. Si no, queda registrada como suspendida y no se usa.
 
 ## Repetir un examen

@@ -115,9 +115,9 @@ y las actas de más y la relectura, que solo corren si hay un tope con el que co
 **Decisión del propietario (2027-01-02):** topes que no se prevea alcanzar, mientras el
 modelo sea de NVIDIA y no facture. Antes eran 5 al día y 50 al mes, y como los trabajos
 paran a la mitad, ese día el examen de modelos no probó ninguno y la pasada de la mañana de
-`pliegos.yml` leyó 25 fichas, de un máximo de 100, y ninguna relectura. Un día malo suma unos 14
+`pliegos.yml` leyó 25 fichas, de un máximo de 100, y ninguna relectura. Un día malo suma unos 19
 USD nocionales: `pliegos.yml` dos veces (2 × 3,84), el Radar (1,92) y el examen entero (20
-modelos a 0,20, estimado). Las actas añaden poco (§5.1); el clasificador, el etiquetado y el
+modelos a 0,45, estimado). Las actas añaden poco (§5.1); el clasificador, el etiquetado y el
 asistente están sin medir. El de 1 USD por persona se queda, para que una cuenta no acapare
 la IA. **Hay que bajar los de la plataforma antes de poner una clave de OpenAI o de
 Anthropic**: entonces serían dinero, hasta 1000 USD al mes. El 2027-01-02 no había ninguna en
@@ -180,7 +180,8 @@ NVIDIA el 2026-12-20, la cota era de 56 USD. NVIDIA no factura el free tier, as�
 Desde el 2026-12-30 el modelo lo elige el examen semanal
 ([ADR-044](adr/ADR-044-modelos-de-ia-que-se-relevan-solos.md)), así que el precio puede
 cambiar con él: el vigente está en `llm_modelos`. El examen también cuenta contra el
-presupuesto: se estima en 0,10-0,20 USD nocionales por modelo y semana, sin medir aún, y se
+presupuesto: se estima en hasta 0,45 USD nocionales por modelo y semana (24 pliegos con la
+pasada general y la de criterios, ≤ 0,016 cada uno, más el etiquetado), sin medir aún, y se
 para cuando el día lleva gastada la mitad de `LLM_BUDGET_USD_DAILY`. Con ese tope, y también
 con la mitad de `LLM_BUDGET_USD_MONTHLY`, lee pliegos el examen del clasificador de informática ([ADR-045](adr/ADR-045-clasificador-ti-se-examina-y-activa-solo.md)):
 160 lecturas una vez por pareja de lectores y hasta 120 por noche, cada una de una respuesta

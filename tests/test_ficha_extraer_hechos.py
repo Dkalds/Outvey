@@ -206,6 +206,64 @@ def test_los_criterios_salen_de_su_propia_pasada() -> None:
     assert [c.weight_pct for c in resultado.facts.award_criteria] == [60, 25, 15]
 
 
+def _examinar(pregunta: str | None = None) -> list[float | None]:
+    criterios = fs.extraer_criterios(
+        _PAGINAS_CON_CUADRO, licitacion_id="EXP-1", model="modelo-x", pregunta=pregunta
+    )
+    return [c.weight_pct for c in criterios]
+
+
+def test_el_examen_lee_los_criterios_como_la_ficha() -> None:
+    """Con la general sola, 10 de los 35 pesos del examen no los podía leer ningún modelo."""
+    with _llm({"award_criteria": [_RESUMIDO]}, {"award_criteria": _CUADRO}):
+        assert _examinar() == [60, 25, 15]
+
+
+def test_una_pregunta_candidata_se_examina_sola() -> None:
+    with _llm({"award_criteria": [_RESUMIDO]}, {"award_criteria": _CUADRO}) as llm:
+        assert _examinar("Otra pregunta") == [None]
+    assert [c.kwargs["question"] for c in llm.call_args_list] == ["Otra pregunta"]
+
+
+def test_en_el_examen_no_contestar_los_criterios_no_es_leer_ninguno() -> None:
+    """La ficha sigue con la general; el examen no puede contarlo como un fallo del modelo."""
+    with _llm({"award_criteria": []}, None), pytest.raises(fs.RespuestaVaciaError):
+        _examinar()
+
+
+def _contestando(general: str, criterios: str | Exception) -> Any:
+    def _contesta(*, question: str, **_: object) -> Iterator[str]:
+        respuesta = criterios if question == fs._CRITERIA_QUESTION else general
+        if isinstance(respuesta, Exception):
+            raise respuesta
+        return iter([respuesta])
+
+    return patch.object(fs, "stream_llm_response", side_effect=_contesta)
+
+
+def test_en_el_examen_un_fallo_del_proveedor_tampoco_es_leer_ninguno() -> None:
+    with (
+        _contestando(json.dumps({"award_criteria": []}), ConnectionError("503")),
+        pytest.raises(ConnectionError),
+    ):
+        _examinar()
+
+
+def test_en_el_examen_unos_criterios_ilegibles_dejan_los_de_la_general() -> None:
+    """Como en la ficha: contestó, pero no se entiende."""
+    with _contestando(json.dumps({"award_criteria": _CUADRO[:2]}), "No he encontrado criterios."):
+        assert _examinar() == [60, 25]
+
+
+def test_en_el_examen_los_criterios_aparte_no_tapan_una_general_cortada() -> None:
+    """En la ficha tampoco se juntan; aquí cuentan los que la general llegó a dar."""
+    general = json.dumps({"award_criteria": _CUADRO})
+    with _contestando(
+        general[: general.index('"Equipo"')], json.dumps({"award_criteria": _CUADRO})
+    ):
+        assert _examinar() == [60, 25]
+
+
 _BLOQUE = _del_cuadro("Criterios técnicos", 40, "Plan de trabajo: 25 puntos. Equipo: 15 puntos.")
 
 

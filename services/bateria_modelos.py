@@ -13,11 +13,12 @@ Todos los modelos contestan los mismos casos.
 
 from __future__ import annotations
 
+import math
 import re
 import statistics
 import time
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Final, Protocol
 
@@ -31,7 +32,7 @@ from observability.logging import get_logger
 from services import lectura_pliego
 from services.rag import fact_sheet
 from services.rag.contraste_oficial import TOLERANCIA_PESO
-from services.rag.valor_en_cita import escrito
+from services.rag.valor_en_cita import da_como_puntos, escrito
 from shared.tender_facts import WeightedCriterion
 
 log = get_logger(__name__)
@@ -69,14 +70,19 @@ class Bateria:
 
 
 def evaluar(
-    modelo: str, tarea: Tarea, casos: Sequence[Caso], *, seguir: Callable[[], bool]
+    modelo: str,
+    tarea: Tarea,
+    casos: Sequence[Caso],
+    *,
+    seguir: Callable[[], bool],
+    bateria: Bateria | None = None,
 ) -> Evaluacion | None:
     """Prueba ``modelo`` y lo clasifica; ``None`` si ``seguir`` dice que no hay tiempo.
 
     Para en cuanto el resultado no puede cambiar. Un presupuesto agotado o una
     clave rechazada salen como excepción: no dicen nada del modelo.
     """
-    bateria = BATERIAS[tarea]
+    bateria = bateria or BATERIAS[tarea]
     posibles = {g: sum(c.posibles for c in casos if c.grupo == g) for g in {c.grupo for c in casos}}
     fallos = dict.fromkeys(posibles, 0)
     segundos: list[float] = []
@@ -185,7 +191,7 @@ def _casos_etiquetado() -> list[Caso]:
 
 # ── fichas ──────────────────────────────────────────────────────────────────
 
-_EXPEDIENTES: Final = 12
+_EXPEDIENTES: Final = 24
 _MINIMO_EXPEDIENTES: Final = 6
 #: Cuántos se miran para reunirlos: en muchos el pliego no escribe el peso.
 _EXPEDIENTES_MIRADOS: Final = 60
@@ -196,29 +202,31 @@ class _Criterio(Protocol):
     def weight_pct(self) -> float | None: ...
 
 
-def escribe_los_pesos(paginas: Iterable[PaginaConCita], pesos: Iterable[float]) -> bool:
-    """¿Aparece cada peso como número en el pliego? Si no, ningún modelo lo encontraría."""
-    texto = "\n".join(p["texto"] for p in paginas)
-    for peso in pesos:
-        entero, _, decimales = f"{peso:.2f}".rstrip("0").partition(".")
-        cola = rf"[.,]{decimales}0*" if decimales else r"(?:[.,]0+)?"
-        if not re.search(rf"(?<![\d.,]){entero}{cola}(?![\d]|[.,]\d)", texto):
-            return False
-    return True
+def _como_numero(peso: float) -> str:
+    """La expresión que encuentra ``peso`` en un texto: 60, 60,00 o 12.5."""
+    entero, _, decimales = f"{peso:.2f}".rstrip("0").partition(".")
+    cola = rf"[.,]{decimales}0*" if decimales else r"(?:[.,]0+)?"
+    return rf"(?<![\d.,]){entero}{cola}(?![\d]|[.,]\d)"
 
 
 def _cruzar[C: _Criterio](
     oficiales: Iterable[float], criterios: Iterable[C]
-) -> tuple[list[float], list[tuple[float, C]]]:
-    """Los pesos leídos que son del anuncio y los que sobran; cada uno vale una vez."""
+) -> tuple[list[float], list[float], list[tuple[float, C]]]:
+    """Los pesos leídos que son del anuncio, los del anuncio que faltan y los que sobran.
+
+    Cada uno vale una vez.
+    """
     sobran = [(c.weight_pct, c) for c in criterios if c.weight_pct is not None]
     encontrados: list[float] = []
+    faltan: list[float] = []
     for peso in oficiales:
         cercano = min(sobran, key=lambda s: abs(s[0] - peso), default=None)
         if cercano is not None and abs(cercano[0] - peso) <= TOLERANCIA_PESO:
             sobran.remove(cercano)
             encontrados.append(cercano[0])
-    return encontrados, sobran
+        else:
+            faltan.append(peso)
+    return encontrados, faltan, sobran
 
 
 def pesos_encontrados(oficiales: Iterable[float], criterios: Iterable[_Criterio]) -> int:
@@ -228,26 +236,29 @@ def pesos_encontrados(oficiales: Iterable[float], criterios: Iterable[_Criterio]
 
 def _esta_escrito(peso: float, criterio: WeightedCriterion, paginas: list[PaginaConCita]) -> bool:
     citadas = {(e.documento_id, e.page_number) for e in criterio.evidence}
-    suyas = [p for p in paginas if (p["documento_id"], p["page_number"]) in citadas]
+    suyas = (p["texto"] for p in paginas if (p["documento_id"], p["page_number"]) in citadas)
     # En letra o con apóstrofo solo se reconoce en la cita.
-    return escribe_los_pesos(suyas, [peso]) or escrito("weight_pct", peso, criterio.evidence)
+    return bool(re.search(_como_numero(peso), "\n".join(suyas))) or escrito(
+        "weight_pct", peso, criterio.evidence
+    )
 
 
 def _pesos_inventados(
     oficiales: list[float], criterios: list[WeightedCriterion], paginas: list[PaginaConCita]
-) -> int:
-    """Cuántos de los pesos leídos no son de ningún criterio del pliego.
+) -> tuple[list[float], list[float]]:
+    """Los pesos leídos que no son de ningún criterio del pliego: sin escribir y de más.
 
     Faltar en el anuncio no basta: la pregunta pide cada criterio, y el 40 del anuncio
     puede estar en el pliego como 25 y 15. Lo es el que no está en las páginas que cita y,
     de los demás, los que haya que quitar para no repartir más de 100 puntos.
     """
-    _, sobran = _cruzar(oficiales, criterios)
-    falsos = {id(c) for peso, c in sobran if not _esta_escrito(peso, c, paginas)}
-    inventados = len(falsos)
+    *_, sobran = _cruzar(oficiales, criterios)
+    sin_escribir = [(peso, id(c)) for peso, c in sobran if not _esta_escrito(peso, c, paginas)]
+    falsos = {i for _, i in sin_escribir}
+    de_mas: list[float] = []
     # Leer un bloque y además todas sus partes tampoco es inventar.
     # shortcut: si falta alguna, las leídas restan; afinarlo si baja la nota de un buen lector.
-    encontrados, sobran = _cruzar(
+    encontrados, _, sobran = _cruzar(
         oficiales, fact_sheet.sin_totales([c for c in criterios if id(c) not in falsos])
     )
     escritos = [peso for peso, _ in sobran]
@@ -256,8 +267,8 @@ def _pesos_inventados(
         if puntos <= 100 + TOLERANCIA_PESO:
             break
         puntos -= peso
-        inventados += 1
-    return inventados
+        de_mas.append(peso)
+    return [peso for peso, _ in sin_escribir], de_mas
 
 
 def _probar_ficha(
@@ -270,8 +281,20 @@ def _probar_ficha(
     criterios = fact_sheet.extraer_criterios(
         paginas, licitacion_id=id_externo, model=modelo, pregunta=pregunta
     )
-    inventados = _pesos_inventados(pesos, criterios, paginas)
-    return max(0, pesos_encontrados(pesos, criterios) - inventados)
+    encontrados, faltan, _ = _cruzar(pesos, criterios)
+    sin_escribir, de_mas = _pesos_inventados(pesos, criterios, paginas)
+    log.info(
+        "bateria_ficha_puntuada",
+        modelo=modelo,
+        licitacion_id=id_externo,
+        oficiales=pesos,
+        leidos=[c.weight_pct for c in criterios if c.weight_pct is not None],
+        encontrados=encontrados,
+        faltan=faltan,
+        sin_escribir=sin_escribir,
+        de_mas=de_mas,
+    )
+    return max(0, len(encontrados) - len(sin_escribir) - len(de_mas))
 
 
 #: Un expediente del examen: su id, sus páginas y los pesos del anuncio.
@@ -283,7 +306,9 @@ def _expedientes_fichas() -> list[_Expediente]:
     elegidos: list[_Expediente] = []
     for id_externo, pesos in repo.casos_fichas(limite=_EXPEDIENTES_MIRADOS):
         paginas = documentos.list_pages_by_licitacion(id_externo)
-        if escribe_los_pesos(paginas, pesos):
+        # En lo que se le enseña: una página que el selector no elige no es culpa del modelo.
+        ensenado = "\n".join(p["texto"] for p in fact_sheet.paginas_de_criterios(paginas))
+        if da_como_puntos(ensenado, pesos):
             elegidos.append((id_externo, paginas, pesos))
         if len(elegidos) == _EXPEDIENTES:
             return elegidos
@@ -304,9 +329,9 @@ def _casos_fichas() -> list[Caso]:
 
 BATERIAS: Final[dict[Tarea, Bateria]] = {
     "etiquetado": Bateria(minimo=0.85, lento_s=10, descarte_s=80, casos=_casos_etiquetado),
-    # Leer un pliego entero lleva minutos: el modelo de hoy tardaba 4,5 en las dos
-    # llamadas de una ficha, y aquí se hace una.
-    "fichas": Bateria(minimo=0.5, lento_s=240, descarte_s=350, casos=_casos_fichas),
+    # 24 pliegos a 170 s son los 70 minutos de una pasada: más despacio no acabaría el examen
+    # y lo volvería a empezar cada día. El más lento de enero de 2027 tardaba 55.
+    "fichas": Bateria(minimo=0.5, lento_s=170, descarte_s=170, casos=_casos_fichas),
 }
 
 
@@ -316,9 +341,13 @@ def casos_de(tarea: Tarea) -> list[Caso]:
 
 
 def _examinar_con(
-    texto: str | None, expedientes: list[_Expediente], modelo: str, *, seguir: Callable[[], bool]
-) -> tuple[Evaluacion | None, dict[str, int]]:
-    """El examen de ``modelo`` con esa pregunta y cuántos pesos acertó en cada pliego."""
+    texto: str, expedientes: list[_Expediente], modelo: str, *, seguir: Callable[[], bool]
+) -> dict[str, int] | None:
+    """Cuántos pesos acierta ``modelo`` con esa pregunta en cada pliego que contesta.
+
+    ``None`` si hoy no se pudo saber. Sin mínimo ni tope de tiempo: los de la tarea son para
+    las dos pasadas juntas, y aquí una pregunta solo se compara con la otra.
+    """
     aciertos: dict[str, int] = {}
 
     def _probar(expediente: _Expediente, modelo: str) -> int:
@@ -332,7 +361,10 @@ def _examinar_con(
         return aciertos[id_externo]
 
     casos = [Caso("pesos", len(x[2]), partial(_probar, x)) for x in expedientes]
-    return evaluar(modelo, "fichas", casos, seguir=seguir), aciertos
+    sin_vara = replace(BATERIAS["fichas"], minimo=0, lento_s=math.inf, descarte_s=math.inf)
+    e = evaluar(modelo, "fichas", casos, seguir=seguir, bateria=sin_vara)
+    # Descartado aquí es que NVIDIA ya no lo sirve: no dice nada de la pregunta.
+    return None if e is None or e.estado == "descartado" else aciertos
 
 
 def examinar_pregunta(
@@ -347,18 +379,19 @@ def examinar_pregunta(
     expedientes = _expedientes_fichas()
     if not expedientes:
         return None
-    e, nueva = _examinar_con(pregunta.texto, expedientes, modelo, seguir=seguir)
-    if e is None:
+    nueva = _examinar_con(pregunta.texto, expedientes, modelo, seguir=seguir)
+    if nueva is None:
         return None
-    entra, medida, vigente = False, e.medida, None
-    if e.estado != "descartado":
-        de_hoy, actual = _examinar_con(None, expedientes, modelo, seguir=seguir)
-        comunes = nueva.keys() & actual.keys()
-        if de_hoy is None or len(comunes) < _MINIMO_EXPEDIENTES:
-            return None
-        posibles = sum(len(pesos) for id_externo, _, pesos in expedientes if id_externo in comunes)
-        medida, vigente = (round(sum(a[i] for i in comunes) / posibles, 4) for a in (nueva, actual))
-        entra = medida >= vigente
+    vigente_hoy = fact_sheet.pregunta_vigente().texto
+    actual = _examinar_con(vigente_hoy, expedientes, modelo, seguir=seguir)
+    if actual is None:
+        return None
+    comunes = nueva.keys() & actual.keys()
+    if len(comunes) < _MINIMO_EXPEDIENTES:
+        return None
+    posibles = sum(len(pesos) for id_externo, _, pesos in expedientes if id_externo in comunes)
+    medida, vigente = (round(sum(a[i] for i in comunes) / posibles, 4) for a in (nueva, actual))
+    entra = medida >= vigente
     registros.registrar(
         registros.PREGUNTA_FICHAS,
         pregunta.version,
@@ -371,6 +404,5 @@ def examinar_pregunta(
         entra=entra,
         medida=medida,
         vigente=vigente,
-        motivo=e.motivo,
     )
     return entra

@@ -123,6 +123,8 @@ log = get_logger(__name__)
 EXTRACTION_VERSION = "tender-facts-v10"
 #: Un anexo sin ninguno no puede dar criterios a una ficha ya hecha: no la rehace.
 TERMINOS_DE_CRITERIOS = _CRITERIA_TERMS
+#: Las páginas que se le enseñan al modelo para leer los criterios.
+paginas_de_criterios = _select_criteria_pages
 _MAX_OUTPUT_TOKENS = 8000
 # Tope total de cada llamada al modelo, no por lectura. La ficha hace dos tandas (la
 # general; la de criterios y la de documentos, a la vez), y una más si algo quedó en
@@ -829,13 +831,15 @@ def _pasada_dedicada(
     keywords: tuple[str, ...],
     indice: _IndicePaginas | None,
     dudosos: TenderFactSheet | None,
+    estricta: bool = False,
 ) -> tuple[TenderFactSheet, int]:
     """Una llamada para una sola familia, con sus páginas: hechos e inválidos.
 
     Fail-open ante errores del proveedor/parseo: si esta llamada falla, la ficha
     sale con lo que dio la pasada general. El agotamiento de presupuesto
     (:class:`LLMBudgetExceeded`) sí se propaga para que la ruta responda 429 en vez
-    de persistir una ficha parcial.
+    de persistir una ficha parcial. ``estricta`` propaga también los del proveedor: en un
+    examen, una llamada que no contestó no es una lectura sin criterios.
     """
     if not selected:
         return TenderFactSheet(), 0
@@ -852,6 +856,9 @@ def _pasada_dedicada(
     except LLMBudgetExceeded:
         raise
     except Exception as exc:
+        # El vacío también es un ``ValueError``; los demás son respuestas que no se entienden.
+        if estricta and (isinstance(exc, RespuestaVaciaError) or not isinstance(exc, ValueError)):
+            raise
         log.warning(
             "fact_sheet_pasada_dedicada_failed",
             familia=familia,
@@ -895,6 +902,7 @@ def _extraer_criterios_aparte(
     model: str,
     indice: _IndicePaginas,
     dudosos: TenderFactSheet,
+    estricta: bool = False,
 ) -> tuple[list[WeightedCriterion], int]:
     """La pasada dedicada a ``award_criteria``: criterios e inválidos."""
     facts, invalid = _pasada_dedicada(
@@ -907,6 +915,7 @@ def _extraer_criterios_aparte(
         keywords=_CRITERIA_TERMS,
         indice=indice,
         dudosos=dudosos,
+        estricta=estricta,
     )
     return facts.award_criteria, invalid
 
@@ -1277,19 +1286,31 @@ def extraer_hechos(
 def extraer_criterios(
     pages: list[PaginaConCita], *, licitacion_id: str, model: str, pregunta: str | None = None
 ) -> list[WeightedCriterion]:
-    """Los criterios que ``model`` saca de un pliego, con la pregunta general de producción.
+    """Los criterios que ``model`` saca de un pliego, para ``services/bateria_modelos.py``.
 
-    Una sola de las llamadas de :func:`extraer_hechos`: la batería de modelos
-    (``services/bateria_modelos.py``) no mira las pasadas dedicadas, para que la nota
-    de un modelo se pueda comparar con las ya guardadas. Con ``pregunta`` se examina
-    una candidata.
+    Como en producción: la pasada general y la de criterios, juntadas con la misma
+    regla. Sin la general aprobaría un modelo que no aguanta una lectura larga. Si sale
+    cortada, la otra no la tapa: cuentan los criterios que llegó a dar. Sin segundo
+    lector: se examina a uno solo. Con ``pregunta`` se examina esa pregunta general,
+    sola, porque la otra pasada taparía la diferencia.
     """
     selected = _select_pages(pages)
     if not selected:
         raise ValueError(_SIN_TEXTO)
-    facts, *_ = _extraer_pasada_general(
-        pages, selected, licitacion_id=licitacion_id, model=model, pregunta=pregunta
+    indice = _indexar_paginas(pages)
+    facts, _, cortada = _extraer_pasada_general(
+        pages, selected, licitacion_id=licitacion_id, model=model, pregunta=pregunta, indice=indice
     )
+    if pregunta is None and not cortada:
+        criterios, _ = _extraer_criterios_aparte(
+            pages,
+            licitacion_id=licitacion_id,
+            model=model,
+            indice=indice,
+            dudosos=TenderFactSheet(),
+            estricta=True,
+        )
+        _poner_criterios(facts, TenderFactSheet(), criterios, [])
     return facts.award_criteria
 
 
