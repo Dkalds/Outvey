@@ -43,7 +43,7 @@ export function EspacioMarcoEsqueleto({
 export function VistaMarcoEsqueleto() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className={cn(MARCO, "h-80 flex-none space-y-3 px-4 pt-5 md:px-7")}>
+      <div className={cn(MARCO, "h-80 flex-none space-y-3 px-4 pt-5 md:px-6")}>
         <Skeleton className="h-9 w-56 rounded-md" />
         <Skeleton className="h-9 w-72 max-w-full rounded-md" />
         <Skeleton className="h-4 w-64 max-w-full rounded-sm" />

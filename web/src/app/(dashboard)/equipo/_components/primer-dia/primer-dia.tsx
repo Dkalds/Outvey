@@ -66,7 +66,7 @@ export function PrimerDia({
         !organizacion.is_personal && "flex-1",
       )}
     >
-      <div className={cn(MARCO, "space-y-3 px-4 pt-3 md:px-7")}>
+      <div className={cn(MARCO, "space-y-3 px-4 pt-3 md:px-6")}>
         <div id={TITULO}>
           <FraseBanda {...titularDe(dia)} />
         </div>
@@ -112,7 +112,7 @@ export function PrimerDia({
           aria-hidden="true"
           className="bg-cumbre-meses absolute bottom-0 left-0 h-14 w-full xl:w-[calc(100%+26rem)]"
         />
-        <div className="relative overflow-x-auto px-4 pt-6 md:px-7">
+        <div className="relative overflow-x-auto px-4 pt-6 md:px-6">
           <Calle dia={dia} yo={user ? nombreCorto(user) : "Tú"} />
         </div>
       </div>

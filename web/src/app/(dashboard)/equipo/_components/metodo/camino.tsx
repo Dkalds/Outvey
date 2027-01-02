@@ -78,7 +78,7 @@ export function Camino({
         <div
           role="group"
           aria-label="Paradas"
-          className="relative grid grid-cols-2 gap-2 px-3 pb-4.5 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:items-end md:gap-6 md:px-7 md:pb-0"
+          className="relative grid grid-cols-2 gap-2 px-3 pb-4.5 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:items-end md:gap-6 md:px-6 md:pb-0"
         >
           {carteles.map(({ parada, pregunta, respuesta }, i) => {
             const abre = parada === abierta;

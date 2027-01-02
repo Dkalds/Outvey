@@ -128,7 +128,7 @@ function Empresa({
               aria-hidden="true"
               className="bg-cumbre-meses absolute bottom-0 left-0 h-14 w-full xl:w-[calc(100%+26rem)]"
             />
-            <div className="relative space-y-4 px-4 pt-3 pb-6 md:px-7">
+            <div className="relative space-y-4 px-4 pt-3 pb-6 md:px-6">
               {titular ? (
                 <FraseBanda {...titular} />
               ) : alcance.isError ? null : (
@@ -138,7 +138,7 @@ function Empresa({
               {data?.total ? <Leyenda alcance={data} marcadas={marcadas} /> : null}
             </div>
             {alcance.isError ? (
-              <div className="px-4 pb-6 md:px-7">
+              <div className="px-4 pb-6 md:px-6">
                 <PanelError
                   title="No se pudo calcular a qué concursos llegas"
                   error={alcance.error}
@@ -146,7 +146,7 @@ function Empresa({
                 />
               </div>
             ) : data ? (
-              <div className="relative mt-auto overflow-x-auto px-4 pt-1 md:px-7">
+              <div className="relative mt-auto overflow-x-auto px-4 pt-1 md:px-6">
                 <div className="flex min-w-max items-end gap-3 md:gap-6">
                   <Ciudad alcance={data} marcadas={marcadas} mirada={mirada} onMirar={setElegida} />
                   {canManage ? (
@@ -159,7 +159,7 @@ function Empresa({
                 </div>
               </div>
             ) : (
-              <div aria-hidden="true" className="flex items-end gap-6 px-4 pb-14 md:px-7">
+              <div aria-hidden="true" className="flex items-end gap-6 px-4 pb-14 md:px-6">
                 {["h-52 w-44", "h-64 w-32", "h-40 w-32"].map((talla) => (
                   <Skeleton key={talla} className={cn("rounded-t-md", talla)} />
                 ))}
@@ -195,13 +195,13 @@ function Empresa({
           </div>
         </div>
         {data?.truncado ? (
-          <p className="text-tf-meta text-muted-foreground px-4 pt-3 md:px-7">
+          <p className="text-tf-meta text-muted-foreground px-4 pt-3 md:px-6">
             Son los {data.total} que cierran antes: hay más abiertos.
           </p>
         ) : null}
         {/* Encima de lo que rellena: importar una empresa declara su NIF y sus contratos. */}
         <PrimerasLicitaciones canManage={canManage} />
-        <div className="grid gap-x-16 gap-y-10 px-4 py-8 md:px-7 xl:grid-cols-[minmax(0,1fr)_29.5rem]">
+        <div className="grid gap-x-16 gap-y-10 px-4 py-8 md:px-6 xl:grid-cols-[minmax(0,1fr)_29.5rem]">
           <Papeles
             organizationId={organizacion.id}
             canManage={canManage}

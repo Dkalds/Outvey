@@ -25,7 +25,7 @@ export function Acredita({
   onCambiar,
 }: Omit<Props, "capacidad"> & { capacidad?: OrganizationCapabilities; pideFacturacion?: Opcion }) {
   return (
-    <div className="bg-muted grid gap-x-14 gap-y-10 px-4 py-8 md:px-7 lg:grid-cols-3">
+    <div className="bg-muted grid gap-x-14 gap-y-10 px-4 py-8 md:px-6 lg:grid-cols-3">
       {capacidad ? (
         <>
           <Facturacion capacidad={capacidad} pide={pideFacturacion} onCambiar={onCambiar} />

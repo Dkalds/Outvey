@@ -19,7 +19,7 @@ export function PrimerasLicitaciones({ canManage, children }: { canManage: boole
       role="group"
       aria-labelledby={TITULO}
       tabIndex={-1}
-      className="space-y-4 px-4 pt-8 outline-none md:px-7"
+      className="space-y-4 px-4 pt-8 outline-none md:px-6"
     >
       <h2 id={TITULO} className="font-display text-tf-title md:text-tf-display font-semibold">
         Encuentra licitaciones para tu empresa
