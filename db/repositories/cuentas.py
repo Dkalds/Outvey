@@ -1539,7 +1539,7 @@ class SegmentoRepository:
         los ``str`` y los ``None`` sin tipo (``unknown``), y en un ``IS NOT
         NULL`` Postgres no tiene de dónde inferirlo: sin el cast cada llamada
         fallaba con «could not determine data type of parameter $1», y
-        ``_en_mi_segmento`` lo convertía en lista vacía. El «por qué te
+        ``en_mi_segmento`` lo convertía en lista vacía. El «por qué te
         importa» de F3.4 no llegaba a ningún email (run 34517205501: nueve
         adjudicaciones, nueve fallos).
         """

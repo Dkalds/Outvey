@@ -40,13 +40,16 @@ vi.mock("@/components/layout/space-shell", () => ({
     actions,
     viewBadges,
     bleed,
+    pestanas,
   }: {
+    pestanas?: readonly { label: string }[];
     children: React.ReactNode;
     actions?: React.ReactNode;
     viewBadges?: Record<string, React.ReactNode>;
     bleed?: boolean;
   }) => (
     <div data-bleed={bleed ? "si" : "no"} data-testid="espacio">
+      <span data-testid="pestanas">{pestanas?.map((p) => p.label).join(" · ")}</span>
       <span data-testid="contador-revision">{viewBadges?.revision}</span>
       {actions}
       {children}
@@ -153,11 +156,22 @@ describe("Competencia › qué monta cada vista", () => {
     expect(screen.getByTestId("espacio")).toHaveAttribute("data-bleed", "no");
   });
 
+  it("a quien no administra no se le ofrece la cola: ni pestaña ni botones a ella", async () => {
+    estado.admin = false;
+    pintar();
+    expect(await screen.findByText("1.284", {}, CARGA_DE_VISTA)).toBeInTheDocument();
+    expect(screen.getByTestId("pestanas")).toHaveTextContent(/^Competidores · UTEs · Empresas$/);
+    expect(screen.queryByText("Revisiones")).not.toBeInTheDocument();
+    expect(screen.getByText("Importe resuelto").closest("button")).toBeNull();
+  });
+
   it("la cola sigue reservada a administradores", async () => {
     estado.vista = "revision";
     estado.admin = false;
     pintar();
     expect(await screen.findByText("Cola reservada a administradores", {}, CARGA_DE_VISTA)).toBeInTheDocument();
+    // Llegó por un enlace: su pestaña está, o ninguna diría dónde se encuentra.
+    expect(screen.getByTestId("pestanas")).toHaveTextContent(/Revisión$/);
     expect(pedidas("/api/v1/empresas/reviews")).toHaveLength(0);
   });
 

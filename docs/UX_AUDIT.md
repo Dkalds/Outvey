@@ -326,24 +326,30 @@ llegue al resumen de una empresa y a su análisis completo.
   más y menos, quién crece y quién cae): cambian el titular y el color, no el tamaño ni
   la empresa elegida. Cada botón ya lleva su respuesta corta.
 - **Abre con lo que vende la organización** y los últimos 12 meses. La tecnología y el
-  periodo son de la pantalla, no del ámbito; con fechas en el ámbito mandan esas, y sin
-  nada que acote se ve todo y no se ofrece periodo.
+  periodo son de la pantalla, no del ámbito; con fechas en el ámbito mandan esas. Quien no
+  ha declarado qué vende empieza por el mercado entero, siempre en doce meses porque es lo
+  que hay precalculado, y elige la tecnología en el catálogo.
+- **Todo lo elegido va en la URL** (tecnología, periodo, pregunta, medida, empresa y
+  rival), y lo que se ve sin elegir nada no se escribe.
 - **Un clic, el resumen; otro, el análisis.** El resumen está al lado del mapa (debajo,
   por debajo de `xl`) y ahí llega cualquier empresa de la pantalla. Comparar usa el
-  mismo sitio. El análisis se abre con la tecnología y el periodo que se miraban.
+  mismo sitio, y con la propia es un clic. El análisis se abre con la tecnología y el periodo que se miraban.
 - **Con menos de cinco contratos comparables no hay baja media de una empresa**, y se
   dice «Pocos datos».
 - **El análisis tiene la misma forma**: los organismos que le compran, en el mapa; al
   lado, sus cifras o las del organismo pulsado. Identidad y Contra mí siguen en sus
   pestañas, y «Todo su histórico» es una opción más del periodo.
-- UTE, Empresas y Revisión no cambian.
+- **UTEs comparte la tecnología y el periodo** con Competidores. Sin elegir periodo mira
+  todo el histórico: de una sola tecnología hay entre una y cinco UTE al año.
+- Empresas y Revisión no cambian.
 
 ## Un sitio por dato (2026-10-12 a 2026-12-31)
 
 - **Empresas es una vista de Competencia**, con Revisión al lado. `/empresas` y sus
   `?vista=` viejos redirigen por `ESPACIOS_ABSORBIDOS`, que va delante del genérico
-  porque en Next gana la query del destino. La pestaña Revisión la ven todos; la API
-  impone quién la usa.
+  porque en Next gana la query del destino. La pestaña Revisión solo se ofrece al
+  administrador de la plataforma (`soloAdmin` en `lib/space-views.ts`, desde 2027-01); la
+  API impone quién la usa.
 - **Los filtros de la barra de ámbito son de la vista**, no de la unión del espacio.
   Buscar, Exportar y la campana quedan fuera de la caja que se desplaza, y la barra se
   compacta por su propio ancho, no por el de la ventana: la ficha anclada la estrecha.

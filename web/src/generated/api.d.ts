@@ -23488,6 +23488,11 @@ export interface components {
             /** Licitacion Id */
             licitacion_id?: string | null;
             /**
+             * Motivo
+             * @description Por qué le toca a la organización, como en el correo. Null si no le toca.
+             */
+            motivo?: string | null;
+            /**
              * Tipo
              * @enum {string}
              */
@@ -29213,8 +29218,10 @@ export interface operations {
                 fecha_desde?: string | null;
                 /** @description End date (YYYY-MM-DD) */
                 fecha_hasta?: string | null;
-                /** @description Filter by CCAA */
+                /** @description Filter by the contract's CCAA, not the winner's headquarters */
                 ccaa?: string | null;
+                /** @description Filter by technology */
+                tecnologia?: string | null;
             };
             header?: {
                 "X-CSRF-Token"?: string | null;

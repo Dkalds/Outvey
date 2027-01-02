@@ -21,9 +21,12 @@ import Link from "next/link";
 
 import { Panel, PanelEmpty, PanelError } from "@/components/console/panel";
 import { Button } from "@/components/ui/button";
+import { useScopedHref } from "@/lib/filters";
+import { cn } from "@/lib/utils";
 
 import { useUtesData } from "../_hooks/use-utes-data";
 import { alcanceDeLosPares } from "../_hooks/utes-series";
+import { hrefCompetidores, LO_PROPIO } from "../_lib/resumen-empresa";
 import { UtesAlianzas } from "./utes-alianzas";
 import { UtesCabecera } from "./utes-cabecera";
 import { UtesEvolucion } from "./utes-evolucion";
@@ -32,8 +35,11 @@ import { UtesMariposa } from "./utes-mariposa";
 import { UtesRed } from "./utes-red";
 
 export default function UtesView() {
+  const utesData = useUtesData();
   const { data, isLoading, error, refetch, red, alianzas, elegirEmpresa, mariposa, busqueda, setBusqueda, evolucion } =
-    useUtesData();
+    utesData;
+  const { tecnologias, periodo, propios, desfasado } = utesData;
+  const conAmbito = useScopedHref();
 
   if (error) {
     return <PanelError title="No se pudieron cargar las UTE" error={error} onRetry={refetch} />;
@@ -48,8 +54,14 @@ export default function UtesView() {
     data != null && !isLoading && utes.length === 0 && red.nodos.length === 0 && !evolucion.columnas.length;
 
   return (
-    <div className="space-y-6">
-      <UtesCabecera kpis={data?.kpis} isLoading={isLoading} />
+    <div aria-busy={desfasado} className={cn("space-y-6 transition-opacity duration-150", desfasado && "opacity-60")}>
+      <UtesCabecera
+        kpis={data?.kpis}
+        isLoading={isLoading}
+        tecnologias={tecnologias}
+        periodo={periodo}
+        propios={propios}
+      />
 
       <UtesKpis kpis={data?.kpis} comparativa={data?.tabla_comparativa} isLoading={isLoading} />
 
@@ -65,9 +77,21 @@ export default function UtesView() {
                 : "Ninguna adjudicación del ámbito es de una unión temporal de empresas. Amplía las fechas o quita filtros para ver quién se alía con quién."
             }
             action={
-              <Button asChild>
-                <Link href="/competencia?vista=competidores">Ver quién gana en solitario</Link>
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {periodo.verTodo ? <Button onClick={periodo.verTodo}>Ver todo el histórico</Button> : null}
+                <Button asChild variant={periodo.verTodo ? "outline" : "default"}>
+                  <Link
+                    href={conAmbito(
+                      hrefCompetidores({
+                        enfoque: tecnologias.elegida === LO_PROPIO ? [] : [tecnologias.elegida],
+                        clave: periodo.elegido,
+                      }),
+                    )}
+                  >
+                    Ver quién gana en solitario
+                  </Link>
+                </Button>
+              </div>
             }
           />
         </Panel>

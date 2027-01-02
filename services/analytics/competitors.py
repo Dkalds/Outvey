@@ -387,9 +387,10 @@ def _una_vez(df: pd.DataFrame, *aparte: str) -> pd.DataFrame:
 
 
 def _cargar_filas(
-    filters: CompetitorFilters, *, cpv_prefijo: str | None = None
+    filters: CompetitorFilters, *, cpv_prefijo: str | None = None, limite: int | None = None
 ) -> tuple[pd.DataFrame, bool]:
     """Las filas de ``_load_df`` antes de resolver la identidad de empresa."""
+    limite = limite or LIMITE_COMPETIDORES
     rows = load_for_competitors(
         ccaa=filters.ccaa,
         tecnologia=filters.tecnologia,
@@ -398,8 +399,9 @@ def _cargar_filas(
         fecha_hasta=filters.fecha_hasta.isoformat() if filters.fecha_hasta else None,
         importe_min=filters.importe_min,
         cpv_prefijo=cpv_prefijo,
+        limit=limite,
     )
-    truncado = len(rows) >= LIMITE_COMPETIDORES
+    truncado = len(rows) >= limite
     if not rows:
         return pd.DataFrame(), truncado
     df = pd.DataFrame(rows, columns=_COLUMNAS)
@@ -416,18 +418,19 @@ def _cargar_filas(
 
 
 def _cargar_con_anterior(
-    filters: CompetitorFilters, ventana: tuple[date, date] | None
+    filters: CompetitorFilters, ventana: tuple[date, date] | None, limite: int | None = None
 ) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
     """Las filas del periodo, las de ``ventana`` y si el periodo se truncó.
 
     La identidad se resuelve sobre las dos juntas: por separado, la misma empresa
     podía salir con una clave distinta en cada una y nadie se compararía consigo.
     """
-    df, truncado = _cargar_filas(filters)
+    df, truncado = _cargar_filas(filters, limite=limite)
     previas = pd.DataFrame()
     if ventana and not df.empty and not truncado:
         previas, corto = _cargar_filas(
-            filters.model_copy(update={"fecha_desde": ventana[0], "fecha_hasta": ventana[1]})
+            filters.model_copy(update={"fecha_desde": ventana[0], "fecha_hasta": ventana[1]}),
+            limite=limite,
         )
         if corto:
             previas = pd.DataFrame()
@@ -603,20 +606,29 @@ def get_competitors(
     «con quién ir» y «contra quién se va» —``services/competitive/socios.py``,
     que sí la aplica— y no a la fotografía del mercado.
     """
-    if incluir_graficos and filters == _FILTROS_DE_ENTRADA:
-        return COMPETIDORES.obtener()
+    # Un día de margen: la fecha la pone el navegador y lo guardado es de la última ingesta.
+    # También al exportar: en vivo el mercado entero se recorta, y el fichero diría otra cosa
+    # que la pantalla.
+    hasta = filters.fecha_hasta
+    if (
+        hasta is not None
+        and abs((hasta - hoy_peninsular()).days) <= 1
+        and filters == _mercado_entero(hasta)
+        and (guardado := COMPETIDORES.leer()) is not None
+    ):
+        return guardado[1]
     return _calcular_competidores(filters, incluir_graficos=incluir_graficos)
 
 
 def _calcular_competidores(
-    filters: CompetitorFilters, *, incluir_graficos: bool = True
+    filters: CompetitorFilters, *, incluir_graficos: bool = True, limite: int | None = None
 ) -> CompetitorResult:
     log.info("analytics_competitors_start", filters=filters.model_dump(exclude_none=True))
     hoy = hoy_peninsular()
     # También al exportar: las filas de antes deciden qué nombres son la misma empresa, y sin
     # ellas el fichero podía separar en dos a la que la pantalla enseña junta.
     ventana = detalle.ventana_anterior(filters.fecha_desde, filters.fecha_hasta, hoy)
-    df, previas, truncado = _cargar_con_anterior(filters, ventana)
+    df, previas, truncado = _cargar_con_anterior(filters, ventana, limite)
 
     if df.empty:
         log.info("analytics_competitors_done", total=0, truncado=truncado)
@@ -652,6 +664,7 @@ def _calcular_competidores(
         pct_pyme_declaradas=float(es_pyme.astype(bool).mean() * 100) if len(es_pyme) else None,
         cobertura_pyme_pct=len(es_pyme) / len(df) * 100,
         truncado=truncado,
+        limite_filas=limite or LIMITE_COMPETIDORES,
     )
     if incluir_graficos:
         _calcular_visualizaciones(result, df, top)
@@ -662,11 +675,23 @@ def _calcular_competidores(
     return result
 
 
-#: Lo que pide la pantalla con el mercado entero, sin filtros.
-_FILTROS_DE_ENTRADA = CompetitorFilters(limit=500, orden="importe")
+def _mercado_entero(hasta: date) -> CompetitorFilters:
+    """Lo que pide la pantalla sin filtros: los doce meses que acaban en ``hasta``.
+
+    Las fechas salen como en ``haceUnAño`` (``competencia/_lib/tramo.ts``), también el 29 de
+    febrero: si no coincidieran, lo guardado no se usaría.
+    """
+    desde = date(hasta.year - 1, hasta.month, 1) + timedelta(days=hasta.day)
+    return CompetitorFilters(limit=500, orden="importe", fecha_desde=desde, fecha_hasta=hasta)
+
+
+#: Techo al precalcular, que corre tras la ingesta y no en el proceso HTTP. El mercado entero
+#: son unas 17.000 adjudicaciones por cada doce meses (2027-01-02). Sin precálculo, la petición
+#: se calcula con ``LIMITE_COMPETIDORES`` y lo dice con ``truncado``.
+LIMITE_PRECALCULO = 50_000
 
 COMPETIDORES = Precalculo(
-    "cm_competidores_v6",
+    "cm_competidores_v7",
     TypeAdapter(CompetitorResult),
-    lambda: _calcular_competidores(_FILTROS_DE_ENTRADA),
+    lambda: _calcular_competidores(_mercado_entero(hoy_peninsular()), limite=LIMITE_PRECALCULO),
 )

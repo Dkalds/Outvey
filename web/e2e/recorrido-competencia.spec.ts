@@ -5,8 +5,8 @@ import { SEED_ADJUDICATARIAS } from "./fixtures";
  * Competencia: quién gana, qué responde cada pregunta y el resumen de una empresa.
  *
  * Con la sesión del proyecto (el usuario del seed) y no con una cuenta
- * desechable: el recorrido solo lee. Elegir una empresa no escribe nada —es
- * estado de la pantalla, ni siquiera va a la URL—, así que no hay nada que aislar.
+ * desechable: el recorrido solo lee. Elegir una empresa se queda en la URL y no
+ * escribe nada en el servidor, así que no hay nada que aislar.
  *
  * El seed trae tres adjudicaciones y ningún maestro de empresas. Por eso el
  * resumen que se abre es el de una adjudicataria «sin identidad»: sus cifras
@@ -55,4 +55,15 @@ test("el mapa dice quién gana, y al pulsar una empresa enseña su resumen", asy
   await resumen.getByRole("button", { name: "Comparar" }).click();
   await mapa.getByRole("button", { name: new RegExp(`^${MARCAS[2]}: `) }).click();
   await expect(resumen.getByRole("table")).toContainText(MARCAS[2]);
+
+  // ── Lo elegido está en la URL: el enlace que se comparte abre lo mismo ────
+  await expect(page).toHaveURL(/pregunta=baja/);
+  await page.reload();
+  await expect(pregunta).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(resumen.getByRole("table")).toContainText(MARCAS[1]);
+  await expect(resumen.getByRole("table")).toContainText(MARCAS[2]);
+
+  // ── La cola de coincidencias es de administradores ───────────────────────
+  await expect(page.getByRole("tab", { name: "UTEs" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Revisión/ })).toHaveCount(0);
 });

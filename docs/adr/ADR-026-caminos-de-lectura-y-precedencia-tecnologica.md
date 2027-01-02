@@ -780,3 +780,21 @@ maestro tenía `grupo_id` y `grupos_empresariales` desde el principio, vacíos.
 
 Con los cuatro addendums de este día, lo adjudicado en 2026 pasa de 9.227 a 5.533 M€ y el
 primero es Telefónica (615 M€, el 11,1 %), no Airbus.
+
+## Addendum 2027-01-02 — Un aviso de TED que ya trajo el portal catalán cuenta una vez
+
+PSCP no publica el valor estimado y TED numera a menudo el expediente de otra forma, así que
+la referencia no los junta: el mainframe del CTTI (11,2 M€) contaba dos veces.
+
+- `detect_avisos_ted_de_pscp` los casa por la adjudicación: las mismas empresas del maestro
+  con los mismos importes al céntimo, la misma división CPV, y TED publicado en los 365 días
+  que siguen a la adjudicación. Solo si ninguno de los dos tiene otra pareja posible. La
+  canónica es la de PSCP, o la suya si ya estaba escondida.
+- Una pareja ya decidida no se reescribe. Corre tras cada ingesta de TED o de PSCP
+  (`dedupe_ted_pscp`).
+- **Medido el 2027-01-02 en producción:** propone las 47 parejas ya confirmadas por otra vía,
+  sin ninguna discrepancia, y junta 63 más, 94 M€.
+- **Solo PSCP.** En PLACSP cada prórroga es un contrato nuevo con la empresa y el importe del
+  original, y la misma regla los confundiría.
+- Quedan fuera unas ocho parejas con más de un año de diferencia (3,3 M€): a esa distancia no
+  se distinguen de un contrato que se renueva cada año.

@@ -156,7 +156,7 @@ describe("CompanyProfile · alcance", () => {
     expect(screen.queryByText(/lo que mirabas en Competencia/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Competencia" })).toHaveAttribute(
       "href",
-      "/competencia?vista=competidores&enfoque=*",
+      "/competencia?vista=competidores&enfoque=*&empresa=7",
     );
   });
 

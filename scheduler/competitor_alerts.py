@@ -36,6 +36,7 @@ from observability import get_logger
 from observability.alerts import enviar_email_transaccional
 from scheduler.frecuencia_avisos import toca_avisar
 from services.app_urls import frontend_base_url, url_absoluta
+from services.competitive.segmento import en_mi_segmento, motivo_legible
 from services.email_digest import enlace_ficha, url_de_baja_de_tipo
 from services.email_html import (
     contar,
@@ -161,7 +162,7 @@ def _build_body(secciones: list[_Seccion]) -> str:
                 # boletín enumera todo lo que hace la empresa vigilada y quien
                 # lo lee no puede separar lo suyo del resto.
                 if motivo := adj.get("_motivo_segmento"):
-                    lines.append(f"    ↳ Te toca: {_motivo_legible(motivo)}")
+                    lines.append(f"    ↳ Te toca: {motivo_legible(motivo)}")
             if len(nuevas) > _MAX_POR_LISTA:
                 lines.append(f"  … y {len(nuevas) - _MAX_POR_LISTA} más.")
         if vencimientos:
@@ -204,7 +205,7 @@ def _html_empresa(
         if adj.get("cpv_nuevo"):
             avisos.append("CPV nuevo para esta empresa")
         if motivo := adj.get("_motivo_segmento"):
-            avisos.append(f"Te toca: {_motivo_legible(motivo)}")
+            avisos.append(f"Te toca: {motivo_legible(motivo)}")
         ganado, dia = adj.get("importe_adjudicado"), _el_dia(adj.get("fecha_adjudicacion"))
         marco = _marco(adj)
         sin_cifra = (
@@ -307,7 +308,7 @@ def _anotar_segmento(
     for adj in adjudicaciones:
         clave = (adj.get("organo_contratacion"), adj.get("cpv"))
         if clave not in segmentos:
-            segmentos[clave] = _en_mi_segmento(adj)
+            segmentos[clave] = en_mi_segmento(adj.get("organo_contratacion"), adj.get("cpv"))
         for org_id, motivo in segmentos[clave]:
             if org_id == organization_id:
                 adj["_motivo_segmento"] = motivo
@@ -513,7 +514,7 @@ def _emitir_en_segmento(acumulado: dict[tuple[int, int, str], _EnSegmento]) -> i
                     "motivo": str(motivo.get("motivo") or ""),
                     "referencia": motivo.get("referencia"),
                     "aviso_titulo": f"{empresa} gana en tu terreno",
-                    "aviso_detalle": f"Te toca: {_motivo_legible(motivo)}.",
+                    "aviso_detalle": f"Te toca: {motivo_legible(motivo)}.",
                     "organization_id": organization_id,
                     "seguidores": datos["seguidores"],
                     **({"personal": True} if datos["personal"] else {}),
@@ -529,38 +530,3 @@ def _emitir_en_segmento(acumulado: dict[tuple[int, int, str], _EnSegmento]) -> i
                 error=str(exc)[:200],
             )
     return emitidos
-
-
-def _en_mi_segmento(adjudicacion: AdjudicacionNueva) -> list[tuple[int, MotivoSegmento]]:
-    """F3.4 — qué organizaciones tienen esta adjudicación en su terreno.
-
-    Devuelve `(organization_id, motivo)`. La alerta de competidor sin este
-    cruce es un boletín de todo lo que hace una empresa: quien vigila a tres
-    grandes recibe veinte adjudicaciones al día y ninguna le toca. Con él, el
-    aviso puede decir **por qué** le importa —«en un órgano que sigues», «en un
-    CPV donde tienes ofertas abiertas»—, que es lo que hace que se abra.
-
-    Una consulta por adjudicación, no una por organización: la inversa la
-    resuelve el repositorio.
-    """
-    from db.repositories.cuentas import SegmentoRepository
-    from db.sql_fragments import plegar_organo
-
-    try:
-        return SegmentoRepository().organizaciones_en_segmento(
-            organo_norm=plegar_organo(adjudicacion.get("organo_contratacion")),
-            cpv=adjudicacion.get("cpv"),
-        )
-    except Exception as exc:
-        log.warning("competitor_segmento_error", error=str(exc)[:200])
-        return []
-
-
-def _motivo_legible(motivo: MotivoSegmento) -> str:
-    """El «por qué te importa» que acompaña a una adjudicación en el email."""
-    referencia = str(motivo.get("referencia") or "").strip()
-    if motivo.get("motivo") == "cuenta":
-        return f"en {referencia}, que sigues" if referencia else "en un órgano que sigues"
-    if referencia:
-        return f"mismo CPV que «{referencia[:60]}», que tienes abierta"
-    return "en un CPV donde tienes ofertas abiertas"

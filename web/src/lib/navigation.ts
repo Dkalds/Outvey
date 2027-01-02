@@ -149,8 +149,8 @@ export const SECTIONS: NavSection[] = [
       {
         label: "UTEs",
         slug: "utes",
-        // `GET /analytics/utes` solo filtra por fechas y CCAA.
-        globalFilterKeys: ["fecha", "ccaa"],
+        // `GET /analytics/utes` solo filtra por fechas, CCAA y tecnología.
+        globalFilterKeys: ["fecha", "ccaa", "tecnologia"],
       },
     ],
   },

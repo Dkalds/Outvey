@@ -12,6 +12,7 @@ import {
   ROLES_GESTION,
   routeSlug,
   spaceAbsorbing,
+  vistasVisibles,
 } from "@/lib/console-spaces";
 import { legacyRedirects, SPACE_VIEWS, VISTAS_FUSIONADAS } from "@/lib/space-views";
 import { ICONO_ESPACIO } from "@/lib/iconos";
@@ -69,6 +70,14 @@ describe("CONSOLE_SPACES", () => {
     // La paleta la sigue encontrando por sus términos de oficio.
     expect(competencia.terminos).toMatch(/maestro/);
     expect(competencia.terminos).toMatch(/alias/);
+  });
+
+  it("la cola de revisión solo se ofrece al administrador, o a quien ya la mira", () => {
+    const claves = (...args: [{ isAdmin: boolean }, string?]) =>
+      vistasVisibles(espacio("competencia"), ...args).map((view) => view.key);
+    expect(claves({ isAdmin: true })).toContain("revision");
+    expect(claves({ isAdmin: false })).toEqual(["competidores", "utes", "empresas"]);
+    expect(claves({ isAdmin: false }, "revision")).toContain("revision");
   });
 
   it("Ops es del administrador de la plataforma; Dirección, de quien gestiona la organización", () => {

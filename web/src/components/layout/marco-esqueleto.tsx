@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** `SpaceShellEsqueleto` de un espacio con `marco`: las cotas de su cabecera y el cuerpo sin relleno. */
 export function EspacioMarcoEsqueleto({
   spaceKey,
-  pestanas = SPACE_VIEWS[spaceKey]?.length ?? 0,
+  pestanas = SPACE_VIEWS[spaceKey]?.filter((view) => !view.soloAdmin).length ?? 0,
   children,
 }: {
   spaceKey: string;

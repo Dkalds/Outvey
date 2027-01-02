@@ -608,7 +608,10 @@ def organo_detail(
 def utes(
     fecha_desde: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
     fecha_hasta: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
-    ccaa: str | None = Query(default=None, description="Filter by CCAA"),
+    ccaa: str | None = Query(
+        default=None, description="Filter by the contract's CCAA, not the winner's headquarters"
+    ),
+    tecnologia: str | None = Query(default=None, description="Filter by technology"),
     _user: Principal = Depends(require_analytics_auth),
 ) -> UTEResult:
     """UTE-specific analysis from adjudicaciones."""
@@ -616,6 +619,7 @@ def utes(
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
         ccaa=ccaa,
+        tecnologia=tecnologia,
     )
     return get_utes(filters)
 

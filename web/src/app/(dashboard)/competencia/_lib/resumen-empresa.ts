@@ -1,7 +1,7 @@
 /** Lo que el resumen y la comparación dicen de una empresa, sin React. */
 
 import type { Schemas } from "@/lib/api-types";
-import { hrefEmpresa } from "@/lib/empresas";
+import { drillDownIds, hrefEmpresa } from "@/lib/empresas";
 import { esMarco } from "@/lib/sistema-contratacion";
 import { formatCompactCurrency, formatNumber, formatPercent } from "@/lib/utils";
 
@@ -15,6 +15,10 @@ export const ID_RESUMEN = "resumen-empresa";
 export const ID_MAPA = "mapa-competencia";
 /** El `?enfoque=` de quien mira el mercado entero y no lo que vende. */
 export const TODO_EL_MERCADO = "*";
+/** El de quien mira todo lo del ámbito o todo lo que vende: el de siempre, sin escribir en la URL. */
+export const LO_PROPIO = "propio";
+/** El parámetro de la URL con la empresa del resumen. */
+export const PARAM_EMPRESA = "empresa";
 /** Cuando la tarjeta no cabe al lado del mapa (`xl`), va debajo. */
 export const RESUMEN_DEBAJO = "(max-width: 79.99rem)";
 
@@ -29,11 +33,30 @@ export function hrefAnalisis(
   return hrefEmpresa(empresa, { enfoque, periodo });
 }
 
-/** De vuelta a Competidores, con la tecnología y el periodo que se miraban si allí se ofrecen. */
-export function hrefCompetidores({ enfoque, clave }: { enfoque: readonly string[]; clave: string }): string {
+/** Cómo va una empresa en la URL: por su ficha o, si no está en el maestro, por su nombre. */
+export const paraLaUrl = (e: Pick<Competitor, "nombre" | "empresa_id" | "empresa_ids">): string =>
+  String(drillDownIds(e)[0] ?? e.nombre);
+
+/** Por cualquiera de sus identidades: el enlace puede venir de la ficha de otra del grupo. */
+export const esLaDeLaUrl = (
+  e: Pick<Competitor, "nombre" | "empresa_id" | "empresa_ids">,
+  valor: string | null,
+): boolean => valor != null && (e.nombre === valor || drillDownIds(e).some((id) => String(id) === valor));
+
+/** De vuelta a Competidores, con la tecnología y el periodo que se miraban si allí se ofrecen, y la empresa puesta. */
+export function hrefCompetidores({
+  enfoque,
+  clave,
+  empresaId,
+}: {
+  enfoque: readonly string[];
+  clave: string;
+  empresaId?: number;
+}): string {
   const params = new URLSearchParams({ vista: "competidores" });
   if (enfoque.length === 1) params.set("enfoque", enfoque[0]);
   if (clave !== TRAMO_INICIAL && esTramo(clave)) params.set("periodo", clave);
+  if (empresaId != null) params.set(PARAM_EMPRESA, String(empresaId));
   return `/competencia?${params}`;
 }
 

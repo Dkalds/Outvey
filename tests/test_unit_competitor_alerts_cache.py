@@ -37,7 +37,7 @@ def test_consulta_una_vez_por_empresa_y_no_mezcla_organizaciones():
         patch(f"{_MOD}.list_all", return_value=entradas),
         patch(f"{_MOD}.nuevas_adjudicaciones_de_empresa", return_value=[adjudicacion]) as nuevas,
         patch(f"{_MOD}._vencimientos_proximos", return_value=[]) as vencimientos,
-        patch(f"{_MOD}._en_mi_segmento", return_value=[(10, {"motivo": "organo"})]) as segmento,
+        patch(f"{_MOD}.en_mi_segmento", return_value=[(10, {"motivo": "organo"})]) as segmento,
         patch(f"{_MOD}.update_last_notified"),
         patch(f"{_MOD}.en_pausa", return_value={}),
         patch(f"{_MOD}._emitir_en_segmento", return_value=0),

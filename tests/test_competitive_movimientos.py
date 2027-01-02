@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from db.repositories.cuentas import CuentasRepository
 from db.watchlist_empresas import (
     WatchlistEmpresaEntry,
     add_entry,
@@ -17,6 +18,7 @@ from services.competitive.movimientos import (
     UMBRAL_RACHA,
     construir_movimientos,
 )
+from services.competitive.segmento import motivos_para
 from tests.test_competitive import empresa_de, insert_contract, resolve
 from tests.usuarios import crear_organizacion, crear_usuario_con_organizacion
 
@@ -52,8 +54,34 @@ def test_senales_de_territorio_y_cpv_nuevos_una_por_novedad():
     assert tipos == [("nueva_ccaa", "L-1"), ("nuevo_cpv", "L-1")]
     assert res.senales[0].titulo == "Rival SL entra en Galicia"
     assert res.senales[0].fecha == "2026-09-10"
-    assert res.senales[1].titulo.endswith("familia CPV 72")
+    # La familia va con su nombre: el número solo no dice nada.
+    assert res.senales[1].titulo.startswith("Rival SL gana en Servicios TI")
+    assert res.senales[1].titulo.endswith("(CPV 72)")
+    assert {s.motivo for s in res.senales} == {None}
     assert res.senales_truncadas is False
+
+
+def test_la_novedad_dice_por_que_te_toca(db):
+    """Con las palabras del correo, y solo a la organización a la que le toca."""
+    organo = "Ayuntamiento de Segmento"
+    toca, ajena = crear_organizacion("novedad-toca"), crear_organizacion("novedad-ajena")
+    CuentasRepository().follow(organization_id=toca, organo_nombre=organo, user_id=None)
+    datos = {
+        "resumen": [],
+        "adjudicaciones": [
+            _adj(ccaa_nueva=True, organo_contratacion=organo),
+            _adj(empresa_id=2, ccaa_nueva=True, organo_contratacion="Otro órgano"),
+        ],
+    }
+
+    def motivos(organization_id: int) -> list[str | None]:
+        res = construir_movimientos(
+            datos, dias=30, desde="2026-08-20", motivo_de=motivos_para(organization_id)
+        )
+        return [s.motivo for s in res.senales]
+
+    assert motivos(toca) == [f"en {organo}, que sigues", None]
+    assert motivos(ajena) == [None, None]
 
 
 def test_racha_a_partir_del_umbral_y_empresas_quietas_con_cero():

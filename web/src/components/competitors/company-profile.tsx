@@ -106,7 +106,7 @@ export function CompanyProfile({ empresaId, groupIds }: CompanyProfileProps) {
       <div className={cn("flex-none", MARCO)}>
         <div className={CABECERA_MARCO}>
           <Link
-            href={conAmbito(hrefCompetidores({ enfoque: alcance.pedidas, clave: alcance.clave }))}
+            href={conAmbito(hrefCompetidores({ enfoque: alcance.pedidas, clave: alcance.clave, empresaId }))}
             className="border-rail-line bg-rail-hover hover:border-rail-muted text-tf-body inline-flex h-11 min-w-11 flex-none items-center justify-center gap-1 rounded-xl border px-2.5 font-medium transition-colors md:h-10 md:pr-3.5"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />

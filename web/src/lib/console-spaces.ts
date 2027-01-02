@@ -278,6 +278,15 @@ export function isSpaceVisible(space: ConsoleSpace, acceso: AccesoEspacios): boo
   return true;
 }
 
+/** Las vistas del espacio que se le ofrecen, con la que ya esté mirando aunque llegara por un enlace. */
+export function vistasVisibles(
+  space: ConsoleSpace,
+  { isAdmin }: Pick<AccesoEspacios, "isAdmin">,
+  mirando?: string,
+): SpaceView[] {
+  return (space.views ?? []).filter((view) => !view.soloAdmin || isAdmin || view.key === mirando);
+}
+
 export const CONSOLE_GROUP_ORDER: ConsoleGroup[] = ["trabajo", "analisis", "personal", "organizacion"];
 
 /** Lo que se configura, no lo que se trabaja: el rail lo pega al pie. */

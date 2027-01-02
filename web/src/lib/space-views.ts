@@ -16,6 +16,11 @@ export interface SpaceView {
   label: string;
   /** Ruta heredada del repo que esta vista absorbe. */
   from?: string;
+  /**
+   * Solo se ofrece al administrador de la plataforma. Es un filtro de navegación
+   * (`vistasVisibles`): quien tenga el enlace entra, y la API impone quién la usa.
+   */
+  soloAdmin?: boolean;
 }
 
 /** slug del espacio → sus vistas, en orden de aparición. */
@@ -37,7 +42,7 @@ export const SPACE_VIEWS: Record<string, SpaceView[]> = {
     { key: "competidores", label: "Competidores", from: "competidores" },
     { key: "utes", label: "UTEs", from: "utes" },
     { key: "empresas", label: "Empresas", from: "empresas" },
-    { key: "revision", label: "Revisión" },
+    { key: "revision", label: "Revisión", soloAdmin: true },
   ],
   // Reestructura 2026-09-20: Oportunidades es el espacio de ejecución y reúne
   // las tres preguntas sobre las oportunidades propias. `tablero` es la

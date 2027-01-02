@@ -81,14 +81,14 @@ export function periodoDe(
       };
     case "12m":
       return {
-        params: tramoDe(clave, { delAmbito: SIN_FECHAS, acotado: true, hoy }).params,
+        params: tramoDe(clave, SIN_FECHAS, hoy).params,
         en: "en los últimos 12 meses",
         de: "de los últimos 12 meses",
         titulo: "Sus 12 meses, en corto",
       };
     default:
       return {
-        params: tramoDe(clave, { delAmbito: SIN_FECHAS, acotado: true, hoy }).params,
+        params: tramoDe(clave, SIN_FECHAS, hoy).params,
         en: `en ${clave}`,
         de: `de ${clave}`,
         titulo: `Su ${clave}, en corto`,

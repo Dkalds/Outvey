@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from itertools import zip_longest
 
 import pytest
 
@@ -19,13 +20,25 @@ _FEBRERO = (_UTE, 2000.0, "2025-02-10", "Cataluña")
 _INDIVIDUAL = ("EMPRESA SOLA SL", 300.0, "2025-01-15", "Madrid")
 
 
-def _sembrar(*filas: tuple[str, float, str, str]) -> None:
-    """Una licitación por adjudicación ``(nombre, importe, fecha, ccaa)``."""
-    campos = ("nombre", "importe_adjudicado", "fecha_adjudicacion", "ccaa")
-    sembrar(*({"id_externo": f"UTE-LIC-{i}"} for i in range(len(filas))))
+def _sembrar(*filas: tuple[str, float, str, str], tecnologias: tuple[str, ...] = ()) -> None:
+    """Una licitación por adjudicación ``(nombre, importe, fecha, ccaa del contrato)``.
+
+    La sede de quien gana va en otra comunidad: filtrar por ella no da el ámbito.
+    """
+    campos = ("nombre", "importe_adjudicado", "fecha_adjudicacion")
+    sembrar(
+        *(
+            {"id_externo": f"UTE-LIC-{i}", "ccaa": fila[3], "tecnologia": tecnologia}
+            for i, (fila, tecnologia) in enumerate(zip_longest(filas, tecnologias))
+        )
+    )
     sembrar_adjudicaciones(
         *(
-            {"licitacion_id": f"UTE-LIC-{i}", **dict(zip(campos, fila, strict=True))}
+            {
+                "licitacion_id": f"UTE-LIC-{i}",
+                "ccaa": "Galicia",
+                **dict(zip(campos, fila[:3], strict=True)),
+            }
             for i, fila in enumerate(filas)
         )
     )
@@ -95,11 +108,14 @@ def test_una_ute_con_dos_nif_en_un_contrato_suma_una_vez():
     [
         ({"fecha_desde": date(2025, 2, 1)}, 2000.0, 0, "2025-02"),
         ({"ccaa": "Madrid"}, 1000.0, 1, "2025-01"),
+        ({"ccaa": "Madrid,Galicia"}, 1000.0, 1, "2025-01"),
+        ({"tecnologia": "SAP"}, 2000.0, 1, "2025-02"),
+        ({"tecnologia": "SAP,SAGE", "ccaa": "Cataluña"}, 2000.0, 0, "2025-02"),
     ],
-    ids=["fecha_desde", "ccaa"],
+    ids=["fecha_desde", "ccaa", "dos-ccaa", "una-de-sus-tecnologias", "tecnologia-y-ccaa"],
 )
 def test_filtros(filtros, importe_ute, individuales, periodo):
-    _sembrar(_ENERO, _FEBRERO, _INDIVIDUAL)
+    _sembrar(_ENERO, _FEBRERO, _INDIVIDUAL, tecnologias=("ORACLE", "ORACLE,SAP", "SAP"))
 
     res = get_utes(UTEFilters(**filtros))
 
@@ -107,6 +123,8 @@ def test_filtros(filtros, importe_ute, individuales, periodo):
     assert res.kpis.importe_ute == importe_ute
     assert res.tabla_comparativa.individual.count == individuales
     assert [e.period for e in res.evolucion] == [periodo]
+    assert [(m.count, m.importe) for m in res.top_miembros] == [(1, importe_ute)]
+    assert [par.importe for par in res.socios_frecuentes] == [importe_ute]
 
 
 def test_sin_utes_no_hay_socios():

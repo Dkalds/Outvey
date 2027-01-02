@@ -231,6 +231,7 @@ _GRAPH_FROM = (
 def _adj_filter_conditions(
     *,
     ccaa_filter: tuple[str, ...] | None,
+    tecnologia_filter: tuple[str, ...] | None,
     fecha_desde: str | None,
     fecha_hasta: str | None,
 ) -> tuple[list[str], list[Any]]:
@@ -255,10 +256,20 @@ def _adj_filter_conditions(
         ADJUDICACION_QUE_COMPITE_SQL,
     ]
     params: list[object] = []
+    de_la_licitacion: list[str] = []
     if ccaa_filter:
-        placeholders = ",".join("%s" for _ in ccaa_filter)
-        conditions.append(f"a.ccaa IN ({placeholders})")
+        # La del contrato, como en el ranking: `a.ccaa` es la sede de quien lo gana.
+        de_la_licitacion.append("l.ccaa IN (" + ", ".join("%s" for _ in ccaa_filter) + ")")
         params.extend(ccaa_filter)
+    if tecnologia_filter:
+        de_la_licitacion.append(tecnologia_en_csv_sql("l.tecnologia", n=len(tecnologia_filter)))
+        params.extend(tecnologia_filter)
+    if de_la_licitacion:
+        conditions.append(
+            "EXISTS (SELECT 1 FROM licitaciones l WHERE l.id_externo = a.licitacion_id AND "
+            + " AND ".join(de_la_licitacion)
+            + ")"
+        )
     if fecha_desde and _DATE_RE.match(fecha_desde):
         conditions.append("a.fecha_adjudicacion >= %s")
         params.append(fecha_desde)
@@ -469,12 +480,16 @@ class AdjudicacionRepository:
         *,
         pattern: str,
         ccaa_filter: tuple[str, ...] | None = None,
+        tecnologia_filter: tuple[str, ...] | None = None,
         fecha_desde: str | None = None,
         fecha_hasta: str | None = None,
     ) -> UteKpis:
         """Conteos/importes UTE vs individual + nº de nombres UTE distintos."""
         conditions, params = _adj_filter_conditions(
-            ccaa_filter=ccaa_filter, fecha_desde=fecha_desde, fecha_hasta=fecha_hasta
+            ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
         )
         where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
         sql = (
@@ -511,13 +526,17 @@ class AdjudicacionRepository:
         *,
         pattern: str,
         ccaa_filter: tuple[str, ...] | None = None,
+        tecnologia_filter: tuple[str, ...] | None = None,
         fecha_desde: str | None = None,
         fecha_hasta: str | None = None,
         limit: int = 20,
     ) -> list[NombreConteoImporteRow]:
         """Ranking de nombres UTE por nº de adjudicaciones (nombre completo)."""
         conditions, params = _adj_filter_conditions(
-            ccaa_filter=ccaa_filter, fecha_desde=fecha_desde, fecha_hasta=fecha_hasta
+            ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
         )
         where = " AND ".join(["COALESCE(a.nombre ~* %s, FALSE)", *conditions])
         sql = (
@@ -536,6 +555,7 @@ class AdjudicacionRepository:
         *,
         pattern: str,
         ccaa_filter: tuple[str, ...] | None = None,
+        tecnologia_filter: tuple[str, ...] | None = None,
         fecha_desde: str | None = None,
         fecha_hasta: str | None = None,
     ) -> list[UteEvolucionRow]:
@@ -547,7 +567,10 @@ class AdjudicacionRepository:
         tres copias del mismo rango en el repositorio.
         """
         conditions, params = _adj_filter_conditions(
-            ccaa_filter=ccaa_filter, fecha_desde=fecha_desde, fecha_hasta=fecha_hasta
+            ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
         )
         where = " AND ".join(
             [
@@ -571,6 +594,7 @@ class AdjudicacionRepository:
         *,
         pattern: str,
         ccaa_filter: tuple[str, ...] | None = None,
+        tecnologia_filter: tuple[str, ...] | None = None,
         fecha_desde: str | None = None,
         fecha_hasta: str | None = None,
         limite: int,
@@ -584,7 +608,10 @@ class AdjudicacionRepository:
         estable.
         """
         conditions, params = _adj_filter_conditions(
-            ccaa_filter=ccaa_filter, fecha_desde=fecha_desde, fecha_hasta=fecha_hasta
+            ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
         )
         where = " AND ".join(["COALESCE(a.nombre ~* %s, FALSE)", *conditions])
         sql = (
