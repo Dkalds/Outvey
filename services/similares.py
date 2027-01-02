@@ -278,7 +278,7 @@ def buscar(id_externo: str, *, max_similares: int = 10) -> Similares | None:
     predecesor = predecesor_de(objetivo)
 
     # ── Similares ───────────────────────────────────────────────────────────
-    otros = repo.candidatos_a_similar(id_externo=id_externo, cpv4=cpv4)
+    otros = repo.candidatos_a_similar(id_externo=id_externo, cpv4=cpv4, genericas=_VACIAS)
     puntuados_otros, metodo_similares = _ordenar(texto, otros)
     similares = [
         _a_candidato(fila, score, con_adjudicacion=False)
