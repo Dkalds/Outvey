@@ -17,6 +17,7 @@ from db.repositories.licitaciones.filas import (
     DriftRow,
     TechScoreRow,
 )
+from db.sql_fragments import excluir_contratos_menores_sql
 from observability.logging import get_logger
 from shared.types import JsonDict
 
@@ -86,7 +87,7 @@ class MlMixin:
                 "FROM licitaciones l "
                 "LEFT JOIN ml_feedback f "
                 f"  ON l.id_externo = f.expediente AND f.source NOT LIKE '{PREFIJO_REPORTE}%%' "
-                "WHERE f.expediente IS NULL "
+                f"WHERE f.expediente IS NULL AND {excluir_contratos_menores_sql('l.id_externo')} "
                 "ORDER BY l.fecha_publicacion DESC LIMIT %s",
                 (limit,),
             )
@@ -301,7 +302,7 @@ class MlMixin:
             "  SELECT 1 FROM ml_feedback f "
             "  WHERE f.expediente = l.id_externo "
             f"    AND f.source NOT LIKE '{PREFIJO_REPORTE}%%'"
-            ") "
+            f") AND {excluir_contratos_menores_sql('l.id_externo')} "
         )
         filas: list[JsonDict] = []
         vistas: set[str] = set()
@@ -367,7 +368,8 @@ class MlMixin:
             cur = c.execute(
                 "SELECT importe, cpv, ccaa, tecnologia, estado "
                 "FROM licitaciones "
-                "WHERE fecha_publicacion >= %s AND fecha_publicacion <= %s",
+                "WHERE fecha_publicacion >= %s AND fecha_publicacion <= %s "
+                f"AND {excluir_contratos_menores_sql('id_externo')}",
                 (start, end),
             )
             return typed_rows(DriftRow, rows_to_dicts(cur))

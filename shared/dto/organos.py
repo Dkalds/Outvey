@@ -99,6 +99,39 @@ class PlazoOrgano(BaseModel):
     fecha: str
 
 
+class ProveedorMenores(BaseModel):
+    """Una empresa con contratos menores del órgano en la ventana."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    empresa_id: int | None
+    nombre: str
+    contratos: int
+    importe: float
+    #: Del último: cuándo se adjudicó y qué era.
+    ultima_fecha: str
+    ultimo_titulo: str
+    #: Las que se reconocen en sus títulos; vacía si ninguna.
+    tecnologias: list[str]
+
+
+class ContratosMenores(BaseModel):
+    """Lo que el órgano adjudicó sin concurso, aparte: no suma en ``OrganoCifras``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Hacia atrás desde hoy.
+    meses: int
+    contratos: int
+    importe: float
+    #: Las que hay, aunque ``proveedores`` traiga solo las de más importe.
+    total_proveedores: int
+    proveedores: list[ProveedorMenores]
+    #: De personas físicas o de quien la fuente no deja identificar: sin nombres.
+    sin_nombre_contratos: int
+    sin_nombre_importe: float
+
+
 class FichaOrgano(BaseModel):
     """Un órgano, o el cliente entero si es de uno. Las cifras van por órgano, sin sumar."""
 
@@ -111,5 +144,6 @@ class FichaOrgano(BaseModel):
     #: Uno por administración, sin repetir. Vacío si de ninguna consta.
     pagos: list[PagoAdministracion]
     plazos: list[PlazoOrgano]
+    menores: ContratosMenores
     vencimientos: BloqueVencimientosCuenta
     oportunidades: BloqueOportunidadesCuenta

@@ -32,7 +32,7 @@ from db.repositories.base import rows_to_dicts, typed_rows
 from db.repositories.documentos import TIPOS_PLIEGO
 from db.repositories.examen_nivel1 import TUNE_CON_PLIEGO_SQL
 from db.repositories.feedback import FUENTES_HUMANAS
-from db.sql_fragments import UNIVERSOS_RETIRADOS
+from db.sql_fragments import UNIVERSOS_SIN_ETIQUETA, excluir_contratos_menores_sql
 from observability.logging import get_logger
 
 log = get_logger(__name__)
@@ -153,7 +153,7 @@ def guardar_scores(
     recalculaba veintiuna veces el de cada licitación. ``vaciadas`` son las que
     perdieron filas antes en esta transacción. Quien llama ya las tiene todas
     reservadas con :func:`bloquear_licitaciones`. No escribe las que ya no existen ni
-    las retiradas del radar: la etiqueta las devolvería.
+    las que no se etiquetan: la etiqueta las metería en el radar.
     """
     # ON CONFLICT no admite dos veces la misma clave en una sentencia: gana la última.
     unicas = list({fila[:2]: fila for fila in filas}.values())
@@ -175,7 +175,7 @@ def guardar_scores(
             (
                 now_utc_iso(),
                 *(list(columna) for columna in zip(*unicas, strict=True)),
-                list(UNIVERSOS_RETIRADOS),
+                list(UNIVERSOS_SIN_ETIQUETA),
             ),
         )
     conn.execute("SELECT lts_derivar_ml(%s)", ([*vaciadas, *(f[0] for f in unicas)],))
@@ -649,21 +649,30 @@ class TecnologiaPliegoRepository:
                 "  WHERE p.licitacion_id = l.id_externo AND p.method = %s "
                 "  AND starts_with(p.signal_version, %s)"
                 ") "
+                # Su etiqueta no se fundiría nunca (`_merge_chunk`): sería gasto de LLM perdido.
+                "AND (l.analysis_universe IS NULL OR l.analysis_universe <> ALL(%s)) "
                 "ORDER BY l.fecha_publicacion DESC NULLS LAST, l.id_externo "
                 "LIMIT %s",
-                (method, prefijo_version, max(1, min(int(limit), 5000))),
+                (
+                    method,
+                    prefijo_version,
+                    list(UNIVERSOS_SIN_ETIQUETA),
+                    max(1, min(int(limit), 5000)),
+                ),
             )
             return typed_rows(LicitacionPorEtiquetar, rows_to_dicts(cur))
 
     def tamanos_estratos_muestra(self) -> dict[str, int]:
         """Tamaño de cada estrato de la muestra F2 (spec §3.2) sobre TODA
-        ``licitaciones`` -- entrada de :func:`services.ml.muestra_estratificada.
-        repartir_cuotas`. Manual y puntual: nada del camino diario la llama.
-        Ver :data:`_MUESTRA_STATEMENT_TIMEOUT_MS` para el porqué del techo.
+        ``licitaciones`` menos los contratos menores -- entrada de
+        :func:`services.ml.muestra_estratificada.repartir_cuotas`. Manual y puntual:
+        nada del camino diario la llama. Ver :data:`_MUESTRA_STATEMENT_TIMEOUT_MS`
+        para el porqué del techo.
         """
         with connect_read(statement_timeout_ms=_MUESTRA_STATEMENT_TIMEOUT_MS) as c:
             cur = c.execute(
-                f"SELECT {_ESTRATO_MUESTRA_SQL} AS estrato, count(*) FROM licitaciones l GROUP BY 1"
+                f"SELECT {_ESTRATO_MUESTRA_SQL} AS estrato, count(*) FROM licitaciones l "
+                f"WHERE {excluir_contratos_menores_sql('l.id_externo')} GROUP BY 1"
             )
             return {str(fila[0]): int(fila[1]) for fila in cur.fetchall()}
 
@@ -712,7 +721,7 @@ class TecnologiaPliegoRepository:
             cur = c.execute(
                 "WITH claves AS ("
                 f"  SELECT l.id_externo, {_ESTRATO_MUESTRA_SQL} AS estrato "
-                "  FROM licitaciones l"
+                f"  FROM licitaciones l WHERE {excluir_contratos_menores_sql('l.id_externo')}"
                 "), cupos AS ("
                 "  SELECT * FROM unnest(%(estratos)s::text[], %(cuotas)s::int[]) "
                 "  AS u(estrato, cuota)"
@@ -1189,8 +1198,8 @@ class TecnologiaPliegoRepository:
                 "WHERE id_externo = ANY(%s)",
                 (chunk,),
             ).fetchall()
-            # Una etiqueta las devolvería al radar.
-            retiradas = {str(row[0]) for row in lic_rows if row[2] in UNIVERSOS_RETIRADOS}
+            # Una etiqueta las metería en el radar.
+            sin_etiqueta = {str(row[0]) for row in lic_rows if row[2] in UNIVERSOS_SIN_ETIQUETA}
             score_rows = c.execute(
                 "SELECT licitacion_id, tecnologia, probabilidad, threshold_aplicado "
                 "FROM licitacion_tecnologia_score WHERE licitacion_id = ANY(%s)",
@@ -1219,7 +1228,7 @@ class TecnologiaPliegoRepository:
                 if licitacion_id not in predicted:
                     errors[licitacion_id] = "licitacion_id sin fila en licitaciones"
                     continue
-                if licitacion_id in retiradas:
+                if licitacion_id in sin_etiqueta:
                     continue
                 state: dict[str, Any] = {
                     "predicted": predicted[licitacion_id],

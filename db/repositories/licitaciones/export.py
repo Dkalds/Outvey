@@ -11,6 +11,7 @@ from db.repositories.licitaciones.filas import ExportPdfRow, RecienteRow
 from db.repositories.licitaciones.filtros import FiltrosMixin
 from db.sql_fragments import (
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     instante_sql,
     param_instante_sql,
 )
@@ -45,6 +46,7 @@ class ExportMixin(FiltrosMixin):
                 "FROM licitaciones "
                 f"WHERE ({extraccion} >= {param} OR {actualizacion} >= {param}) "
                 f"AND {exclude_duplicados_presentacion_sql('id_externo')} "
+                f"AND {excluir_contratos_menores_sql('id_externo')} "
                 f"ORDER BY COALESCE({actualizacion}, {extraccion}) DESC "
                 "LIMIT %s",
                 (since_extraccion, since_actualizacion, limit),
@@ -73,10 +75,11 @@ class ExportMixin(FiltrosMixin):
 
         Los filtros son los del listado (:meth:`_base_filters`), para bajar lo
         que la pantalla enseña, con dos diferencias: no recorta al universo del
-        producto, y las fechas de publicación se comparan tal como llegan. El
-        listado responde 422 a una fecha mal escrita; aquí nadie la valida, y
-        descartarla bajaría el corpus sin esa cota y sin avisar. Las de cierre
-        mal escritas sí se descartan, como en la búsqueda.
+        producto (solo quita los contratos menores), y las fechas de
+        publicación se comparan tal como llegan. El listado responde 422 a una
+        fecha mal escrita; aquí nadie la valida, y descartarla bajaría el
+        corpus sin esa cota y sin avisar. Las de cierre mal escritas sí se
+        descartan, como en la búsqueda.
         """
         filtros = FiltrosLicitacion(
             ccaa=ccaa,

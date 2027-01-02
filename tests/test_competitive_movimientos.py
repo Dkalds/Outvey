@@ -147,7 +147,7 @@ def test_movimientos_vigiladas_marca_territorio_nuevo(db):
             "SELECT licitacion_id, nombre, 'B-11111111', empresa_id, importe_adjudicado, "
             "fecha_adjudicacion, fecha_extraccion FROM adjudicaciones WHERE licitacion_id = 'M-3'"
         )
-    # Ni lo que se retiró del radar; un contrato menor, sí.
+    # Ni lo que se retiró del radar, ni un contrato menor.
     for lic_id, universo in (
         ("M-5", "cpv_otro_sector"),
         ("M-6", "ted_contract_modification"),
@@ -165,14 +165,13 @@ def test_movimientos_vigiladas_marca_territorio_nuevo(db):
     repetidos = movimientos_vigiladas(user_id, org, desde_iso=desde)
     (resumen,) = repetidos["resumen"]
     assert (resumen["adjudicaciones"], resumen["importe"]) == (
-        4,
-        datos["resumen"][0]["importe"] + 500,
+        3,
+        datos["resumen"][0]["importe"],
     )
     assert {f["licitacion_id"]: f["importe_adjudicado"] for f in repetidos["adjudicaciones"]} == {
         "M-2": 80_000,
         "M-3": 80_000,
         "M-4": None,
-        "placsp_menores:M-7": 500,
     }
     # El correo cuenta lo mismo que la pantalla.
     nuevas = nuevas_adjudicaciones_de_empresa(empresa_de("M-1"), desde)
@@ -184,9 +183,8 @@ def test_movimientos_vigiladas_marca_territorio_nuevo(db):
         "M-2": (80_000, None),
         "M-3": (80_000, None),
         "M-4": (None, "marco"),
-        "placsp_menores:M-7": (500, None),
     }
-    assert len([f for f in nuevas if f["es_noticia"]]) == 4
+    assert len([f for f in nuevas if f["es_noticia"]]) == 3
 
     # Otra organización no ve la watchlist ajena.
     otra = crear_organizacion("movimientos-otro")

@@ -350,6 +350,459 @@ def sin_prefijo_pais(nif: str) -> str:
     return resto if nif.startswith("ES") and nif_completo(resto) else nif
 
 
+#: Con qué se guarda un adjudicatario cuando una fuente no guarda sus datos
+#: (``scraper.connectors.placsp_menores``). No nombran a nadie: la resolución de
+#: entidades las salta, o fundiría en una empresa a todos los que lo llevan.
+PERSONA_FISICA = "Persona física"
+SIN_IDENTIFICAR = "Adjudicatario sin identificar"
+ADJUDICATARIOS_SIN_NOMBRE: tuple[str, ...] = (PERSONA_FISICA, SIN_IDENTIFICAR)
+#: El título de un contrato suyo: el que puso el órgano puede nombrarlos.
+TITULO_SIN_PUBLICAR = "Contrato menor de tecnología"
+
+#: DNI, NIE y NIF K, L o M. Solo el principio, para que cuente también el que llega
+#: sin letra o con una cifra de más.
+_NIF_DE_PERSONA = re.compile(r"[\dXYZKLM]")
+#: Formas societarias que :data:`_LEGAL_SUFFIXES` no quita del nombre: añadirlas allí
+#: cambiaría cómo se agrupan las empresas de todas las fuentes.
+_OTRAS_FORMAS_RE = re.compile(
+    r"[\s,.](?:LIMITED|INCORPORATED|CORP|PBC|S\.?A\.?R\.?L|S\.?R\.?L|S\.?R\.?O|B\.?V|S\.?P\.?A"
+    r"|S\.?C\.?C\.?L|LDA|A/S|AB)\.?\s*$",
+    re.IGNORECASE,
+)
+#: Comunidad de bienes, sociedad civil o herencia: su nombre suele ser el de sus miembros.
+_DE_SUS_SOCIOS_RE = re.compile(
+    r"^\W*(?:C\.?\s?B|S\.?\s?C)\.?\s|[\s,.\-](?:C\.?\s?B|S\.?\s?C(?:\.?\s?P)?)\W*$"
+    r"|\b(?:COMUNIDAD\s+(?:DE\s+BIENES|DE\s+HEREDEROS|HEREDITARIA)|HERENCIA\s+YACENTE"
+    r"|(?:SOCIEDAD|SDAD\.?|SOC\.?)\s+CIVIL|(?:HEREDEROS|HDROS\.?)\s+DE)\b"
+)
+#: No prueban que sea una sociedad: sin puntos son también un apellido (Sá, Sas, Sau), y
+#: «Ana Ruiz y Compañía» la nombra.
+_APELLIDO_O_FORMA_RE = re.compile(r"(?:^|[\s,.\-])(?:SA|SAS|SAU|COMPANIA)$")
+#: Quien firma por una sociedad es una persona.
+_REPRESENTANTE_RE = re.compile(r"\b(?:EN\s+(?:REPRESENTACION|NOMBRE)|REPRESENTAD[AO]\s+POR)\b")
+_ROTULO_DE_UTE_RE = re.compile(
+    r"^\W*U\.?\s?T\.?\s?E\.?(?=\W|$)|\bU\.?\s?T\.?\s?E\.?\W*$"
+    r"|\bUNION\s+TEMPORAL(?:\s+(?:DE\s+)?EMPRESA(?:S|RIOS))?\b"
+)
+#: Lo que puede separar a dos adjudicatarios. «A/S» es una forma societaria.
+_ENTRE_ADJUDICATARIOS_RE = re.compile(r"[-\u2013\u2014+&,;:|\n]|/(?!S\b)|\s(?:Y|E|I|AND|CON)\s")
+#: De ellos, los que casi no salen dentro del nombre de una sola sociedad. Con todos, en la
+#: muestra de ``placsp_menores`` dejarían de serlo 1.998 de los 10.857 nombres con CIF A, B
+#: o F; con estos, 25.
+_ENTRE_DOS_RE = re.compile(r"[;|\n]|/(?!S\b)|\s[-\u2013\u2014+]\s")
+#: Nombres de pila, sin tildes, para reconocer a alguien en un texto libre.
+#: shortcut: los más corrientes, sin los que un anuncio usa para otra cosa («al amparo de»,
+#: «concepción», «julio», «en el marc»); quien no esté aquí ni lleve tratamiento pasa. Subirlo
+#: si aparece alguno en un título.
+_PILA = "|".join(
+    [
+        "aaron",
+        "adrian",
+        "agustin",
+        "aitor",
+        "albert",
+        "alberto",
+        "alejandro",
+        "alex",
+        "alfonso",
+        "alfredo",
+        "alvaro",
+        "ander",
+        "andres",
+        "angel",
+        "antoni",
+        "antonio",
+        "aritz",
+        "arnau",
+        "arturo",
+        "asier",
+        "benito",
+        "bernardo",
+        "brais",
+        "bruno",
+        "carles",
+        "carlos",
+        "cesar",
+        "cristian",
+        "cristobal",
+        "daniel",
+        "dario",
+        "david",
+        "diego",
+        "eduard",
+        "eduardo",
+        "eloy",
+        "emilio",
+        "enric",
+        "enrique",
+        "ernesto",
+        "esteban",
+        "eugenio",
+        "federico",
+        "felipe",
+        "felix",
+        "fermin",
+        "fernando",
+        "ferran",
+        "francesc",
+        "francisco",
+        "gabriel",
+        "gerard",
+        "gerardo",
+        "german",
+        "gonzalo",
+        "gorka",
+        "gregorio",
+        "guillem",
+        "guillermo",
+        "gustavo",
+        "hector",
+        "hugo",
+        "ignacio",
+        "ignasi",
+        "iker",
+        "inaki",
+        "inigo",
+        "isaac",
+        "ismael",
+        "ivan",
+        "jaime",
+        "jaume",
+        "javier",
+        "jesus",
+        "joan",
+        "joaquin",
+        "jon",
+        "jordi",
+        "jorge",
+        "jose",
+        "josep",
+        "juan",
+        "julen",
+        "julian",
+        "koldo",
+        "lluis",
+        "lorenzo",
+        "lucas",
+        "luis",
+        "manel",
+        "manuel",
+        "marcos",
+        "mariano",
+        "mario",
+        "martin",
+        "mateo",
+        "miguel",
+        "mikel",
+        "miquel",
+        "moises",
+        "nicolas",
+        "oriol",
+        "oscar",
+        "pablo",
+        "pau",
+        "pedro",
+        "pere",
+        "rafael",
+        "ramon",
+        "raul",
+        "ricardo",
+        "roberto",
+        "rodrigo",
+        "roger",
+        "ruben",
+        "salvador",
+        "samuel",
+        "santiago",
+        "sergi",
+        "sergio",
+        "tomas",
+        "unai",
+        "vicent",
+        "vicente",
+        "victor",
+        "xabier",
+        "xavier",
+        "xoan",
+        "xose",
+        "adela",
+        "adriana",
+        "ainara",
+        "ainhoa",
+        "alba",
+        "alicia",
+        "almudena",
+        "amaia",
+        "amelia",
+        "ana",
+        "andrea",
+        "angela",
+        "angeles",
+        "angels",
+        "ane",
+        "anna",
+        "antonia",
+        "araceli",
+        "ariadna",
+        "aurora",
+        "barbara",
+        "beatriz",
+        "begona",
+        "belen",
+        "berta",
+        "carla",
+        "carme",
+        "carmen",
+        "carolina",
+        "catalina",
+        "celia",
+        "clara",
+        "claudia",
+        "consuelo",
+        "cristina",
+        "dolores",
+        "elena",
+        "elisa",
+        "emilia",
+        "encarnacion",
+        "esperanza",
+        "esther",
+        "eugenia",
+        "eulalia",
+        "eva",
+        "fatima",
+        "francisca",
+        "gemma",
+        "gloria",
+        "iciar",
+        "imma",
+        "ines",
+        "inmaculada",
+        "irene",
+        "isabel",
+        "itziar",
+        "josefa",
+        "juana",
+        "judith",
+        "julia",
+        "laia",
+        "laura",
+        "leire",
+        "leticia",
+        "lidia",
+        "lorena",
+        "lourdes",
+        "lucia",
+        "luisa",
+        "magdalena",
+        "maite",
+        "manuela",
+        "margarita",
+        "maria",
+        "marina",
+        "marta",
+        "matilde",
+        "merce",
+        "mercedes",
+        "meritxell",
+        "mireia",
+        "miren",
+        "miriam",
+        "monica",
+        "montserrat",
+        "natalia",
+        "nerea",
+        "neus",
+        "noelia",
+        "nuria",
+        "olga",
+        "paloma",
+        "patricia",
+        "paula",
+        "pilar",
+        "raquel",
+        "rocio",
+        "rosa",
+        "rosario",
+        "sandra",
+        "sara",
+        "silvia",
+        "sofia",
+        "sonia",
+        "susana",
+        "tamara",
+        "teresa",
+        "uxia",
+        "vanesa",
+        "veronica",
+        "victoria",
+        "virginia",
+        "yolanda",
+    ]
+)
+#: «TECHNOLOGIES, S.L (FRANCISCO J. …)»: el CIF es de la sociedad y el nombre, de alguien.
+_ALGUIEN_ENTRE_PARENTESIS_RE = re.compile(rf"\(\W*(?:{_PILA})\b", re.IGNORECASE)
+
+
+def nif_de_persona(nif: str | None) -> bool:
+    """El NIF es de una persona física: entero, a medias o enmascarado (``***3418**``)."""
+    valor = sin_prefijo_pais(normalize_nif(nif) or "")
+    return "*" in valor or _NIF_DE_PERSONA.match(valor) is not None
+
+
+def _nombre_de_sociedad(nombre: str) -> bool:
+    """El nombre, en mayúsculas y sin tildes, acaba en una forma que no puede ser otra cosa."""
+    if _DE_SUS_SOCIOS_RE.search(nombre) or _APELLIDO_O_FORMA_RE.search(nombre):
+        return False
+    return tiene_forma_juridica(nombre) or _OTRAS_FORMAS_RE.search(nombre) is not None
+
+
+def _partes(nombre: str, entre: re.Pattern[str]) -> list[str]:
+    """Los nombres que separa ``entre``, cada uno con su forma societaria."""
+    partes: list[str] = []
+    for trozo in entre.split(nombre):
+        parte = trozo.strip(" ,.-")
+        solo_forma = normalize_company(parte) is None or _OTRAS_FORMAS_RE.match(f" {parte}")
+        if partes and solo_forma:
+            # «ACME, S.L.» se parte por la coma: la forma es del anterior.
+            partes[-1] += f" {parte}".rstrip()
+        elif parte:
+            partes.append(parte)
+    return partes
+
+
+def _solo_sociedades(nombre: str) -> bool:
+    """Lo son todos los que nombra: acabar en «S.L.» no basta («ANA RUIZ Y ACME SL»)."""
+    partes = _partes(nombre, _ENTRE_ADJUDICATARIOS_RE)
+    return bool(partes) and all(map(_nombre_de_sociedad, partes))
+
+
+def _nombra_a_otro(nombre: str) -> bool:
+    """Junto a la sociedad del CIF va alguien que no lo es: «ANA RUIZ / ACME SL».
+
+    Una palabra sola es una marca («ACME S.L. - ACMESOFT»), no un nombre y un apellido.
+    """
+    partes = _partes(nombre, _ENTRE_DOS_RE)
+    return len(partes) > 1 and any(" " in p and not _nombre_de_sociedad(p) for p in partes)
+
+
+def es_sociedad(nombre: str | None, nif: str | None) -> bool:
+    """Lo dice la letra de un CIF válido o, sin él, la forma societaria del nombre. En la duda, no.
+
+    No cuenta la que se llama como sus socios: la colectiva, la comanditaria, la comunidad de
+    bienes y la sociedad civil. Su CIF empieza por C, D, E o J, pero a veces por otra letra, y
+    entonces lo dice el nombre; con A, B o F es una S.A., una S.L. o una cooperativa, se llame
+    como se llame, salvo que el nombre sume a alguien más («ANA RUIZ / ACME SL»). Una UTE (CIF
+    de letra U, o UTE en el nombre, lleve el CIF que lleve) solo si lo son todos sus miembros.
+
+    shortcut: con letra G (asociaciones y fundaciones) un nombre de persona sin nada más pasa;
+    en la muestra de ``placsp_menores``, uno de 835. Subirlo si entra alguno de tecnología. Y
+    con letra A, B o F, quien va tras una coma o una «y» no se distingue de «Proyectos y Obras,
+    S.L.»: en esa muestra no hay ninguno. Subirlo si aparece.
+    """
+    plegado = sin_tildes((nombre or "").upper()).upper()
+    valor = sin_prefijo_pais(normalize_nif(nif) or "")
+    tipo = clasificar_nif(valor)
+    letra = valor[0] if tipo == "cif" else None
+    de_sus_socios = letra in ("C", "D", "E", "J")
+    if tipo in ("dni", "nie") or de_sus_socios or _REPRESENTANTE_RE.search(plegado):
+        return False
+    sin_rotulo = _ROTULO_DE_UTE_RE.sub(" ", plegado)
+    if letra in (None, "U") or sin_rotulo != plegado:
+        return _solo_sociedades(sin_rotulo)
+    if letra in ("A", "B", "F"):
+        return not (_nombra_a_otro(plegado) or _ALGUIEN_ENTRE_PARENTESIS_RE.search(plegado))
+    return _DE_SUS_SOCIOS_RE.search(plegado) is None
+
+
+#: Lo que se escribe entre las cifras de un NIF («12.345.678 - Z», «X_1234567_L»). En los
+#: bordes, para ``\w`` el guion bajo es una letra más.
+_SEP = r"[\W_]{0,3}"
+#: Un NIF de persona, también pegado a su rótulo («DNI12345678Z») y con las cifras de tres
+#: en tres o de dos en dos.
+_NIF_EN_TEXTO = re.compile(
+    r"(?<![^\W_])(?:DNI|[NC]IF|NIE|N?º)?(?:ES)?"
+    rf"(?P<nif>(?:[XYZKLM]{_SEP})?\d{{1,2}}(?:(?:{_SEP}\d{{3}}){{2}}|(?:{_SEP}\d{{2}}){{3}})"
+    rf"{_SEP}[A-Z])(?![^\W_])",
+    re.IGNORECASE,
+)
+# Las reglas que siguen se aplican al título sin tildes.
+#: A quién se apunta a un curso o a un congreso lo suele decir el título, gane quien gane.
+#: Las dos primeras ramas consumen lo que se escribe igual y no apunta a nadie.
+_INSCRIPCION = re.compile(
+    r"inscri[pc]\w*\W+re[gx]istral"
+    r"|(?:lect|reconoc|placa)\w*\W+(?:autom\w+\W+)?de\W+matr.{1,2}cul"
+    r"|(?P<de_alguien>inscri[pc]|matr.{1,2}[ck]ul|\bizena?\W?ema)",
+    re.IGNORECASE,
+)
+_UNA_PERSONA = (
+    r"(?:alumn[oae]|estudiante?|ni[nñ][oa]|nen[oa]?|trabajadora?|tr[ae]balladora?"
+    r"|emplea(?:d[oa]|t)|empregad[oa]|funcionari[oa]?|profes{1,2}ora?)"
+)
+#: También quien en otros títulos no es nadie: «licencias de usuario», «contrato menor que
+#: necesita…», «la persona con discapacidad». «Menor» y «persona» piden artículo o preposición.
+_ALGUIEN = (
+    rf"\b(?:{_UNA_PERSONA}|usuari[oa]?|paciente?"
+    r"|(?:d?una?|d?unha|el|la|al?|del?|ao|do|para|pra)\W+menor"
+    r"|(?:d?unh?a|para|pra)\W+person?a)(?:/a)?"
+)
+#: Lo que se compra para una persona concreta, o lo que necesita por su salud o para valerse,
+#: aunque no se diga su nombre. Un colectivo («alumnado con necesidades…») no es nadie.
+_NECESIDAD = re.compile(
+    # Para quién es basta: qué le pasa se dice de demasiadas maneras.
+    rf"\b(?:para|pra|per)\W+(?:a\W+)?(?:(?:el|la|l|o|a|una?|unha)\W+)?{_UNA_PERSONA}(?:/a)?"
+    r"\b(?!\W?[aeo]?s\b)"
+    rf"|{_ALGUIEN}\W+(?:con|amb|que)\b(?:\W+\w+){{0,2}}?\W+(?:neces{{1,2}}i|discapa|diversi|deficien"
+    r"|trastorn|autis|tea\b|tdah|ela\b|sindrom|paralis|hipoac|disle|[sx]ord|ceg|ba(?:j|ix)a\W+visi"
+    r"|mo[vb]ili\w+\W+redu)"
+    rf"|{_ALGUIEN}\W+(?:discapacita|autis|hipoac|disle|tutelad|(?:[sx]ord|ci?eg)[oa]?\b|cec\b|invident)"
+    rf"|{_ALGUIEN}\W+en\W+(?:(?:silla|cadira|cadeira)\W+de|(?:\w+\W+){{0,2}}?(?:desampar|aco[gl]))"
+    # Un paciente concreto: por su número, sus iniciales, qué tiene o de dónde es.
+    r"|\bpaciente?\W+(?:(?:con|amb)\W+)?(?:n[o°.]{0,2}\W*(?:de\W+)?(?:\d|caso|exp)|num|caso|exp(?:ed|te|\b))"
+    r"|\b(?:paciente?|usuari[oa]?)\W+(?:[a-z]\.){2}"
+    r"|\b(?:para|a|d?una?|d?unha)\W+paciente?\W+(?:con|amb|del?|desde|des)\b"
+    # En euskera quién es va detrás: «behar bereziak dituen ikasle batentzat».
+    r"|\b(?:ikasle|irakasle|langile|paziente|gaixo|adingabe)(?:ar|\W+bat)entza[kt]"
+    r"|(?:(?:behar|premia)\w*\W+berezi|desgaitasun|ezintasun)\w*(?:\W+\w+){0,2}?"
+    r"\W+(?:ikasle|paziente|gaixo|erabiltzaile|adingabe|pertsona)(?:\W+bat(?!zu)|a(?:ren\w*|ri)?\b)",
+    re.IGNORECASE,
+)
+
+#: Alguien por su nombre: con tratamiento («D. Li Bo», «Sra. Inventada»), o un nombre de pila
+#: y el apellido, en el orden que sea («ana mª inventada», «INVENTADA, ANA»). También cae el de
+#: un colegio o un pabellón: en la muestra de ``placsp_menores``, cuatro títulos de 530.
+_TRATAMIENTO = re.compile(
+    r"(?<![^\W_])(?:D\.(?:a\.?)?\s*|(?:Da|D[nN][aA]|[dD][oO][nN][aA]?|S[rR](?:[aA]|ta|TA)?)(?:\.\s*|\s+))"
+    r"(?=[A-Z][A-Za-z]{2}|[A-Z][a-z]\s)"
+)
+_CON_APELLIDO = re.compile(
+    rf"\b(?:{_PILA})\W+(?:(?:[a-z]{{1,2}}|del|las|los)\W+)*[a-z]{{3}}|,\W*(?:{_PILA})\b",
+    re.IGNORECASE,
+)
+
+
+def _tapar_nif(encontrado: re.Match[str]) -> str:
+    """Un DNI, si su letra cuadra; los que empiezan por letra (X, Y, Z, K, L, M), siempre."""
+    valor = re.sub(r"[\W_]", "", encontrado["nif"]).upper()
+    de_persona = valor[0].isalpha() or clasificar_nif(valor.zfill(9)) == "dni"
+    return "[NIF]" if de_persona else encontrado.group()
+
+
+def titulo_publicable(titulo: str) -> str:
+    """El título de un contrato menor que gana una sociedad, sin lo que señala a una persona.
+
+    :data:`TITULO_SIN_PUBLICAR` si se reconoce que apunta a alguien a un curso, que compra
+    algo para una persona concreta o dice qué necesita, o que la nombra. Si no, el suyo sin
+    los NIF de persona.
+    """
+    plegado = sin_tildes(titulo)
+    de_alguien = any(m["de_alguien"] for m in _INSCRIPCION.finditer(plegado))
+    senales = (_NECESIDAD, _TRATAMIENTO, _CON_APELLIDO)
+    if de_alguien or any(senal.search(plegado) for senal in senales):
+        return TITULO_SIN_PUBLICAR
+    return _NIF_EN_TEXTO.sub(_tapar_nif, titulo)
+
+
 #: Con menos cifras a la vista, un NIF enmascarado no dice nada.
 _MIN_CIFRAS_VISIBLES = 3
 _MIN_VISIBLES = 4

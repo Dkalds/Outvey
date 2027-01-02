@@ -103,3 +103,15 @@ expediente de la clave y agregadas no lo trae), el `<id>` Atom, DIR3 o NIF como
 órgano (no son 1:1), el nombre del órgano (los renombres partirían la fila),
 la re-key perezosa (dos formatos para siempre y las pisadas sin recuperar), la
 clave sustituta entera y el prefijo por carril.
+
+## Addendum 2027-01-02 — los contratos menores no llevan el expediente
+
+La clave de `placsp_menores` pasa a ser `placsp_menores:<número>`, el del `<id>` Atom de
+la entrada, y sale de la regla general. Motivo: el expediente de un menor puede llevar el
+NIF de quien lo cobra («CM/2026/12345678Z»), y la clave de la fila no se puede tapar.
+
+Lo que se pierde al sacar el expediente de la clave no se usa aquí: un menor no se
+empareja con ninguna otra fuente. El número sirve de identidad porque es uno por contrato
+y no cambia al republicarlo (medición en el docstring de
+`scraper/connectors/placsp_menores.py`). No había filas escritas, así que no hay re-key.
+Las demás fuentes de la familia siguen acotadas por el órgano.

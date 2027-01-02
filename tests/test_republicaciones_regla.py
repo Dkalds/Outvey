@@ -23,7 +23,11 @@ from db.repositories.aggregates import (
     where_de_organo,
 )
 from db.repositories.licitaciones import LicitacionRepository
-from db.sql_fragments import exclude_duplicados_presentacion_sql, exclude_duplicados_sql
+from db.sql_fragments import (
+    exclude_duplicados_presentacion_sql,
+    exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
+)
 
 _REPOSITORIOS = Path(__file__).resolve().parent.parent / "db" / "repositories"
 
@@ -80,14 +84,16 @@ def test_la_presentacion_esconde_tambien_pending() -> None:
 @pytest.mark.parametrize(
     ("opciones", "esperado"),
     [
-        ({}, "1 = 1"),
+        ({}, excluir_contratos_menores_sql("id_externo")),
         (
             {"presentacion": True},
-            "1 = 1 AND " + exclude_duplicados_presentacion_sql("id_externo"),
+            f"{excluir_contratos_menores_sql('id_externo')} "
+            f"AND {exclude_duplicados_presentacion_sql('id_externo')}",
         ),
         (
             {"alias": "l", "presentacion": True},
-            "1 = 1 AND " + exclude_duplicados_presentacion_sql("l.id_externo"),
+            f"{excluir_contratos_menores_sql('l.id_externo')} "
+            f"AND {exclude_duplicados_presentacion_sql('l.id_externo')}",
         ),
     ],
     ids=["metrica", "presentacion", "presentacion_con_alias"],

@@ -25,7 +25,7 @@ from typing import Any
 
 from db.database import connect_read
 from db.repositories.base import rows_to_dicts
-from db.sql_fragments import universo_producto_sql
+from db.sql_fragments import excluir_contratos_menores_sql, universo_producto_sql
 
 #: Estado con el que PLACSP marca los avisos que agrega de otras plataformas.
 ESTADO_AGREGADO = "AGR"
@@ -64,7 +64,7 @@ def _sql_ccaa(desde: date) -> tuple[str, tuple[Any, ...]]:
         f"       COUNT(*) FILTER (WHERE {universo}) AS universo_ti, "
         f"       COUNT(*) FILTER (WHERE ({universo}) AND l.estado = %s) AS universo_ti_agregados "
         "FROM licitaciones l "
-        "WHERE l.fecha_pub_d >= %s "
+        f"WHERE l.fecha_pub_d >= %s AND {excluir_contratos_menores_sql('l.id_externo')} "
         "GROUP BY 1 ORDER BY 3 DESC, 1"
     )
     return sql, (ESTADO_AGREGADO, desde)

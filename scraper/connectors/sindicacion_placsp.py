@@ -13,9 +13,9 @@ por ``rel="next"`` (página de datos abiertos del Ministerio de Hacienda)—:
 
 Cada una tiene su variable de URL, que es también su interruptor: vacía, o con
 ``off``, declara ``disabled`` y no descarga nada, igual que PSCP sin
-``PSCP_DATASET_ID``. Agregadas y las consultas preliminares (1403,
-``scraper.connectors.placsp_consultas``) llevan la suya por defecto; menores
-sigue apagada. La URL documentada de cada una está en su módulo
+``PSCP_DATASET_ID``. Las dos y las consultas preliminares (1403,
+``scraper.connectors.placsp_consultas``) llevan la suya por defecto, así que se
+apagan con ``off``. La URL documentada de cada una está en su módulo
 (``URL_SINDICACION_*``) y se valida con ``--check`` sin escribir nada
 (docs/runbooks/fuentes-opcionales.md).
 """

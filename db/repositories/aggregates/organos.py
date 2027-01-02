@@ -16,6 +16,7 @@ from db.repositories.renovaciones import rango_vencimiento_sql
 from db.sql_fragments import (
     abierta_hoy_sql,
     clave_organo_sql,
+    contrato_menor_sql,
     dias_hasta_adjudicar_sql,
     escape_like,
     exclude_duplicados_sql,
@@ -70,6 +71,22 @@ class PlazoOrganoFila(TypedDict):
     licitacion_id: str
     titulo: str
     organo: str
+    importe: float | None
+    fecha: str
+
+
+class ContratoMenorFila(TypedDict):
+    """Lo que un contrato menor adjudicó a una empresa."""
+
+    licitacion_id: str
+    titulo: str
+    tecnologia: str | None
+    #: Las palabras del diccionario que casaron: los de PLACSP van sin ``tecnologia``.
+    raw_keywords: str | None
+    empresa_id: int | None
+    nombre: str
+    nif: str | None
+    lote_id: int | None
     importe: float | None
     fecha: str
 
@@ -344,3 +361,30 @@ class OrganosMixin:
         with connect_read() as c:
             filas = c.execute(sql, [list(organo_norms), meses])
             return typed_rows(PlazoOrganoFila, rows_to_dicts(filas))
+
+    def organos_menores(
+        self, organo_norms: Sequence[str], *, meses: int
+    ) -> list[ContratoMenorFila]:
+        """Sus contratos menores de los últimos ``meses``, del más nuevo al más viejo.
+
+        Una fila por adjudicación: el órgano con más tenía 2.089 en 24 meses (2027-01-02).
+        La fecha se corta en hoy porque hay adjudicaciones fechadas en el futuro.
+        """
+        fecha = "COALESCE(substr(a.fecha_adjudicacion, 1, 10), substr(l.fecha_publicacion, 1, 10))"
+        sql = (
+            "SELECT l.id_externo AS licitacion_id, l.titulo, l.tecnologia, l.raw_keywords, "
+            "       a.empresa_id, COALESCE(e.nombre_canonico, a.nombre) AS nombre, "
+            "       COALESCE(e.nif_canonico, a.nif) AS nif, a.lote_id, "
+            f"       a.importe_adjudicado AS importe, {fecha} AS fecha "
+            "FROM licitaciones l "
+            "JOIN adjudicaciones a ON a.licitacion_id = l.id_externo "
+            "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
+            f"WHERE {contrato_menor_sql()} AND {exclude_duplicados_sql()} "
+            f"  AND {organo_normalizado_sql('l')} = ANY(%s) "
+            f"  AND {fecha} BETWEEN to_char(CURRENT_DATE - (%s * INTERVAL '1 month'), 'YYYY-MM-DD') "
+            "    AND to_char(CURRENT_DATE, 'YYYY-MM-DD') "
+            "ORDER BY fecha DESC, l.id_externo, a.id"
+        )
+        with connect_read() as c:
+            filas = c.execute(sql, [list(organo_norms), meses])
+            return typed_rows(ContratoMenorFila, rows_to_dicts(filas))

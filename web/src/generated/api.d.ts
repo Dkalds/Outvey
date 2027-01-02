@@ -10893,6 +10893,26 @@ export interface components {
             /** Organo */
             organo: string;
         };
+        /**
+         * ContratosMenores
+         * @description Lo que el órgano adjudicó sin concurso, aparte: no suma en ``OrganoCifras``.
+         */
+        ContratosMenores: {
+            /** Contratos */
+            contratos: number;
+            /** Importe */
+            importe: number;
+            /** Meses */
+            meses: number;
+            /** Proveedores */
+            proveedores: components["schemas"]["ProveedorMenores"][];
+            /** Sin Nombre Contratos */
+            sin_nombre_contratos: number;
+            /** Sin Nombre Importe */
+            sin_nombre_importe: number;
+            /** Total Proveedores */
+            total_proveedores: number;
+        };
         /** ControlOferta */
         ControlOferta: {
             /** Adjuntos */
@@ -13788,6 +13808,7 @@ export interface components {
          */
         FichaOrgano: {
             cuenta: components["schemas"]["CuentaObjetivo"] | null;
+            menores: components["schemas"]["ContratosMenores"];
             /** Nombre */
             nombre: string;
             oportunidades: components["schemas"]["BloqueOportunidadesCuenta"];
@@ -20036,6 +20057,26 @@ export interface components {
              * @description Todas las que admite el ámbito de una organización, de más a menos contratos.
              */
             tecnologias: components["schemas"]["TecnologiaDeContratos"][];
+        };
+        /**
+         * ProveedorMenores
+         * @description Una empresa con contratos menores del órgano en la ventana.
+         */
+        ProveedorMenores: {
+            /** Contratos */
+            contratos: number;
+            /** Empresa Id */
+            empresa_id: number | null;
+            /** Importe */
+            importe: number;
+            /** Nombre */
+            nombre: string;
+            /** Tecnologias */
+            tecnologias: string[];
+            /** Ultima Fecha */
+            ultima_fecha: string;
+            /** Ultimo Titulo */
+            ultimo_titulo: string;
         };
         /**
          * ProvinciaDeFiltro

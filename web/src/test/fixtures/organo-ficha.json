@@ -68,6 +68,34 @@
       "fecha": "2027-01-07T14:00:00+01:00"
     }
   ],
+  "menores": {
+    "meses": 24,
+    "contratos": 6,
+    "importe": 41500.0,
+    "total_proveedores": 2,
+    "proveedores": [
+      {
+        "empresa_id": 4410,
+        "nombre": "Consultora Ejemplo SA",
+        "contratos": 3,
+        "importe": 29000.0,
+        "ultima_fecha": "2026-12-15",
+        "ultimo_titulo": "Soporte puntual del sistema SAP",
+        "tecnologias": ["SAP"]
+      },
+      {
+        "empresa_id": null,
+        "nombre": "Estudio Web Ejemplo SL",
+        "contratos": 1,
+        "importe": 9500.0,
+        "ultima_fecha": "2026-11-02",
+        "ultimo_titulo": "Actualización de la web corporativa",
+        "tecnologias": []
+      }
+    ],
+    "sin_nombre_contratos": 2,
+    "sin_nombre_importe": 3000.0
+  },
   "vencimientos": {
     "ambito": {
       "universo": "Contratos adjudicados de los órganos de la cuenta, en el mismo universo que las licitaciones. Un contrato con varios adjudicatarios cuenta una vez.",

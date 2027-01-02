@@ -2,7 +2,7 @@
 
 /**
  * La ficha de un órgano, se siga o no: sus cifras, lo que cierra y vence en doce meses,
- * lo que apunta el equipo y cómo contrata.
+ * sus contratos menores, lo que apunta el equipo y cómo contrata.
  *
  * `?organo=` lleva el nombre completo y `?cuenta=` el cliente que el equipo sigue. Es la
  * misma ficha: un órgano que ya es de un cliente la abre con todos los suyos.
@@ -25,6 +25,7 @@ import { cn, formatNumber } from "@/lib/utils";
 import { FECHAS_ESTIMADAS } from "../_lib/meses";
 import { Cifras } from "./_components/cifras";
 import { ComoContrata } from "./_components/como-contrata";
+import { ContratosMenores } from "./_components/contratos-menores";
 import { CuantoTardaEnPagar } from "./_components/cuanto-tarda-en-pagar";
 import { CABECERA, COLUMNAS, CuerpoEsqueleto } from "./_components/esqueleto";
 import { OrganosCliente } from "./_components/organos-cliente";
@@ -154,6 +155,7 @@ export default function FichaOrganoPage() {
           <div className={COLUMNAS}>
             <div className="min-w-0 space-y-4">
               <ProximosMeses ficha={ficha} />
+              <ContratosMenores menores={ficha.menores} />
             </div>
             <div className="min-w-0 space-y-4">
               <TuEquipo ficha={ficha} />

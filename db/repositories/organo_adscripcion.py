@@ -15,7 +15,11 @@ from dataclasses import dataclass, fields
 
 from db.database import connect, connect_read, now_utc_iso
 from db.repositories.cobertura import ESTADO_AGREGADO
-from db.sql_fragments import clave_adscripcion_sql, es_placsp_sql
+from db.sql_fragments import (
+    clave_adscripcion_sql,
+    es_placsp_sql,
+    excluir_contratos_menores_sql,
+)
 from shared.dates import instante_utc
 
 
@@ -155,13 +159,16 @@ def cruzar_por_nombre() -> int:
 def claves_pendientes() -> set[str]:
     """Organismos del corpus sin fila que algún anuncio puede dar.
 
-    No cuentan los de contratos menores ni los que la fuente solo nombra.
+    No cuentan los que la fuente solo nombra ni los que solo publican contratos menores, en
+    la PSCP (``AGR``) o en PLACSP: no están en los ZIP mensuales, y el reproceso los leería
+    todos buscándolos.
     """
     clave = clave_adscripcion_sql("l")
     with connect_read() as c:
         filas = c.execute(
             f"SELECT DISTINCT {clave} FROM licitaciones l "
             f"WHERE COALESCE(l.estado, '') <> %s AND {clave} IS NOT NULL "
+            f"AND {excluir_contratos_menores_sql('l.id_externo')} "
             "AND (l.organo_ref_fuente IS NOT NULL OR l.fuente = 'pscp') "
             f"AND NOT EXISTS (SELECT 1 FROM organo_adscripcion a WHERE a.clave = {clave})",
             (ESTADO_AGREGADO,),
@@ -208,6 +215,7 @@ def cobertura() -> list[Cobertura]:
             "count(a.ministerio), count(a.sector) FROM licitaciones l "
             f"LEFT JOIN organo_adscripcion a ON a.clave = {clave_adscripcion_sql('l')} "
             f"WHERE COALESCE(l.estado, '') <> %s AND {clave_adscripcion_sql('l')} IS NOT NULL "
+            f"AND {excluir_contratos_menores_sql('l.id_externo')} "
             "GROUP BY 1 ORDER BY 1",
             (ESTADO_AGREGADO,),
         ).fetchall()

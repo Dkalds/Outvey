@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Any, get_type_hints
 from unittest.mock import Mock
 
 import pytest
 
 from db.consulta_libre import ResultadoConsulta
+from mcp_server.catalogo import CATALOGO
+from mcp_server.prompts import cuota_mercado_empresa
+from mcp_server.servidor import _INSTRUCCIONES
 from mcp_server.tools import ErrorHerramienta
 from mcp_server.tools import esquema as mod
+from mcp_server.tools.consulta import consultar_sql
 from mcp_server.tools.esquema import describir_tabla, glosario
+from tests.glosario import ejemplos_sql_del_glosario
 
 
 @pytest.mark.parametrize(
@@ -48,10 +54,31 @@ def test_el_error_lista_las_tablas_validas_y_no_repite_basura() -> None:
         "pursuit",
         "tecnologia",
         "text",
+        # Están en la vista de contar y no son licitaciones: tiene que decir cómo apartarlas.
+        "fuente <> 'placsp_menores'",
     ],
 )
 def test_glosario_cubre(fragmento: str) -> None:
     assert fragmento in glosario()
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        *(
+            sql
+            for sql in ejemplos_sql_del_glosario()
+            # Con una tecnología o un plazo vivo ya no salen: un contrato menor no los lleva.
+            if "licitaciones_unicas" in sql and not re.search("tecnologia|fecha_limite", sql)
+        ),
+        cuota_mercado_empresa("ACME"),
+        _INSTRUCCIONES,
+        CATALOGO["licitaciones_unicas"].descripcion,
+        get_type_hints(consultar_sql, include_extras=True)["sql"].__metadata__[0].description,
+    ],
+)
+def test_lo_que_cuenta_licitaciones_aparta_los_contratos_menores(texto: str) -> None:
+    assert re.search(r"fuente (<> 'placsp_menores'|NOT IN \('ted', 'placsp_menores'\))", texto)
 
 
 def test_glosario_es_compacto_y_se_lee_una_sola_vez() -> None:

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from db.database import connect, connect_read
 from db.repositories.base import ColaDeCorreo, rows_to_dicts, typed_rows
-from db.sql_fragments import admite_empresas_sql
+from db.sql_fragments import admite_empresas_sql, excluir_contratos_menores_sql
 from observability.logging import get_logger
 
 if TYPE_CHECKING:
@@ -180,6 +180,7 @@ class WatchlistRepository:
                 cur = c.execute(
                     "SELECT " + _WATCHLIST_LIC_COLS + " FROM licitaciones "
                     "WHERE fecha_publicacion >= %s AND (" + placeholders + ") "
+                    f"AND {excluir_contratos_menores_sql('id_externo')} "
                     "ORDER BY fecha_publicacion DESC",
                     params,
                 )

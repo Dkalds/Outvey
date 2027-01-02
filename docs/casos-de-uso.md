@@ -320,6 +320,9 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   meses, quién le gana y cuándo publica. También la cobertura de solvencia, las
   modificaciones vinculadas y, con cinco pesos conocidos, el peso mediano del
   precio. Una fecha de fin no anuncia una renovación.
+- En la ficha ve también, aparte de las adjudicaciones, quién le hace contratos menores de
+  tecnología: quién está dentro antes de que salga el concurso. De una persona física solo
+  se dice que lo es.
 - Al dejar de seguirlo puede deshacerlo, y vuelve con su nota, sus órganos y sus
   etiquetas.
 

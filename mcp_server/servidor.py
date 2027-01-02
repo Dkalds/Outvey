@@ -170,8 +170,8 @@ INTERVALO_PURGA_S: float = 3600
 _ORIGENES_CLIENTES = ("https://claude.ai", "https://claude.com", "https://chatgpt.com")
 
 _INSTRUCCIONES = """\
-Servidor de solo lectura sobre la base de datos de licitaciones públicas de Outvey.
-Llama primero a describir_esquema: trae las tablas y el glosario de negocio (qué base lleva cada importe, los valores de estado); sin él el SQL suele mezclar importes. Para contar o sumar contratos, FROM licitaciones_unicas: licitaciones sin duplicados.
+Servidor de solo lectura sobre las licitaciones públicas de Outvey.
+Llama primero a describir_esquema: trae las tablas y el glosario de negocio (qué base lleva cada importe, los valores de estado); sin él el SQL suele mezclar importes. Para contar o sumar, FROM licitaciones_unicas WHERE fuente <> 'placsp_menores': sin duplicados ni contratos menores.
 Luego describir_tabla para las columnas, y consultar_sql para agregar, contar y cruzar el mercado (SELECT de PostgreSQL, 500 filas como máximo).
 Datos de clientes, usuarios y auditoría: consultar_sql_clientes, solo si la persona pregunta por ellos.
 Un expediente: buscar_licitaciones y ficha_licitacion; buscar_en_pliegos para el texto de los pliegos; similares para el contrato anterior.

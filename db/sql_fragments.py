@@ -145,17 +145,21 @@ UNIVERSO_NEGATIVOS_SEMBRADOS = "sap_training_negatives"
 UNIVERSO_AVISO_MODIFICACION = "ted_contract_modification"
 UNIVERSO_FICHA_RETIRADA = "pscp_ficha_retirada"
 UNIVERSO_OTRO_SECTOR = "cpv_otro_sector"
-#: Ningún paso que etiqueta tecnología las puntúa: una etiqueta las devolvería al
+#: Contratos menores de PLACSP (``scraper.connectors.placsp_menores``): ya adjudicados,
+#: nunca una oportunidad.
+UNIVERSO_CONTRATOS_MENORES = "placsp_contratos_menores_observed"
+#: Ningún paso que etiqueta tecnología las puntúa: una etiqueta las metería en el
 #: radar por :func:`universo_tecnologico_sql`.
-UNIVERSOS_RETIRADOS: tuple[str, ...] = (
+UNIVERSOS_SIN_ETIQUETA: tuple[str, ...] = (
     UNIVERSO_AVISO_MODIFICACION,
     UNIVERSO_FICHA_RETIRADA,
     UNIVERSO_OTRO_SECTOR,
+    UNIVERSO_CONTRATOS_MENORES,
 )
 #: ``l`` no está entre ellas, para quien no filtra por :func:`universo_producto_sql`.
 NO_RETIRADA_SQL = (
     "(l.analysis_universe IS NULL OR l.analysis_universe NOT IN ("
-    + ", ".join(f"'{u}'" for u in UNIVERSOS_RETIRADOS)
+    + ", ".join(f"'{u}'" for u in UNIVERSOS_SIN_ETIQUETA)
     + "))"
 )
 
@@ -816,13 +820,18 @@ def es_ute_sql(alias: str = "e") -> str:
 def excluir_contratos_menores_sql(col: str = "a.licitacion_id") -> str:
     """Cláusula SQL que deja fuera los contratos menores (fuente ``placsp_menores``).
 
-    Para la analítica de competidores: un contrato menor (mediana de 4.950 € en
-    la muestra del 2026-10-24) no compite con una licitación abierta, y mezclado
-    en la cuota de mercado o el HHI infla el recuento de adjudicaciones de quien
-    acumula menores. El prefijo del ``id_externo`` es la fuente
-    (``placsp_menores:<órgano>:<expediente>``, ver
-    ``scraper/connectors/placsp_menores.py``), así que no hace falta el JOIN con
-    ``licitaciones``. El ``IS NULL``: con una columna NULL (lado derecho de un
+    La lleva toda consulta que liste, cuente o mida licitaciones sin acotar por
+    universo (``universo_*_sql`` y :func:`technology_observed_sql` ya los apartan): un
+    contrato menor llega adjudicado, sin plazo y sin concurrencia, y no es ni una
+    oportunidad ni un antecedente de otra. ``tests/test_contratos_menores_fuera.py``
+    prueba las consultas de una lista escrita a mano: una nueva que no la lleve no lo
+    rompe, así que se añade también allí.
+    Solo los enseñan la ficha del órgano (:func:`contrato_menor_sql`) y la suya propia.
+
+    El prefijo del ``id_externo`` es la fuente (``placsp_menores:<número de la entrada>``,
+    ver ``scraper/connectors/placsp_menores.py``), así que no hace falta el JOIN con
+    ``licitaciones`` ni leer ``analysis_universe``, que no está en ``idx_lic_analitica``.
+    El ``IS NULL``: con una columna NULL (lado derecho de un
     LEFT JOIN) la fila se conserva en vez de caerse en silencio (no se usa
     ``IS DISTINCT FROM 'x'``, que el test de tablas citadas lee como tabla).
     Sin placeholders: no desalinea los ``%s`` de quien la siembra.
@@ -932,6 +941,23 @@ def universo_competencia_sql() -> str:
     return (
         f"({universo_organos_sql('l')} AND {excluir_contratos_menores_sql('a.licitacion_id')} "
         f"AND (a.licitacion_id IS NULL OR {sin_techos_de_marco_sql('l')}))"
+    )
+
+
+def contrato_menor_sql() -> str:
+    """Un contrato menor de tecnología: los de PLACSP y los de las listas de la PSCP.
+
+    Lo contrario de :func:`universo_competencia_sql`: ninguna fila cumple los dos. En las
+    listas (``AGR``), el procedimiento ``6`` es contrato menor; sin leer está en 61.985 de
+    sus 69.721 adjudicaciones (2027-01-02), y en esas vale el importe: 50.000 € es el tope
+    de un menor, el de los centros de investigación (disposición adicional 54.ª LCSP).
+    Alias fijos: ``a`` y ``l``.
+    """
+    return (
+        f"(l.analysis_universe = '{UNIVERSO_CONTRATOS_MENORES}' "
+        f"OR (l.estado = 'AGR' AND {universo_producto_sql('l')} "
+        "AND (l.procedimiento = '6' "
+        "OR (l.procedimiento IS NULL AND a.importe_adjudicado <= 50000))))"
     )
 
 

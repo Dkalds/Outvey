@@ -322,19 +322,19 @@ REGISTERED_SOURCES: tuple[RegisteredSource, ...] = (
         modulo="scraper.connectors.placsp_menores",
         max_lag_hours=_LAG_SEMANAL,
         motivo=(
-            "Apagada por defecto (PLACSP_MENORES_ATOM_URL vacía): sin variable escribe "
-            "'disabled' y no alerta. Es inteligencia competitiva sobre contratos ya "
+            "Encendida desde el 2027-01-02 (PLACSP_MENORES_ATOM_URL con la URL de la "
+            "sindicación 1143 por defecto; 'off' la apaga y escribe 'disabled' sin "
+            "alertar). Es inteligencia competitiva sobre contratos ya "
             "adjudicados, no una ventana de licitación: una semana sin completar no "
             "hace perder ninguna oportunidad, y el feed conserva lo publicado. El "
             "dato, con el mismo umbral, porque los órganos publican sus menores por "
             "tandas."
         ),
         alcance=(
-            "Conector escrito y apagado: no ingiere nada hasta que se active, y los "
-            "contratos menores siguen fuera del alcance declarado. Cuando lo esté, "
-            "aportará las adjudicaciones de contratos menores de tecnología de los "
-            "perfiles alojados en PLACSP —quién gana qué y a quién—. Nunca como "
-            "licitaciones abiertas: no tienen convocatoria a la que presentarse."
+            "Los contratos menores de tecnología de los perfiles alojados en PLACSP, "
+            "en la ficha de cada órgano: qué empresas trabajan ya con él. Nunca como "
+            "licitaciones abiertas: no tienen convocatoria a la que presentarse. De un "
+            "adjudicatario persona física no se guardan ni el nombre ni el NIF."
         ),
         estado="opcional",
         max_antiguedad_dato_hours=_LAG_SEMANAL,
@@ -413,13 +413,14 @@ _FECHA_D16 = "2026-09-06"
 #: Lo que queda fuera del alcance declarado (D16, 2026-09-06).
 FUERA_DE_ALCANCE: tuple[AmbitoExcluido, ...] = (
     AmbitoExcluido(
-        ambito="Contratos menores",
+        ambito="Contratos menores como oportunidad",
         motivo=(
             "Se adjudican sin concurrencia previa y se publican agregados "
             "después del hecho. No hay ventana de licitación que anticipar, "
-            "que es exactamente lo que el producto sirve. Hay un conector "
-            "escrito para la sindicación de PLACSP (placsp_menores), apagado: "
-            "no ingiere nada mientras esta exclusión siga vigente."
+            "así que no salen en el Radar ni en las alertas. Los de tecnología "
+            "que publican PLACSP (placsp_menores, desde el 2027-01-02) y la "
+            "plataforma catalana se ven aparte, en la ficha de cada órgano, "
+            "como pista de quién trabaja ya con él."
         ),
         decision="D16",
         desde=_FECHA_D16,

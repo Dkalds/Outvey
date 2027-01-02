@@ -12,6 +12,7 @@ from db.repositories.aggregates import (
     LicitacionesFilters,
     build_licitaciones_where,
 )
+from db.sql_fragments import excluir_contratos_menores_sql
 from services.analytics.scoring import _ambito_como_filtros
 from tests.escenarios import sembrar_licitacion
 
@@ -98,7 +99,7 @@ def test_tipos_organo_con_alias_califica_la_tabla_exterior() -> None:
 
 def test_filtros_vacios_no_anaden_clausulas() -> None:
     vacios = LicitacionesFilters(cpv_prefijos=" , ", procedimientos_excluidos="", tipos_organo=None)
-    assert build_licitaciones_where(vacios) == ("1 = 1", [])
+    assert build_licitaciones_where(vacios) == (excluir_contratos_menores_sql("id_externo"), [])
 
 
 def test_scoring_candidates_aplica_el_ambito(tmp_db: Any) -> None:

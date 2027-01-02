@@ -105,6 +105,9 @@ def test_pendientes_son_las_claves_del_corpus_sin_fila(bd: ModuleType) -> None:
     _licitacion(bd, "pscp:1", fuente="pscp", organo_contratacion="Ajuntament de Reus")
     _licitacion(bd, "ted:1", fuente="ted", organo_contratacion="Ajuntament de Reus")
     _licitacion(bd, "placsp:3", organo_ref_fuente="C", estado="AGR")
+    # Quien solo publica menores no está en los ZIP: pendiente, se leerían todos cada vez.
+    _licitacion(bd, "placsp_menores:1", fuente="placsp_menores", organo_ref_fuente="D")
+    _licitacion(bd, "placsp_menores:2", fuente="placsp_menores", organo_ref_fuente="B")
     assert repo.claves_pendientes() == {"B", "pscp:Ajuntament de Reus"}
 
 
@@ -277,6 +280,7 @@ def test_cobertura_cuenta_contratos_por_fuente(bd: ModuleType) -> None:
     _licitacion(bd, "placsp:1", organo_ref_fuente="A")
     _licitacion(bd, "placsp:2", fuente="bulk_202601", organo_ref_fuente="B")
     _licitacion(bd, "placsp:3", organo_ref_fuente="C", estado="AGR")
+    _licitacion(bd, "placsp_menores:1", fuente="placsp_menores", organo_ref_fuente="D")
     _licitacion(bd, "pscp:1", fuente="pscp", organo_contratacion="Ajuntament de Reus")
     assert repo.cobertura() == [
         repo.Cobertura("placsp", 2, 1, 1, 1),

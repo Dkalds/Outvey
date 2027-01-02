@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 import psycopg
 
 from db.repositories.base import ambito_busqueda_sql, pg_vector_literal, rows_to_dicts
+from db.sql_fragments import excluir_contratos_menores_sql
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -183,7 +184,15 @@ def hybrid_search_docs(
         procedimiento=procedimiento,
         organo=organo,
     )
-    fts_where = " AND ".join(["l.search_vector @@ websearch_to_tsquery('spanish', %s)", *ambito])
+    # Los contratos menores solo hay que quitarlos de esta lista: no tienen pliego,
+    # así que la vectorial no los trae.
+    fts_where = " AND ".join(
+        [
+            "l.search_vector @@ websearch_to_tsquery('spanish', %s)",
+            excluir_contratos_menores_sql("l.id_externo"),
+            *ambito,
+        ]
+    )
     # El mismo ámbito en la lista vectorial. Sin él, `vec_ranked` traía los
     # fragmentos más cercanos de cualquier licitación, y la fusión los
     # devolvía con sus `chunks`: una respuesta filtrada por SAP citaba el
