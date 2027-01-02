@@ -2,9 +2,12 @@
 import type { Plazo } from "@/lib/plazo-licitaciones";
 import {
   AL,
+  corteDe,
   DE_ANIO,
   DE_CUANDO,
+  DE_HOY,
   DE_MES,
+  deHoy,
   DEL,
   DIA,
   DIA_SEMANA,
@@ -18,17 +21,19 @@ import {
   periodos,
   primerDiaDeMes,
   SIN_LEER,
+  sinDiaDeMas,
   UNIDAD,
 } from "./calendario";
 import { diaDeNumero, type Tramo } from "./filtros";
-import { LIMITE_DE, limiteDe, NUMERO, numero } from "./frase-cifras";
-import { NEGADO, NIEGA, noDetras, type Trozo } from "./frase-negacion";
+import { LIMITE_DE, NUMERO, numero } from "./frase-cifras";
+import { NEGADO, NIEGA, noDetras, todosLos, type Trozo } from "./frase-negacion";
 import {
   A_ALGUIEN,
+  DESDE_HASTA,
   DICHO,
   fechaDe,
   laFecha,
-  LO_NUEVO,
+  LAS_NUEVAS,
   PASADO,
   SU_FECHA,
   SUELTA,
@@ -73,6 +78,8 @@ export function leerFechas(
 
   /** Acota una fecha, o devuelve `false` si con lo que ya se ha dicho no cabe en un solo tramo. */
   const poner = (fecha: Fecha, desde: number | null, hasta: number | null): boolean => {
+    // El 31 de febrero.
+    if (Number.isNaN(desde) || Number.isNaN(hasta)) return false;
     let nuevo: Tramo = [desde, hasta];
     if (niega) {
       // «En 15 días» cuenta desde hoy aunque no se diga, y lo que ya pasó, hasta hoy.
@@ -104,7 +111,7 @@ export function leerFechas(
   };
   /** Lee todos los trozos que casen: «publicadas en noviembre que cierran en enero». Con `null`, no hablaba de una fecha. */
   const comer = (patron: string, leer: (...grupos: string[]) => boolean | null) => {
-    const trozo = new RegExp(`(?<![a-z\\d])${NEGADO}(?:${patron})(?![a-z\\d])`, "g");
+    const trozo = todosLos(`(?<![a-z\\d])${NEGADO}(?:${patron})(?![a-z\\d])`);
     for (let visto = trozo.exec(resto); visto; visto = trozo.exec(resto)) {
       const [todo, no, ...grupos] = visto;
       const fin = visto.index + todo.length;
@@ -121,7 +128,7 @@ export function leerFechas(
   };
   /** Los verbos sin fecha: dónde están y si se niegan. Uno negado no la da, salvo que diga a quién no. */
   const sueltos = () =>
-    [...resto.matchAll(new RegExp(`(?<![a-z])(?:${PASADO})(?![a-z])`, "g"))].flatMap(({ 0: verbo, index }) => {
+    [...resto.matchAll(todosLos(`(?<![a-z])(?:${PASADO}|${LAS_NUEVAS})(?![a-z])`))].flatMap(({ 0: verbo, index }) => {
       const detras = resto.slice(index + verbo.length);
       const negado = NIEGA.test(resto.slice(0, index));
       const sobra = negado && !(fechaDe(verbo) === "adjudicacion" && A_ALGUIEN.test(detras));
@@ -184,14 +191,7 @@ export function leerFechas(
       // «Publicadas antes de un mes» no dice si hace más o menos.
       if (cuando === "antes de " && miraAtras(fecha)) return false;
       const dia = hoy + diasDe(numero(n) + (yMedio ? 0.5 : 0), unidad);
-      // Por dónde se corta y si se queda lo de después; un «no» se queda con el otro lado.
-      let [corte, despues] = [dia + 1, false];
-      if (limite) {
-        const { suelo, salta } = limiteDe(limite);
-        [corte, despues] = [suelo === salta ? dia + 1 : dia, suelo];
-      } else if (cuando === "antes de ") corte = dia;
-      else if (o === " o mas") [corte, despues] = [dia, true];
-      if (no) despues = !despues;
+      const [corte, despues] = corteDe(dia, { limite, cuando, no, o });
       if (miraAtras(fecha)) {
         // «En 30 días» de lo que ya cerró son los últimos 30.
         const espejo = 2 * hoy - corte;
@@ -200,9 +200,7 @@ export function leerFechas(
       return despues ? poner(fecha, corte, null) : poner(fecha, desdeEl(fecha, hoy), corte - 1);
     },
   );
-  // «El viernes 15 de enero»: manda la fecha.
-  const sobra = new RegExp(`(?<![a-z\\d])${DIA_SEMANA},?(?= ${DIA}${DE_MES}(?![a-z\\d]))`, "g");
-  resto = resto.replace(sobra, (todo) => " ".repeat(todo.length));
+  resto = sinDiaDeMas(resto);
   /** El de su año, si se dice; si no, el primero desde `primero`. */
   const elDia = (d: string, mes: string, suAnio: string | undefined, primero: number) =>
     diaDelMes(d, mes, suAnio ? primerDiaDeMes(elAnio(suAnio)) : primero);
@@ -229,9 +227,7 @@ export function leerFechas(
     });
   };
   // Lo que se niega «desde» un día «hasta» otro son dos tramos: no cabe entero.
-  const FIN = `(?:el |la )?(?:${DIA}${DE_MES}${DE_ANIO}|[a-z]+(?: que viene)?)`;
-  const deHasta = `(?<![a-z\\d])${NEGADO}${VERBO}(?:desde|a partir|est[ea]) (?:[a-z\\d]+ ){1,6}?hasta ${FIN}(?![a-z\\d])`;
-  for (const { 0: todo, 1: no, index } of resto.matchAll(new RegExp(deHasta, "g"))) {
+  for (const { 0: todo, 1: no, index } of resto.matchAll(todosLos(DESDE_HASTA))) {
     if (no) resto = apartar(index, todo);
   }
   const entreDias = (de: string, al: string) =>
@@ -251,6 +247,14 @@ export function leerFechas(
     enlazada = { fecha, cerro: yaFue };
     return poner(fecha, dia, null);
   });
+  // «Entre el 15/12 y hoy», «entre hoy y el 20».
+  const UN_DIA = `${DIA}${DE_MES}${DE_ANIO}`;
+  comer(`${VERBO}(?:entre${EL}|${DEL}) +${UN_DIA} (?:y|a|hasta) ${DE_HOY}`, (verbo, d, nombre, cual, al) =>
+    poner(fechaDicha(verbo), elDia(d, nombre, cual, hoy + deHoy(al) - 364), hoy + deHoy(al)),
+  );
+  comer(`${VERBO}entre ${DE_HOY} y${EL} +${UN_DIA}`, (verbo, de, d, nombre, cual) =>
+    poner(fechaDicha(verbo), hoy + deHoy(de), elDia(d, nombre, cual, hoy + deHoy(de))),
+  );
   const LIMITE = "(?:(desde|a partir del?|despues del?|hasta|como tarde|antes del?) |en |del? )?(?:el |la )?";
   for (const [cuando, desde, hasta] of periodos(hoy)) {
     comer(`${VERBO}${LIMITE}${cuando}`, (verbo, limite) => {
@@ -281,18 +285,15 @@ export function leerFechas(
   conDia(`antes ${DEL}`, (fecha, dia) => poner(fecha, null, dia - 1), 1);
   conDia(`(?:hasta|como tarde)${EL}`, (fecha, dia) => poner(fecha, null, dia));
   for (const patron of ["(?:el|este)", SUELTA]) conDia(patron, (fecha, dia) => poner(fecha, dia, dia));
-  comer(`${VERBO}en ${MES}${DE_ANIO}`, (verbo, nombre, cual) => {
-    const fecha = fechaDicha(verbo);
+  comer(`(?:${VERBO}en|${DICHO} de) ${MES}${DE_ANIO}`, (conEn, conDe, nombre, cual) => {
+    const fecha = fechaDicha(conEn ?? conDe);
     const m = numeroMes(nombre);
     const suAnio = miraAtras(fecha) ? anio - Number(m >= mesActual) : anio + Number(m < mesActual - 1);
     const enAnio = cual ? elAnio(cual) : suAnio;
     return poner(fecha, primerDiaDeMes(enAnio, m), primerDiaDeMes(enAnio, m + 1) - 1);
   });
-  // «Lo nuevo de SAP», sin decir de cuándo: los mismos días que el atajo. «Las nuevas tecnologías» son otra cosa.
-  comer(
-    `${LO_NUEVO}|(?:(?:las|licitaciones) |(?<=^ ))nuevas(?= de | *$)`,
-    () => !niega && poner("publicacion", hoy - 7, null),
-  );
+  // «Lo nuevo de SAP», sin decir de cuándo: los mismos días que el atajo.
+  comer(LAS_NUEVAS, () => !niega && (tramos.publicacion != null || poner("publicacion", hoy - 7, null)));
   comer(`${VERBO}(?:${SIN_LEER})`, () => false);
   return { resto, tramos, noCaben, conFecha: (donde) => resto[donde] !== texto[donde] };
 }

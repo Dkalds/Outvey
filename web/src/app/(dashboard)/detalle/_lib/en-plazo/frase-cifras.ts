@@ -42,7 +42,10 @@ const EN_LETRA: Readonly<Record<string, number>> = {
 
 /** Patrones para una expresión regular. */
 export const LETRAS = Object.keys(EN_LETRA).join("|");
-export const NUMERO = `((?<![\\d.,])\\d{1,3}(?:[.,]\\d{1,2})?|${LETRAS})`;
+/** «Cuarenta y ocho» es una sola cifra, y no de 40 a 8. */
+const CON_Y =
+  "(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa) y (?:un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)(?![a-z])";
+export const NUMERO = `((?<![\\d.,])\\d{1,3}(?:[.,]\\d{1,2})?|${CON_Y}|(?!${CON_Y})(?:${LETRAS}))`;
 /** «Mayores de 65 años» no: son personas. Los que dejan fuera su propia cifra van en `limiteDe`. */
 export const SUELO =
   "mas del?|desde|minim[oa](?: de)?|(?:al|por lo) menos|a partir del?|por encima del?|superior(?:es)? al?|mayor (?:del?|que)|" +

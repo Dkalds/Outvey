@@ -22,8 +22,12 @@ import {
 import { COLA, NUMERO, numero, SUELO, TOPE, tramoDe } from "./frase-cifras";
 import type { Termino } from "./terminos";
 
-/** Lee lo que case y lo tapa; con `false`, no era eso. */
-export type Comer = (patron: string, leer: (niega: boolean, ...grupos: string[]) => boolean | void) => void;
+/** Lee lo que case y lo tapa; con `false`, no era eso. `suelto`, si no vale colgando de otra cosa: «gestión de fondos europeos». */
+export type Comer = (
+  patron: string,
+  leer: (niega: boolean, ...grupos: string[]) => boolean | void,
+  suelto?: boolean,
+) => void;
 
 const LIMITES = [`(${SUELO}) ?`, `(${TOPE}) ?`, "()"];
 /** «De 2 a 5», «entre 2 y 5», «2-5». */
@@ -70,7 +74,9 @@ const PCT = `(?:un |el )?${NUMERO} ?(?:%|por ciento)`;
 const PRECIO =
   "(?:con )?(?:que )?(?:un |el )?(?:(?:peso|ponderacion) (?:del? )?(?:el )?precio|precio (?:pes[ae]|cuent[ae]|puntu[ae]|valga))";
 const ALTO = "(?:con )?(?:un )?(?:(?:buen|alto) score|score (?:muy )?(?:alto|bueno))";
-const DE_LA_UE = "europeos|ue|feder|next ?generation(?: eu)?|de (?:la )?(?:ue|union europea)|del? (?:prtr|feder)";
+const FONDOS =
+  "(?:los )?(?:fondos (?:europeos|ue|feder|next ?generation(?: eu)?|de (?:la )?(?:ue|union europea)|del? (?:prtr|feder))|prtr)";
+const CODIGO = "\\d{2,8}(?:-\\d)?";
 
 /** Los filtros con las columnas que se nombran. `comer` tapa lo que se lee. */
 export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo, terminos: readonly Termino[] = []): Filtros {
@@ -119,7 +125,7 @@ export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo, termi
     acotar("precio", !niega && [numero(a), numero(b)]),
   );
   for (const conLimite of LIMITES) {
-    comer(`(?:con )?(?:un )?score (?:de )?${conLimite}(\\d{1,3})(?: puntos)?${COLA}`, (niega, limite, n, cola) =>
+    comer(`(?:con )?(?:un )?score(?: de)? ?${conLimite}(\\d{1,3})(?: puntos)?${COLA}`, (niega, limite, n, cola) =>
       // «Score 70» es de 70 para arriba: se busca lo que encaja.
       acotar("score", tramoDe(Math.min(100, Number(n)), { niega, limite, cola: limite ? cola : (cola ?? " o mas") })),
     );
@@ -129,16 +135,19 @@ export function leerColumnas(comer: Comer, filtros: Filtros, plazo: Plazo, termi
   }
   comer(`(?:las )?calientes?|${ALTO}`, (niega) => acotar("score", niega ? [null, 74] : [75, null]));
 
-  // «CPV 72» y «CPV 72000000» son toda la división, y «CPV 72267100-0», su grupo de tres cifras.
-  comer("(?:(?:con|del?|el|grupo|codigo) )*cpv (\\d{2,8})(?:-\\d)?", (niega, codigo) => {
-    const grupo = codigo.slice(0, /^\d\d0*$/.test(codigo) ? 2 : 3);
-    const suyos = terminos.filter(({ d, valor }) => d === "cpv" && valor.startsWith(grupo));
+  // «CPV 72» y «CPV 72000000» son toda la división, y «CPV 72267100-0», su grupo de tres cifras. También «CPV 48 o 72».
+  const cpv = `(?:(?:con|del?|el|grupo|codigo) )*cpv (${CODIGO}(?:(?:,| (?:[yeou¬]|ni)) ${CODIGO}${Y_YA})*)`;
+  comer(cpv, (niega, codigos) => {
+    const grupos = codigos.match(/\d{2,8}/g)!.map((codigo) => codigo.slice(0, /^\d\d0*$/.test(codigo) ? 2 : 3));
+    const suyos = terminos.filter(({ d, valor }) => d === "cpv" && grupos.some((grupo) => valor.startsWith(grupo)));
     for (const { valor } of suyos) leidos = conDicho(leidos, "cpv", valor, niega);
     return suyos.length > 0;
   });
-  comer(`(?:con |financiad[ao]s (?:con|por) )?(?:los )?(?:fondos (?:${DE_LA_UE})|prtr)`, (niega) => {
+  const conFondos = (niega: boolean) => {
     leidos = conDicho(leidos, "fondos", niega ? "no" : "si", false);
-  });
+  };
+  comer(`(?:con|financiad[ao]s (?:con|por)) ${FONDOS}`, conFondos);
+  comer(FONDOS, conFondos, true);
   comer(`sin certificaciones(?: de empresa)?${Y_YA}`, (niega) => {
     if (niega) return false;
     leidos = conDicho(leidos, "certificaciones", "ninguna", false);

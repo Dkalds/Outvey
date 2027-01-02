@@ -190,14 +190,22 @@ export function juntarTrozos(texto: string, trozos: readonly Trozo[]): string {
     .join(", ");
 }
 
+const yaCompilados = new Map<string, RegExp>();
+/** El patrón, compilado una vez: son más de cien y se lee a cada tecla. */
+export function todosLos(patron: string): RegExp {
+  const busca = yaCompilados.get(patron) ?? new RegExp(patron, "g");
+  yaCompilados.set(patron, busca);
+  busca.lastIndex = 0;
+  return busca;
+}
+
 /** Lee los trozos que casen y los tapa con espacios, salvo los que `leer` diga que no eran eso (`false`). */
 export function tapar(
   texto: string,
   patron: string,
   leer: (trozo: Trozo, ...grupos: string[]) => boolean | void,
 ): string {
-  const buscado = new RegExp(`${AL_PRINCIPIO}(?:${patron})(?![a-z\\d])`, "g");
-  return texto.replace(buscado, (todo: string, ...grupos) => {
+  return texto.replace(todosLos(`${AL_PRINCIPIO}(?:${patron})(?![a-z\\d])`), (todo: string, ...grupos) => {
     const inicio: number = grupos.at(-2);
     return leer([inicio, inicio + todo.length], ...grupos) === false ? todo : " ".repeat(todo.length);
   });

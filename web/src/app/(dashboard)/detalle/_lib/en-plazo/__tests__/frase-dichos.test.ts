@@ -24,14 +24,14 @@ const TERMINOS = [
   ...de("tramitacion", ["1", "Ordinaria"], ["2", "Urgente"]),
   ...de("ministerio", DEFENSA, JUSTICIA, PRESIDENCIA),
   ...de("sector", ["sanidad", "Sanidad"], ["educacion", "Educación"], ["defensa", "Defensa"]),
-  ...de("certificaciones", "ISO 27001", "ISO 9001", "ENS", "Otras", "ninguna"),
+  ...de("certificaciones", "ISO 27001", "ISO 9001", "ISO 20000", "ENS", "Otras", "ninguna"),
   ...de("cpv", ["721", "Consultoría"], ["726", "Apoyo"], ["480", "Paquetes de software"]),
   ...de("pliegos", "leidos", "publicados", "sin_publicar"),
   ...de("portal", ["ted", "TED"], ["galicia_rss", "Galicia"]),
   ...de("anterior", ["desierta", "Desierta"], ["anulada", "Anulada"]),
   ...de("pyme", "si", "no"),
   ...de("estado", ["ANUL", "Anulada"], ["RES", "Resuelta"]),
-  ...de("garantia", ["5", "5 %"]),
+  ...de("garantia", ["5", DIMENSION.garantia.rotulo!("5", { meta: undefined, gruposCpv: new Map() })]),
   ...de("adjudicatario", ["accenture", "Accenture SL"], ["indra", "Indra Sistemas SA"]),
 ];
 const lee = (frase: string, plazo: Plazo = "abiertas") => leerFrase(frase, TERMINOS, HOY, plazo);
@@ -64,6 +64,14 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["CPV 72", "cpv", ["721", "726"], []],
     ["cpv 72000000-5", "cpv", ["721", "726"], []],
     ["cpv 72600000-6", "cpv", ["726"], []],
+    ["cpv 72600000 y 48000000", "cpv", ["726", "480"], []],
+    ["sin CPV 48 o 72", "cpv", [], ["721", "726", "480"]],
+    ["ISO 20000", "certificaciones", ["ISO 20000"], []],
+    ["con ISO 27001 o ISO 20000", "certificaciones", ["ISO 27001", "ISO 20000"], []],
+    ["ISO 27001:2022", "certificaciones", ["ISO 27001"], []],
+    ["ISO/IEC 20000-1", "certificaciones", ["ISO 20000"], []],
+    ["pliegos no leídos", "pliegos", ["publicados"], []],
+    ["SAP fondos europeos", "fondos", ["si"], []],
     ["con pliegos", "pliegos", ["leidos", "publicados"], []],
     ["sin pliegos", "pliegos", [], ["leidos", "publicados"]],
     ["pliegos leídos", "pliegos", ["leidos"], []],
@@ -74,6 +82,7 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["con fondos europeos", "fondos", ["si"], []],
     ["sin fondos next generation", "fondos", ["no"], []],
     ["garantía definitiva del 5 %", "garantia", ["5"], []],
+    ["garantía del 5%", "garantia", ["5"], []],
   ] as const)("«%s»", (frase, d, si, no) => {
     const { filtros, noEntiendo } = lee(frase);
     expect([filtros.cortes[d], filtros.q.replace("SAP", ""), noEntiendo]).toEqual([{ si, no }, "", ""]);
@@ -84,6 +93,18 @@ describe("nombrar lo que hay en cualquier columna", () => {
     ["suministros para defensa", "suministros defensa"],
     ["cpv 99", "cpv 99"],
     ["ganado vacuno", "ganado vacuno"],
+    ["pienso para ganados", "pienso ganados"],
+    // Lo que se contrata, y no lo que se pide a la empresa ni cómo se tramita.
+    ["adecuación al ENS", "adecuación ENS"],
+    ["implantación ISO 27001", "implantación ISO 27001"],
+    ["servicio de atención urgente", "servicio atención urgente"],
+    ["redacción de pliegos", "redacción pliegos"],
+    ["oficina de gestión de fondos europeos", "oficina gestión fondos europeos"],
+    ["suministro de novedades editoriales", "suministro novedades editoriales"],
+    // Códigos y números de expediente, que también acaban en ceros.
+    ["72000000", "72000000"],
+    ["expediente 300000", "expediente 300000"],
+    ["contrato 2025/150000", "2025/150000"],
   ])("«%s» se busca como texto: no es ningún valor", (frase, q) => {
     expect(lee(frase).filtros).toEqual({ ...SIN_FILTROS, q });
   });
@@ -147,9 +168,14 @@ describe("importes, fechas y cifras como se escriben", () => {
     ["hasta 20/1", [null, "2027-01-20"]],
     ["entre el 10/01 y el 20/01", ["2027-01-10", "2027-01-20"]],
     ["del 10/01 al 20/01", ["2027-01-10", "2027-01-20"]],
+    ["entre hoy y el 15/1", ["2026-12-31", "2027-01-15"]],
   ])("«%s»", (frase, cierre) => {
     const { filtros, noEntiendo } = lee(frase);
     expect([filtros.tramos.cierre.map((d) => d && diaDeNumero(d)), filtros.q, noEntiendo]).toEqual([cierre, "", ""]);
+  });
+
+  it.each(["hasta el 31/02/2027", "hasta el 31 de febrero"])("«%s» no existe, y se dice", (frase) => {
+    expect(lee(frase)).toMatchObject({ filtros: SIN_FILTROS, noEntiendo: frase });
   });
 
   it("«24/7/365» no es una fecha", () => {
@@ -162,7 +188,12 @@ describe("importes, fechas y cifras como se escriben", () => {
       return [filtros.tramos.publicacion[0], filtros.tramos.cierre, filtros.q];
     };
     const lunes = lee("publicadas esta semana").filtros.tramos.publicacion[0];
-    expect(publicadas("lo nuevo de esta semana")).toEqual([lunes, [null, null], ""]);
+    for (const frase of ["lo nuevo de esta semana", "lo nuevo de SAP de esta semana", "lo nuevo de la semana"])
+      expect(publicadas(frase), frase).toEqual([lunes, [null, null], ""]);
+    const mes = lee("publicadas este mes").filtros.tramos.publicacion[0];
+    for (const frase of ["lo nuevo del mes", "las nuevas de SAP de este mes", "lo nuevo de diciembre"])
+      expect(publicadas(frase), frase).toEqual([mes, [null, null], ""]);
+    expect(publicadas("publicadas entre el 24/12 y hoy")).toEqual([HOY - 7, [null, null], ""]);
     for (const frase of ["lo nuevo", "lo último de SAP", "novedades", "las nuevas de SAP", "licitaciones nuevas"])
       expect(publicadas(frase), frase).toEqual([HOY - 7, [null, null], ""]);
     expect(lee("las nuevas tecnologías").filtros.tramos).toEqual(SIN_FILTROS.tramos);
@@ -172,6 +203,10 @@ describe("importes, fechas y cifras como se escriben", () => {
     ["score mayor de 60", "score", [60, null]],
     ["score de menos de 50", "score", [null, 50]],
     ["score 70", "score", [70, null]],
+    ["score>60", "score", [60, null]],
+    ["cuarenta y ocho meses", "duracion", [48, 48]],
+    ["entre treinta y seis y cuarenta y ocho meses", "duracion", [36, 48]],
+    ["entre dos y cinco lotes", "lotes", [2, 5]],
     ["score entre 40 y 60", "score", [40, 60]],
     ["score alto", "score", [75, null]],
     ["sin score alto", "score", [null, 74]],
@@ -197,6 +232,9 @@ describe("cómo acabaron", () => {
   it("«anuladas» es un estado de las cerradas", () => {
     expect(lee("SAP anuladas")).toMatchObject({ plazo: "cerradas", noEntiendo: "" });
     expect(lee("SAP anuladas", "cerradas").filtros.cortes.estado).toEqual({ si: ["ANUL"], no: [] });
+    expect(lee("SAP resueltas").plazo).toBe("cerradas");
+    // Además de las que hay, y no solo ellas.
+    expect(lee("también las anuladas")).toMatchObject({ plazo: "todas", filtros: SIN_FILTROS, noEntiendo: "" });
   });
 
   it.each([
@@ -205,6 +243,8 @@ describe("cómo acabaron", () => {
     ["SAP ganadas en 2025 por Indra", ["indra"], []],
     ["no ganadas por Accenture", [], ["accenture"]],
     ["ganadas", [], [SIN_DATO]],
+    ["contratos ganados en 2025", [], [SIN_DATO]],
+    ["adjudicadas, pero no ganadas por Accenture", [], ["accenture", SIN_DATO]],
   ])("«%s» es a quién se adjudicaron", (frase, si, no) => {
     expect(lee(frase).plazo).toBe("cerradas");
     const { filtros, noEntiendo } = lee(frase, "cerradas");
@@ -214,6 +254,19 @@ describe("cómo acabaron", () => {
   it("«ganadas en 2025» acota la fecha de adjudicación, y «adjudicadas por» no es quien gana", () => {
     expect(lee("ganadas en 2025", "cerradas").filtros.tramos.adjudicacion[0]).not.toBeNull();
     expect(lee("adjudicadas por Accenture", "cerradas").filtros.cortes.adjudicatario.si).toEqual([]);
-    expect(lee("ganadas por pymes", "cerradas").filtros.cortes.pyme).toEqual({ si: ["si"], no: [] });
+  });
+
+  it.each([
+    ["ganadas por pymes", { si: ["si"], no: [] }],
+    ["no ganadas por pymes", { si: [], no: ["si"] }],
+    ["que no sean ganadas por pymes", { si: [], no: ["si"] }],
+  ])("«%s» no dice además si hay adjudicatario", (frase, pyme) => {
+    const { adjudicatario, ...cortes } = lee(frase, "cerradas").filtros.cortes;
+    expect([cortes.pyme, adjudicatario]).toEqual([pyme, SIN_FILTROS.cortes.adjudicatario]);
+  });
+
+  it("lo que se niega de otro verbo no se pide", () => {
+    const { filtros, noEntiendo } = lee("adjudicadas a Indra, no ganadas por Accenture", "cerradas");
+    expect([filtros.cortes.adjudicatario, noEntiendo]).toEqual([{ si: ["indra"], no: [] }, "no ganadas por Accenture"]);
   });
 });

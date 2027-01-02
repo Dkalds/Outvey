@@ -38,10 +38,11 @@ export const DICHOS: Partial<Record<Dimension, Dichos>> = {
     ...(nombre === "Urgente" ? ["urgente", "urgentes", "tramitación de urgencia", "trámite de urgencia"] : []),
   ],
   garantia: (nombre) =>
-    ["garantía", "garantía definitiva"].flatMap((garantia) => [
-      `${garantia} del ${nombre}`,
-      `${garantia} de ${nombre}`,
-    ]),
+    [nombre, nombre.replace("%", " %")].flatMap((pct) =>
+      ["garantía del", "garantía de", "garantía definitiva del", "garantía definitiva de"].map(
+        (con) => `${con} ${pct}`,
+      ),
+    ),
   certificaciones: (_, norma) => {
     if (norma === "Otras") return ["otras certificaciones"];
     // «Sin certificaciones» lo lee `leerColumnas`.
@@ -55,7 +56,9 @@ export const DICHOS: Partial<Record<Dimension, Dichos>> = {
   pliegos: (_, pliegos) =>
     ({
       leidos: ["pliegos leídos", "pliego leído", "pliegos publicados", "pliegos"],
-      publicados: ["pliegos sin leer", "pliegos publicados, sin leer", "pliegos publicados", "pliegos"],
+      publicados: [
+        ...["pliegos sin leer", "pliegos no leídos", "pliegos publicados, sin leer", "pliegos publicados", "pliegos"],
+      ],
       sin_publicar: ["pliegos sin publicar"],
     })[pliegos] ?? [],
   // Las siglas no son otra cosa; «Galicia» y «Euskadi», sin más, son la comunidad.

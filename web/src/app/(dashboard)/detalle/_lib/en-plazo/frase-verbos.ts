@@ -1,14 +1,16 @@
 /** Los verbos que dicen de qué fecha se habla: «publicadas», «que cierran», «ganadas». Sobre texto ya sin tildes ni mayúsculas. */
-import { DIA_SEMANA, MES } from "./calendario";
+import { DE_ANIO, DE_MES, DIA, DIA_SEMANA, LO_NUEVO, MES } from "./calendario";
+import { NEGADO } from "./frase-negacion";
 
 export type Fecha = "publicacion" | "cierre" | "adjudicacion";
 
-/** Que alguien las ganó: «adjudicadas en 2025», «ganadas por Indra». El ganado, sin su «por», es otra cosa. */
-export const ADJUDICADAS = "adjudicad[ao]s|adjudicaron|ganadas|ganados(?= por )";
+/** Que alguien las ganó: «adjudicadas en 2025», «ganadas por Indra». Los ganados de una granja son otra cosa. */
+export const ADJUDICADAS =
+  "adjudicad[ao]s|adjudicaron|ganadas|ganados(?= (?:por|en (?:19|20)\\d\\d|est[ea]|hace) )|(?<=contratos )ganados";
 /** De qué fecha se habla cuando la frase lo dice: «publicadas», «cerradas», «adjudicadas». */
 export const PASADO = `publicad[ao]s?|publicaron|cerrad[ao]s|cerraron|${ADJUDICADAS}`;
-/** «Lo nuevo de esta semana»: lo que ha salido. */
-export const LO_NUEVO = "lo (?:mas )?(?:nuevo|reciente)|lo ultimo|(?:las )?novedades";
+/** Lo mismo sin decir de cuándo: «lo nuevo de SAP». «Las nuevas tecnologías» son otra cosa. */
+export const LAS_NUEVAS = `${LO_NUEVO}|(?:(?:las|licitaciones) |(?<=^ ))nuevas(?= (?:de|en) | *$)`;
 const VERBOS = `cierr[ae]n?|${PASADO}|nuev[ao]s|${LO_NUEVO}|salidas`;
 export const DICHO = `(?:que )?(?:se )?(${VERBOS})`;
 export const VERBO = `(?:${DICHO} )?`;
@@ -22,6 +24,11 @@ export const SU_FECHA = new RegExp(
 );
 /** «Cierran 15/1», «15/01/2027»: sin verbo ni año, «24/7» puede ser otra cosa. */
 export const SUELTA = `(?:(?<=(?:${VERBOS}) )(?=\\d{1,2}[/-]\\d)|(?=\\d{1,2}[/-]\\d{1,2}[/-](?:\\d{4}|\\d\\d)(?!\\d)))`;
+
+/** «Publicadas desde el lunes hasta el 20», con su «no» delante si lo lleva. */
+export const DESDE_HASTA =
+  `(?<![a-z\\d])${NEGADO}${VERBO}(?:desde|a partir|est[ea]) (?:[a-z\\d]+ ){1,6}?` +
+  `hasta (?:el |la )?(?:${DIA}${DE_MES}${DE_ANIO}|[a-z]+(?: que viene)?)(?![a-z\\d])`;
 
 /** Dónde empieza la fecha: el «no adjudicadas» de «no adjudicadas ayer» niega también que tengan ganadora, y se queda. */
 export const laFecha = (trozo: string) => /^.*(?:adjudic[a-z]+|ganad[ao]s) +/.exec(trozo)?.[0].length ?? 0;

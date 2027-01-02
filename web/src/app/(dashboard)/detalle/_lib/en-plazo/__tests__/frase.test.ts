@@ -147,7 +147,8 @@ describe("leer una frase", () => {
     },
   );
 
-  it("nada de lo que se niega da lo mismo que sin negar, ni se busca, ni se cuela un trozo", () => {
+  const PLAZOS = ["abiertas", "cerradas", "todas"] as const;
+  it.each(PLAZOS)("mirando las %s, nada de lo que se niega da lo mismo que sin negar, ni se busca", (plazo) => {
     const QUE = [
       ...["SAP", "Madrid", "servicios", "más de 100 mil euros", "calientes", "15 días", "el viernes", "este trimestre"],
       ...["lotes", "3 lotes", "más de 3 lotes", "lote único", "2 años", "más de 2 años", "una sola oferta", "ofertas"],
@@ -175,27 +176,26 @@ describe("leer una frase", () => {
     ];
     // «Sin mantenimiento de más de 100 mil» y «sin mantenimiento en Madrid» no niegan el importe ni Madrid.
     const SUYOS = /^(?:Madrid|más de|baja|2 años|15 días|el viernes|este trimestre|finales|adjudicadas|calientes)/;
-    for (const plazo of ["abiertas", "cerradas", "todas"] as const) {
+    for (const que of QUE) {
+      const si = leerFrase(que, CON_MAS, HOY, plazo);
       for (const no of [...DIRECTOS, ...LEJOS]) {
-        for (const que of QUE) {
-          if (LEJOS.includes(no) && SUYOS.test(que)) continue;
-          const [si, negada] = [que, `${no} ${que}`].map((frase) => leerFrase(frase, CON_MAS, HOY, plazo));
-          const dice = `«${no} ${que}»`;
-          expect(negada.filtros.q, `${dice} se busca`).toBe("");
-          expect(negada, `${dice} es «${que}»`).not.toEqual(si);
-          for (const [d, { si: pide }] of Object.entries(si.filtros.cortes)) {
-            const suyos = negada.filtros.cortes[d as keyof Filtros["cortes"]].si;
-            expect(
-              suyos.filter((v) => pide.includes(v)),
-              dice,
-            ).toEqual([]);
-          }
-          for (const m of MAGNITUDES) {
-            const [[a, b], [c, d]] = [si.filtros.tramos[m], negada.filtros.tramos[m]];
-            if ((a ?? b) == null || (c ?? d) == null) continue;
-            const comun = Math.min(b ?? Infinity, d ?? Infinity) - Math.max(a ?? -Infinity, c ?? -Infinity);
-            expect(comun, `${dice} repite ${m}`).toBeLessThanOrEqual(0);
-          }
+        if (LEJOS.includes(no) && SUYOS.test(que)) continue;
+        const negada = leerFrase(`${no} ${que}`, CON_MAS, HOY, plazo);
+        const dice = `«${no} ${que}»`;
+        expect(negada.filtros.q, `${dice} se busca`).toBe("");
+        expect(negada, `${dice} es «${que}»`).not.toEqual(si);
+        for (const [d, { si: pide }] of Object.entries(si.filtros.cortes)) {
+          const suyos = negada.filtros.cortes[d as keyof Filtros["cortes"]].si;
+          expect(
+            suyos.filter((v) => pide.includes(v)),
+            dice,
+          ).toEqual([]);
+        }
+        for (const m of MAGNITUDES) {
+          const [[a, b], [c, d]] = [si.filtros.tramos[m], negada.filtros.tramos[m]];
+          if ((a ?? b) == null || (c ?? d) == null) continue;
+          const comun = Math.min(b ?? Infinity, d ?? Infinity) - Math.max(a ?? -Infinity, c ?? -Infinity);
+          expect(comun, `${dice} repite ${m}`).toBeLessThanOrEqual(0);
         }
       }
     }

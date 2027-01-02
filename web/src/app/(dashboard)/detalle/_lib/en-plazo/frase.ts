@@ -22,7 +22,7 @@ import {
 } from "./filtros";
 import { LETRAS } from "./frase-cifras";
 import { apartarCitas } from "./frase-citas";
-import { conDicho, leerColumnas } from "./frase-columnas";
+import { conDicho, leerColumnas, type Comer } from "./frase-columnas";
 import { empresasDichas, type Visto } from "./frase-empresas";
 import { leerFechas } from "./frase-fechas";
 import { leerImportes } from "./frase-importes";
@@ -42,9 +42,9 @@ import {
   type Afirmado,
   type Trozo,
 } from "./frase-negacion";
-import { plazoDicho } from "./frase-plazo";
-import { ADJUDICADAS } from "./frase-verbos";
-import { dice, type Termino } from "./terminos";
+import { plazoDicho, sinLasDeMas } from "./frase-plazo";
+import { A_ALGUIEN, ADJUDICADAS } from "./frase-verbos";
+import { deOtraCosa, dice, puedeSerObjeto, type Termino } from "./terminos";
 
 export interface Lectura {
   filtros: Filtros;
@@ -58,7 +58,7 @@ export interface Lectura {
 
 const PALABRA = /[^\s,;]+/g;
 const UNA_CIFRA = new RegExp(`\\d|medio millon|(?<![a-z])(?:${LETRAS})(?![a-z])`);
-const DE_ADJUDICAR = new RegExp(`(?<![a-z])(?:${ADJUDICADAS})(?![a-z])`);
+const DE_ADJUDICAR = new RegExp(`(?<![a-z])(?:${ADJUDICADAS})(?![a-z])`, "g");
 const NO_AL_PLAZO = new RegExp(`${NO_A}(?=(?:abiertas|cerrad[ao]s|cerraron|${ADJUDICADAS})(?![a-z]))`, "g");
 /** La lista no trae cuáles acabaron así: «anuladas» es un estado, y «desiertas» no. */
 const SIN_DATO_DE_ESO = "(?:que )?(?:se )?(?:qued[a-z]+ |fueron )?(?:desiert[ao]s|desistid[ao]s)";
@@ -93,11 +93,16 @@ export function leerFrase(
   const { plegada: sinCitas, textos, sinEntender } = apartarCitas(original, foldText(original));
   const { texto: plegada, detras } = apartarNo(sinCitas);
   const pedido = plazoDicho(plegada, hoy, actual, detras);
-  const adjudicadas = plegada.search(DE_ADJUDICAR);
+  const verbos = [...plegada.matchAll(DE_ADJUDICAR)];
+  // «Adjudicadas, pero no ganadas por Indra»: cuenta el que dice a quién.
+  const verbo = verbos.find(({ 0: dicho, index }) => A_ALGUIEN.test(plegada.slice(index + dicho.length))) ?? verbos[0];
+  const adjudicadas = verbo?.index ?? -1;
   const fechas = leerFechas(plegada, hoy, pedido ?? actual, detras);
-  // El «no» de «no cerradas» y «no adjudicadas» ya se ha tenido en cuenta.
-  const sinPlazo = fechas.resto.replace(NO_AL_PLAZO, (todo) => " ".repeat(todo.length));
-  let resto = repartirNo(sinPlazo, terminos, sinEntender);
+  // El «no» de «no cerradas» y «no adjudicadas» ya se ha tenido en cuenta; el de otro verbo, no.
+  const sinPlazo = fechas.resto.replace(NO_AL_PLAZO, (todo, donde: number) =>
+    verbos.some((otro) => otro !== verbo && otro.index === donde + todo.length) ? todo : " ".repeat(todo.length),
+  );
+  let resto = repartirNo(sinLasDeMas(sinPlazo), terminos, sinEntender);
   const blanquear = (...trozo: Trozo) => {
     resto = enBlanco(resto, trozo);
   };
@@ -109,8 +114,9 @@ export function leerFrase(
   aparte.forEach(apartar);
   const afirmado: Afirmado[] = [];
   const negado: Trozo[] = [];
-  const comer = (patron: string, leer: (niega: boolean, ...grupos: string[]) => boolean | void) => {
+  const comer: Comer = (patron, leer, suelto = false) => {
     resto = tapar(resto, `${NEGADO}(?:${patron})`, (trozo, no, ...grupos) => {
+      if (suelto && !no && deOtraCosa(resto, trozo[0], terminos)) return false;
       const dicho = plegada.slice(...trozo);
       if (!no && noDetras(plegada, trozo[1], detras)) return void sinEntender.push(trozo);
       const leido = leer(Boolean(no), ...grupos);
@@ -143,8 +149,12 @@ export function leerFrase(
   for (const termino of nombres) {
     let inicio = resto.indexOf(termino.nombre);
     while (termino.nombre && inicio >= 0) {
-      const fin = inicio + termino.nombre.length;
-      if (/[a-z\d]/.test(resto[inicio - 1] ?? " ") || /[a-z\d]/.test(resto[fin] ?? " ")) {
+      // «ISO 27001:2022», «ISO 20000-1»: con su año o su parte.
+      const cola = termino.d === "certificaciones" && /^(?:[:-]\d+)+/.exec(resto.slice(inicio + termino.nombre.length));
+      const fin = inicio + termino.nombre.length + (cola ? cola[0].length : 0);
+      const entero = !/[a-z\d]/.test(resto[inicio - 1] ?? " ") && !/[a-z\d]/.test(resto[fin] ?? " ");
+      const desde = desdeSuNombre(resto, { d: termino.d, inicio });
+      if (!entero || (puedeSerObjeto(termino) && desde === inicio && deOtraCosa(resto, inicio, terminos))) {
         inicio = resto.indexOf(termino.nombre, fin);
         continue;
       }
@@ -152,7 +162,7 @@ export function leerFrase(
       const iguales = nombres.filter(({ d, nombre }) => d === termino.d && nombre === termino.nombre);
       vistos.push(...iguales.map((igual) => ({ ...igual, inicio, fin })));
       // Antes de mirar si se niega: «fuera de la provincia de Sevilla».
-      blanquear(desdeSuNombre(resto, { d: termino.d, inicio }), fin);
+      blanquear(desde, fin);
       inicio = resto.indexOf(termino.nombre, fin);
     }
   }
@@ -176,8 +186,8 @@ export function leerFrase(
     const suNo = { desde: inicio - suya.length, pedido: !previo?.fuera, detras };
     const ambiguo = suya && !siguen && noAmbiguo(plegada, vistos, i, suNo);
     if (ambiguo) alReves.push(ambiguo);
-    // «No adjudicadas a Indra» niega a Indra; «no adjudicadas en Madrid», no a Madrid.
-    const negada = d === "adjudicatario" && previo?.d !== d && sinAdjudicar;
+    // «No adjudicadas a Indra» niega a Indra, y «no ganadas por pymes», a las pymes; «no adjudicadas en Madrid», no a Madrid.
+    const negada = (d === "adjudicatario" || d === "pyme") && previo?.d !== d && sinAdjudicar;
     const negacion = siguen ? delante : suya;
     const acaba = negacion ? 0 : noDetras(plegada, fin, detras);
     const desde = acaba && desdeDonde(plegada, vistos, inicio);
@@ -192,8 +202,10 @@ export function leerFrase(
   }
   // «Adjudicadas», sin decir a quién: las que tienen adjudicatario. «No adjudicadas», las que no.
   const { si, no } = leidos.cortes.adjudicatario;
-  if (adjudicadas >= 0 && !si.length) {
-    if (!sinAdjudicar) leidos = conCorte(leidos, "adjudicatario", { si, no: [...no, SIN_DATO] });
+  if (adjudicadas >= 0 && !si.length && !vistos.some(({ d }) => d === "pyme")) {
+    // «Adjudicadas, pero no a Indra» y «adjudicadas, no ganadas por Indra»: las que ganó otro.
+    const aOtro = verbos.some((otro) => otro !== verbo && !NIEGA.test(plegada.slice(0, otro.index)));
+    if (!sinAdjudicar || aOtro) leidos = conCorte(leidos, "adjudicatario", { si, no: [...no, SIN_DATO] });
     else if (!no.length) leidos = conCorte(leidos, "adjudicatario", { si: [SIN_DATO], no });
   }
 
@@ -217,7 +229,9 @@ export function leerFrase(
   conNoDetras.forEach(apartar);
   for (const { 0: palabra, index } of resto.matchAll(PALABRA)) {
     // El paréntesis de «SAP (Oracle sí)» no hace de «sí)» una palabra que buscar.
-    if (dice(palabra.replace(/[^a-z\d]+$|^[^a-z\d]+/g, "")))
+    const suelta = palabra.replace(/[^a-z\d]+$|^[^a-z\d]+/g, "");
+    // «Ganados» solo se busca si no son los contratos que alguien ha ganado.
+    if (dice(suelta) && !verbos.some((otro) => otro.index === index))
       textos.push({ index, texto: fuente.slice(index, index + palabra.length) });
   }
   const q = textos.sort((a, b) => a.index - b.index).map(({ texto }) => texto);

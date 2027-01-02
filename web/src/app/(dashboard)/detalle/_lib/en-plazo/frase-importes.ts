@@ -12,8 +12,11 @@ const EN_LETRA = `medio(?= millon)|(?:(?:${LETRAS}) (?:y )?)*(?:${LETRAS})(?= (?
 const CIFRA = String.raw`(\d[\d.,]*|${EN_LETRA})\s*(mil(?!l)|k|(?:millones|millon)(?: y medio)?|m)?(?:\s*(€|euros|eur))?(?![a-z\d])`;
 const IMPORTE = `${ANIO}${CIFRA}`;
 const AGRUPADA = String.raw`\d{1,3}(?:\.\d{3})+`;
-/** «500.000» o «500000»: un importe se dice redondo, y el número de un expediente, casi nunca. */
-const ENTERA = new RegExp(`^(?:${AGRUPADA}|\\d{2,}000)[.,]?$`);
+/** «500.000» o «500000»: un importe se dice redondo. Con ocho cifras seguidas, un código CPV también lo es. */
+const ENTERA = new RegExp(`^(?:${AGRUPADA}|\\d{2,4}000)[.,]?$`);
+/** «ISO 20000», «expediente 300000», «2025/150000»: el número de otra cosa. */
+const DE_OTRA_COSA =
+  "(?<!(?<![a-z])(?:iso|iec|une|norma|expediente|postal|cp|codigo|numero|referencia|ref)[ .:/-]{1,2}|[/-])";
 /** Ahí acaba lo que se cuenta: «1 millón de registros» y «de 1.500 a 3.000 usuarios» no son dinero. */
 const SIN_COSA = "(?= *(?:$|[,;¬)]|(?:y|e|o|u|en|con|sin|que|pero) ))";
 
@@ -60,7 +63,7 @@ export function leerImportes(comer: Comer, filtros: Filtros): Filtros {
   // «SAP 500.000», sin decir si es el suelo o el tope: de ahí para arriba, que se ve antes de aplicarlo.
   comer(
     // Sin el «de» de delante, que lo soltaría de lo que se niega: «sin una exigencia de 100.000».
-    `(?:(presupuesto|importe|valor) (?:de )?)?${IMPORTE}(?:(${SIN_COSA})|)`,
+    `(?:(presupuesto|importe|valor) (?:de )?)?${DE_OTRA_COSA}${IMPORTE}(?:(${SIN_COSA})|)`,
     (niega, dicho, n, u, moneda, acaba) => {
       const v = importe(n, u);
       // Hasta «8k» es una pantalla.

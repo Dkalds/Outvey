@@ -58,7 +58,7 @@ export const PALABRAS_VACIAS: ReadonlySet<string> = new Set(
     "de del la el los las en y e o u ni con que para por a al un una unos unas mas menos sin no pero solo solamente ademas " +
     "excepto exceptuando salvo fuera quitando quita quitar excluye excluyendo excluir tampoco lo esta estan son ha han " +
     "haya hayan sido fue fueron incluir incluye incluyas licitaciones licitacion concursos concurso contratos contrato abiertas abiertos " +
-    "cerradas cerrados cerraron se adjudicadas adjudicados adjudicaron ganadas ganados publicadas publicados publicaron " +
+    "cerradas cerrados cerraron se adjudicadas adjudicados adjudicaron ganadas publicadas publicados publicaron " +
     "euros eur € cierran cierren cierra cierre plazo antes hasta desde sobre entre tambien sea sean este esten " +
     "nada busco quiero dame ver contar me interesa interesan incluya incluyan incluyendo incluidas " +
     "presupuesto importe valor superior inferior procedimiento tenga tengan tiene tienen si " +
@@ -67,6 +67,18 @@ export const PALABRAS_VACIAS: ReadonlySet<string> = new Set(
 );
 /** Si una palabra dice algo por sí sola. */
 export const dice = (palabra: string): boolean => !PALABRAS_VACIAS.has(palabra) && /[a-z\d]/.test(palabra);
+
+/** Los que también pueden ser de lo que trata el contrato: «adecuación al ENS», «atención urgente», «redacción de pliegos». */
+export const puedeSerObjeto = ({ d, nombre }: Termino): boolean =>
+  d === "certificaciones" || nombre === "urgente" || nombre === "pliegos";
+
+/** Si lo que hay en `inicio` cuelga de una palabra que no es ningún filtro. «SAP urgente» no: SAP lo es. */
+export function deOtraCosa(texto: string, inicio: number, terminos: readonly Termino[]): boolean {
+  const antes = /([a-z\d]+) (?:(?:del?|al?|el|la|los|las|para) )*$/.exec(texto.slice(0, inicio));
+  if (!antes || !dice(antes[1])) return false;
+  const hasta = texto.slice(0, antes.index + antes[1].length);
+  return !terminos.some(({ nombre }) => hasta.endsWith(nombre) && !/[a-z\d]/.test(hasta.at(-nombre.length - 1) ?? " "));
+}
 
 /** Un valor que completa el final de la frase, y desde dónde lo sustituye: «SAP en Mad» → Madrid. */
 export interface Propuesta {

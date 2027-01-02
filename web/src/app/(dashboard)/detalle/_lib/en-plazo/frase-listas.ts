@@ -16,7 +16,7 @@ const Y_OTRO = /^ (?:y|e|o|u|ni) (?:(?:en|de|del|la|el|los|las) )*$/;
 const DE_LUGAR = /(?<![a-z])(?:provincias?|comunidad(?: autonoma)?|ciudad|region)(?: de(?: la| las| los|l)?)? $/;
 /** «Que pidan certificación ISO 27001»: lo que va delante de un certificado. */
 const DE_NORMA =
-  /(?<![a-z])(?:(?:pid[ae]n?|exij[ae]n?|exigen?|re(?:quiere|quieren|quieran?)|necesit[ae]n?|certificad[ao]s?|certificacion(?:es)?|acreditacion|norma) (?:(?:de|del|la|el|en|con|segun) )*)+$/;
+  /(?<![a-z])(?:(?:pid[ae]n?|exij[ae]n?|exigen?|re(?:quiere|quieren|quieran?)|necesit[ae]n?|cumpl[ae]n?|certificad[ao]s?|certificacion(?:es)?|acreditacion|norma) (?:(?:de|del|la|el|en|con|segun) )*)+$/;
 /** Dónde empieza un nombre, con lo que es parte de cómo se dice. */
 export function desdeSuNombre(texto: string, { d, inicio }: Pick<Nombre, "d" | "inicio">): number {
   const delante = esLugar(d) ? DE_LUGAR : d === "certificaciones" ? DE_NORMA : null;
