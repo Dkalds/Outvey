@@ -111,7 +111,6 @@ class ObjetivoRow(TypedDict):
 
     id_externo: str
     titulo: str
-    descripcion: str | None
     organo_contratacion: str | None
     organo_id: int | None
     cpv: str | None
@@ -125,15 +124,15 @@ class ObjetivoRow(TypedDict):
 def objetivo(id_externo: str) -> ObjetivoRow | None:
     """El expediente cuya competencia se estima, con lo que hace falta para segmentarlo.
 
-    ``titulo`` y ``descripcion`` van porque el predecesor (``services/similares``)
-    ordena sus candidatos por parecido del texto.
+    ``titulo`` va porque el predecesor (``services/similares``) ordena sus
+    candidatos por parecido del título.
     """
     with connect_read() as c:
         filas = typed_rows(
             ObjetivoRow,
             rows_to_dicts(
                 c.execute(
-                    "SELECT l.id_externo, l.titulo, l.descripcion, l.organo_contratacion, "
+                    "SELECT l.id_externo, l.titulo, l.organo_contratacion, "
                     "       l.organo_id, l.cpv, l.ccaa, l.fecha_publicacion, l.procedimiento, "
                     "       EXISTS (SELECT 1 FROM adjudicaciones a "
                     "               WHERE a.licitacion_id = l.id_externo) AS adjudicado "
