@@ -110,25 +110,24 @@ tope es exigible en tiempo de ejecución:
 | `LLM_BUDGET_MODE` | `enforce` | `monitor` cuenta y avisa; `enforce`, además, devuelve 429 |
 
 Un tope a 0 no apaga la IA: la deja sin tope. Con el del mes a 0, eso sí, se paran las fichas
-de más y la relectura, que solo corren si hay un tope con el que comparar.
+y las actas de más y la relectura, que solo corren si hay un tope con el que comparar.
 
 **Decisión del propietario (2027-01-02):** topes que no se prevea alcanzar, mientras el
 modelo sea de NVIDIA y no facture. Antes eran 5 al día y 50 al mes, y como los trabajos
-paran a la mitad, ese día el examen de modelos no probó ninguno y `pliegos.yml` dejó 20
-relecturas sin hacer. El peor día previsto son de 15 a 20 USD nocionales: `pliegos.yml` dos
-veces, el examen entero, el Radar y el clasificador, con las cotas de abajo; el etiquetado y
-el asistente están sin medir. **Hay que bajarlos antes de poner una clave de OpenAI o de
-Anthropic**: entonces serían dinero, hasta 1000 USD al mes. El 2027-01-02 no había ninguna
-en Render ni en `pliegos.yml`.
-
-```bash
-make status   # imprime el presupuesto LLM configurado
-```
+paran a la mitad, ese día el examen de modelos no probó ninguno y la pasada de la mañana de
+`pliegos.yml` leyó 25 fichas, de un máximo de 100, y ninguna relectura. Un día malo suma unos 14
+USD nocionales: `pliegos.yml` dos veces (2 × 3,84), el Radar (1,92) y el examen entero (20
+modelos a 0,20, estimado). Las actas añaden poco (§5.1); el clasificador, el etiquetado y el
+asistente están sin medir. El de 1 USD por persona se queda, para que una cuenta no acapare
+la IA. **Hay que bajar los de la plataforma antes de poner una clave de OpenAI o de
+Anthropic**: entonces serían dinero, hasta 1000 USD al mes. El 2027-01-02 no había ninguna en
+Render, y los dos secrets llegaban vacíos a `pliegos.yml`.
 
 **Avisa solo**, y es el único coste de esta página que lo hace: al pasar del 80 % de
 un tope de la plataforma, y al agotarlo, sale un correo a `ALERT_EMAIL_TO`, uno de
-cada por día o por mes (`llm/budget.py`). Los topes por usuario y por organización no
-avisan. La regla `LLMBudgetExceeded` de `observability/alert_rules.yml` no manda nada
+cada por día o por mes (`llm/budget.py`). Con los topes del 2027-01-02 eso son 80 USD en un
+día u 800 en un mes: avisa de un trabajo desbocado, no de que el gasto suba. Los topes por
+usuario y por organización no avisan. La regla `LLMBudgetExceeded` de `observability/alert_rules.yml` no manda nada
 mientras Prometheus siga sin desplegar
 ([observability-alerts.md](runbooks/observability-alerts.md)).
 
@@ -205,7 +204,8 @@ del texto, suma unos 0,0024 USD por ficha. La tabla de abajo ya la cuenta (0,011
 
 Desde ese día el lote suma hasta 75 fichas de licitaciones abiertas (`PLIEGO_FACTS_EXTRA`) y
 lee 4 a la vez (`PLIEGO_FACTS_HILOS`), en los mismos 1800 s: caben unas 96 (de 67 a 141
-según lo que tarde el modelo esa noche), frente a 25. Sin probar aún en producción.
+según lo que tarde el modelo esa noche), frente a 25. La noche del 2027-01-01 leyó las 100 y
+20 relecturas por 1,59 USD: 0,013 cada una, algo más que lo estimado en la tabla.
 
 | | Antes | Ahora, noche llena | Ahora, al día (31 abiertas de informática nuevas) |
 |---|---|---|---|
@@ -229,8 +229,8 @@ nocionales (0,0117 por ficha) y 8 como mucho (0,032). A 25 por noche no se alcan
 
 **Actas de la mesa.** Cada noche se leen además hasta `PLIEGO_ACTAS_BATCH` (25) actas de
 contratos adjudicados, y `PLIEGO_ACTAS_EXTRA` (75) más con la misma condición que el extra de
-las fichas. Es una llamada por acta, frente a las tres o cuatro de una ficha; lo que gasta
-cada una está sin medir en producción. Los licitadores que la PSCP y Euskadi publican como
+las fichas. Es una llamada por acta, frente a las tres o cuatro de una ficha: 20 actas
+gastaron 0,035 USD nocionales el 2027-01-02, unos 0,002 cada una. Los licitadores que la PSCP y Euskadi publican como
 datos no gastan modelo.
 
 **Decisión del propietario (2026-10-30):** el lote de 25 no para a medio presupuesto ni se
@@ -278,7 +278,7 @@ pasada y `ficha_anticipada_omitida`, las que se dejaron.
 
 | Concepto | Valor |
 |---|---|
-| Coste por ficha medido (USD, con fecha) | 0,0093 sin segundo lector y antes de la pasada de criterios (2026-12-31, logs de `pliegos.yml`); con ellos, 0,013 (2027-01-02, 1,59 USD en 100 fichas y 20 relecturas, mismos logs) |
+| Coste por ficha medido (USD, con fecha) | 0,0093 sin segundo lector y antes de la pasada de criterios (2026-12-31, logs de `pliegos.yml`); con ellos, 0,013 (noche del 2027-01-01, 1,59 USD en 100 fichas y 20 relecturas, mismos logs) |
 | Gasto mensual medido (USD, con fecha) | **por medir** |
 | **Tope mensual acordado para la ficha nocturna** | **por fijar — lo decide el propietario (D52)** |
 | Qué se hace al alcanzarlo | **por fijar** (bajar `PLIEGO_FACTS_EXTRA` o `PLIEGO_FACTS_BATCH`, o `PLIEGO_FACTS_ENABLED=false`) |

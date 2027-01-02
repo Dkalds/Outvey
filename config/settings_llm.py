@@ -78,7 +78,7 @@ class LlmSettings(BaseSettings):
 
     # ── LLM: presupuesto de gasto + timeout (RFC llm-dependencia-gestionada) ──
     # Tope de gasto del proveedor LLM por ventana (USD). <= 0 desactiva el límite, pero con
-    # el del mes a 0 se paran también las fichas de más (`queda_medio_presupuesto`).
+    # el del mes a 0 se paran las fichas de más y la relectura (`queda_medio_presupuesto`).
     # Altos a propósito: NVIDIA no factura, y con 5 al día el examen de modelos del
     # 2027-01-02 no probó ninguno. Bajarlos antes de usar un modelo que facture.
     LLM_BUDGET_USD_DAILY: float = 100.0

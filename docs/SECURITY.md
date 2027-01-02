@@ -140,6 +140,10 @@ Se comprueba en la pasada siguiente de `pliegos.yml`: el log no trae
 panel del proveedor, guardarla donde diga la tabla, redesplegar la API si está en
 Render y revocar la anterior. Si uno ya no se usa, borrar el secret: deja de avisar.
 
+Antes de poner por primera vez la de OpenAI o la de Anthropic, que facturan, hay que bajar
+`LLM_BUDGET_USD_DAILY` y `LLM_BUDGET_USD_MONTHLY`: están altos porque NVIDIA no cobra
+([COSTES.md](COSTES.md) §5).
+
 ### Almacén de objetos (`DOCUMENT_BLOB_*`)
 
 Crear un par de claves nuevo limitado al bucket, cambiar **a la vez**
