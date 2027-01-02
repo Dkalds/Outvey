@@ -4,7 +4,7 @@ import { LETRAS, SUELO, TOPE } from "./frase-cifras";
 import type { Termino } from "./terminos";
 
 /** «Menos las», pero no «o menos», «al menos» ni «menos de dos», que ponen un tope. */
-const MENOS = `(?<!(?:^|\\s)(?:o|al|lo)\\s+)menos(?! de (?:\\d|(?:${LETRAS})(?![a-z])))`;
+const MENOS = `(?<!(?:^|\\s)(?:o|al|lo)\\s+)menos(?! de (?:\\d|medio millon|(?:${LETRAS})(?![a-z])))`;
 /** El que `repartirNo` pone en el sitio de una «y» o de una coma. */
 const OTRO_NO = "¬";
 /** No a mitad de una palabra. El de una coma va pegado a la de antes. */
@@ -39,7 +39,7 @@ const ENLACES = "y/o|[yeou]|ni";
 /** Con lo que empieza otra cosa, y no lo siguiente de la lista: «sin lotes y con prórroga». */
 const OTRA_COSA =
   `(?:${ENLACES}|con|en|del?|para|por|que|pero|sin|no|si|solo|tambien|ademas|desde|hasta|antes|despues|entre|mas|menos|al|` +
-  `calientes?|score|iva|presupuesto|importe|duracion|plazo|cierr[ae]n?|(?:abiert|cerrad|adjudicad|publicad)[ao]s?|` +
+  `calientes?|score|iva|presupuesto|importe|duracion|plazo|cierr[ae]n?|(?:abiert|cerrad|adjudicad|ganad|publicad)[ao]s?|` +
   // «Sin SAP y superior a 100 mil», «que no sea de Madrid y sea de SAP», «no quiero obras y busco servicios».
   `${SUELO}|${TOPE}|quiero|busco|necesito|prefiero|me|dame|sean?|son|est[ae]n?|ten(?:er|gan?)|tienen?|hay|hayan?|` +
   "admit[ae]n?|permit[ae]n?|inclu[a-z]+|dur[ae]n?|cuest[ae]n?|val(?:en?|gan?)|poca|muy|prorrogables?|bajas?|" +
@@ -190,14 +190,22 @@ export function juntarTrozos(texto: string, trozos: readonly Trozo[]): string {
     .join(", ");
 }
 
+const yaCompilados = new Map<string, RegExp>();
+/** El patrón, compilado una vez: son más de cien y se lee a cada tecla. */
+export function todosLos(patron: string): RegExp {
+  const busca = yaCompilados.get(patron) ?? new RegExp(patron, "g");
+  yaCompilados.set(patron, busca);
+  busca.lastIndex = 0;
+  return busca;
+}
+
 /** Lee los trozos que casen y los tapa con espacios, salvo los que `leer` diga que no eran eso (`false`). */
 export function tapar(
   texto: string,
   patron: string,
   leer: (trozo: Trozo, ...grupos: string[]) => boolean | void,
 ): string {
-  const buscado = new RegExp(`${AL_PRINCIPIO}(?:${patron})(?![a-z\\d])`, "g");
-  return texto.replace(buscado, (todo: string, ...grupos) => {
+  return texto.replace(todosLos(`${AL_PRINCIPIO}(?:${patron})(?![a-z\\d])`), (todo: string, ...grupos) => {
     const inicio: number = grupos.at(-2);
     return leer([inicio, inicio + todo.length], ...grupos) === false ? todo : " ".repeat(todo.length);
   });

@@ -47,10 +47,10 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   listas de la consola.
 - Abre Licitaciones con todo lo que está en plazo. Cada columna enseña cómo se
   reparte, y la filtra pulsando un valor, arrastrando sobre el reparto o
-  escribiéndolo («SAP en Madrid de más de 100 mil»); mientras escribe ve los nombres
-  que casan y cuántas quedarían, y lo que no entiende se lo dice y lo deja escrito, sin
-  filtrar por ello. Lo que pone entre comillas lo busca tal cual. El titular dice qué está
-  viendo y quita cada filtro.
+  escribiéndolo («SAP en Madrid de más de 100 mil», «tramitación urgente», «lo nuevo de
+  esta semana»); mientras escribe ve los nombres que casan y cuántas quedarían, y lo que
+  no entiende se lo dice y lo deja escrito, sin filtrar por ello. Lo que pone entre
+  comillas lo busca tal cual. El titular dice qué está viendo y quita cada filtro.
 - La que cierra a una hora deja la lista a esa hora. Al elegir una provincia, le dice
   cuántas de su comunidad no publican la suya y se las deja incluir.
 - Elige entre más de treinta columnas —qué se compra, el dinero, quién compra, cómo se

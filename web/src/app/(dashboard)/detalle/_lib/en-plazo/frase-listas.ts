@@ -1,7 +1,7 @@
 /** A cuáles de los nombres de una lista les toca un «no». Sobre texto ya sin tildes ni mayúsculas. Funciones puras. */
 import { esLugar, type Dimension } from "./filtros";
 import { AHI_ACABA, ENLACE, noDetras, type Trozo } from "./frase-negacion";
-import { dice } from "./terminos";
+import { dice, puedeSerObjeto, type Termino } from "./terminos";
 
 /** Un nombre que se ha leído, y dónde está. */
 interface Nombre {
@@ -13,10 +13,41 @@ interface Nombre {
 const CON_SI = new RegExp(`^ si${AHI_ACABA}`);
 const Y_OTRO = /^ (?:y|e|o|u|ni) (?:(?:en|de|del|la|el|los|las) )*$/;
 /** «La provincia de Sevilla», «en la comunidad de Aragón»: lo que va delante de un lugar. */
-export const DE_LUGAR = /(?<![a-z])(?:provincias?|comunidad(?: autonoma)?|ciudad|region)(?: de(?: la| las| los|l)?)? $/;
+const DE_LUGAR = /(?<![a-z])(?:provincias?|comunidad(?: autonoma)?|ciudad|region)(?: de(?: la| las| los|l)?)? $/;
+/** «Que pidan certificación ISO 27001»: lo que va delante de un certificado. */
+const DE_NORMA =
+  /(?<![a-z])(?:(?:pid[ae]n?|exij[ae]n?|exigen?|re(?:quiere|quieren|quieran?)|necesit[ae]n?|cumpl[ae]n?|certificad[ao]s?|certificacion(?:es)?|acreditacion|solvencia|obligatori[ao]s?|norma) (?:(?:de|del|la|el|en|con|segun) )*)+$/;
+/** Dónde empieza un nombre, con lo que es parte de cómo se dice. */
+export function desdeSuNombre(texto: string, { d, inicio }: Pick<Nombre, "d" | "inicio">): number {
+  const delante = esLugar(d) ? DE_LUGAR : d === "certificaciones" ? DE_NORMA : null;
+  return delante?.exec(texto.slice(0, inicio))?.index ?? inicio;
+}
+
+/** Si lo que hay en `inicio` cuelga de una palabra que no es ningún filtro. «SAP urgente» no: SAP lo es. */
+export function deOtraCosa(texto: string, inicio: number, terminos: readonly Termino[]): boolean {
+  const delante = texto.slice(0, inicio);
+  // «Adecuación de SAP al ENS»: a dónde se va, no lo que se pide.
+  if (/[a-z\d] +al? $/.test(delante)) return true;
+  const antes = /([a-z\d]+)(,| [yeou])? (?:(?:del?|el|la|los|las|para) )*$/.exec(delante);
+  if (!antes) return false;
+  const [, palabra, enlace] = antes;
+  const hasta = delante.slice(0, antes.index + palabra.length);
+  const suyos = terminos.filter(
+    ({ nombre }) => hasta.endsWith(nombre) && !/[a-z\d]/.test(hasta.at(-nombre.length - 1) ?? " "),
+  );
+  if (!enlace) return dice(palabra) && !suyos.length;
+  // «Adecuación al ENS e ISO 27001»: el segundo va con el primero, si ese tampoco se pide.
+  return suyos.some((otro) => esObjeto(texto, otro, hasta.length - otro.nombre.length, terminos));
+}
+
+/** «Adecuación al ENS» habla de lo que se contrata, y «que pidan el ENS», de lo que se exige. */
+export const esObjeto = (texto: string, termino: Termino, inicio: number, terminos: readonly Termino[]): boolean =>
+  puedeSerObjeto(termino) &&
+  desdeSuNombre(texto, { d: termino.d, inicio }) === inicio &&
+  deOtraCosa(texto, inicio, terminos);
 
 const entreDos = (texto: string, antes: Nombre, despues: Nombre) =>
-  texto.slice(antes.fin, despues.inicio).replace(DE_LUGAR, "");
+  texto.slice(antes.fin, Math.max(antes.fin, desdeSuNombre(texto, despues)));
 const delMismoTipo = (a: Nombre, b: Nombre) => a.d === b.d || (esLugar(a.d) && esLugar(b.d));
 
 const conSi = (texto: string, { fin }: Nombre) => CON_SI.test(texto.slice(fin));
@@ -62,6 +93,8 @@ export function sigueElNo(
 ): boolean | null {
   const entre = (k: number) => entreDos(texto, vistos[k - 1], vistos[k]);
   const [previo, enlace] = [vistos[i - 1], entre(i)];
+  // «Sin pliegos»: los dos valores que se dicen así.
+  if (previo.inicio === vistos[i].inicio) return true;
   // El guion de «-Oracle SAP» es solo de Oracle.
   if (!ENLACE.test(enlace) || texto[previo.inicio - 1] === "-") return false;
   // «No obras, servicios sí» pide servicios; «no obras, servicios y SAP sí» puede pedir los dos.

@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Search } from "lucide-react";
 import type { Plazo } from "@/lib/plazo-licitaciones";
+import { comoSeEscribe } from "../../_lib/en-plazo/dichos";
 import { EJEMPLOS } from "../../_lib/en-plazo/ejemplos";
 import { conPlazo } from "../../_lib/en-plazo/estado";
 import { sinColumnas, type Filtros } from "../../_lib/en-plazo/filtros";
@@ -126,7 +127,7 @@ export function CampoFrase({ mesa }: { mesa: Mesa }) {
     setCorrige(false);
   };
   const completarCon = ({ d, valor, desde }: Propuesta) => {
-    setFrase(`${frase.normalize("NFC").slice(0, desde)}${rotulo(d, valor)} `);
+    setFrase(`${frase.normalize("NFC").slice(0, desde)}${comoSeEscribe(d, rotulo(d, valor), valor)} `);
     campo.current?.focus();
   };
 

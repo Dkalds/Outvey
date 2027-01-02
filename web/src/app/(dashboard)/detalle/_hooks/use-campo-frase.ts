@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useMetaFilters, type MetaFilters } from "@/hooks/use-meta-filters";
 import { aplica, DIMENSION } from "../_lib/en-plazo/catalogo";
+import { DICHOS } from "../_lib/en-plazo/dichos";
 import { DIMENSIONES, pasa, SIN_DATO, type Dimension, type Filtros } from "../_lib/en-plazo/filtros";
 import { terminosDe, type Termino } from "../_lib/en-plazo/terminos";
 import { useCasan } from "./use-en-plazo";
@@ -16,6 +17,7 @@ const DEL_CATALOGO: Partial<Record<Dimension, (meta: MetaFilters) => readonly st
   provincia: (meta) => (meta.provincia ?? []).map(({ nombre }) => nombre),
   tipo: (meta) => (meta.tipo_contrato ?? []).map(({ codigo }) => codigo),
   procedimiento: (meta) => (meta.procedimiento ?? []).map(({ codigo }) => codigo),
+  tramitacion: (meta) => (meta.tramitacion ?? []).map(({ codigo }) => codigo),
 };
 
 export const claveDe = ({ d, valor }: { d: Dimension; valor: string }) => `${d}:${valor}`;
@@ -25,7 +27,8 @@ export function useTerminos({ todas, rotulo, comunidadDe, estado: { plazo } }: M
   const meta = useMetaFilters().data;
   return useMemo(() => {
     const peso = new Map<string, number>();
-    const terminos = DIMENSIONES.filter((d) => DIMENSION[d].seEscribe && aplica(d, plazo)).flatMap((d): Termino[] => {
+    const seEscriben = DIMENSIONES.filter((d) => (DIMENSION[d].seEscribe || DICHOS[d]) && aplica(d, plazo));
+    const terminos = seEscriben.flatMap((d): Termino[] => {
       const suyos = new Map<string, number>();
       for (const fila of todas) for (const valor of fila.valores[d]) suyos.set(valor, (suyos.get(valor) ?? 0) + 1);
       for (const [valor, n] of suyos) peso.set(claveDe({ d, valor }), n);

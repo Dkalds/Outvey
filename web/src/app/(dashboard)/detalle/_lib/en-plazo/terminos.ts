@@ -1,5 +1,6 @@
 /** Los nombres que entiende el campo de Licitaciones y cómo se completan mientras se escriben. Funciones puras. */
 import { foldText } from "@/lib/utils";
+import { DICHOS } from "./dichos";
 import type { Dimension } from "./filtros";
 
 /** Un nombre que se reconoce y el valor al que lleva. */
@@ -31,12 +32,14 @@ const OTROS_NOMBRES: Readonly<Record<string, readonly string[]>> = {
   // Los códigos con nombre, por su nombre: un «9» es un procedimiento o un tipo de contrato.
   "Abierto simplificado": ["simplificado"],
   "Abierto simplificado abreviado": ["simplificado abreviado", "supersimplificado"],
+  Anulada: ["anuladas", "anulados"],
+  Resuelta: ["resueltas", "resueltos"],
 };
 
 /** Los términos de unos valores, con su nombre y los otros que se le dan. */
 export function terminosDe(d: Dimension, valores: readonly { valor: string; nombre: string }[]): Termino[] {
   return valores.flatMap(({ valor, nombre }) =>
-    [nombre, ...(OTROS_NOMBRES[valor] ?? OTROS_NOMBRES[nombre] ?? [])].map((n) => ({
+    (DICHOS[d]?.(nombre, valor) ?? [nombre, ...(OTROS_NOMBRES[valor] ?? OTROS_NOMBRES[nombre] ?? [])]).map((n) => ({
       d,
       valor,
       nombre: foldText(n.normalize("NFC")),
@@ -55,7 +58,7 @@ export const PALABRAS_VACIAS: ReadonlySet<string> = new Set(
     "de del la el los las en y e o u ni con que para por a al un una unos unas mas menos sin no pero solo solamente ademas " +
     "excepto exceptuando salvo fuera quitando quita quitar excluye excluyendo excluir tampoco lo esta estan son ha han " +
     "haya hayan sido fue fueron incluir incluye incluyas licitaciones licitacion concursos concurso contratos contrato abiertas abiertos " +
-    "cerradas cerrados cerraron se adjudicadas adjudicados adjudicaron publicadas publicados publicaron " +
+    "cerradas cerrados cerraron se adjudicadas adjudicados adjudicaron ganadas publicadas publicados publicaron " +
     "euros eur € cierran cierren cierra cierre plazo antes hasta desde sobre entre tambien sea sean este esten " +
     "nada busco quiero dame ver contar me interesa interesan incluya incluyan incluyendo incluidas " +
     "presupuesto importe valor superior inferior procedimiento tenga tengan tiene tienen si " +
@@ -64,6 +67,10 @@ export const PALABRAS_VACIAS: ReadonlySet<string> = new Set(
 );
 /** Si una palabra dice algo por sí sola. */
 export const dice = (palabra: string): boolean => !PALABRAS_VACIAS.has(palabra) && /[a-z\d]/.test(palabra);
+
+/** Los que también pueden ser de lo que trata el contrato: «adecuación al ENS», «atención urgente», «redacción de pliegos». */
+export const puedeSerObjeto = ({ d, nombre }: Termino): boolean =>
+  d === "certificaciones" || nombre === "urgente" || nombre === "pliegos";
 
 /** Un valor que completa el final de la frase, y desde dónde lo sustituye: «SAP en Mad» → Madrid. */
 export interface Propuesta {
@@ -86,14 +93,18 @@ export function completar(
   for (const { index: desde } of plegado.matchAll(/(?<=^|[\s,;])[a-z\d]/g)) {
     const final = plegado.slice(desde);
     if (final.length < 2 || PALABRAS_VACIAS.has(final.split(" ")[0])) continue;
+    /** Lo que ya está dicho entero con otro de sus nombres: con «urgente» no falta «tramitación urgente». */
+    const yaDicho = new Set(terminos.flatMap(({ d, valor, nombre }) => (nombre === final ? [`${d}:${valor}`] : [])));
     for (const termino of terminos) {
       const { d, valor, nombre } = termino;
       const clave = `${d}:${valor}`;
       const empieza = nombre.startsWith(final);
       // El trozo más largo que case manda: «ayuntamiento de ma» antes que «ma».
-      if (propuestas.has(clave) || nombre === final || !(empieza || nombre.includes(` ${final}`))) continue;
+      if (propuestas.has(clave) || yaDicho.has(clave) || !(empieza || nombre.includes(` ${final}`))) continue;
       propuestas.set(clave, { d, valor, desde, empieza, peso: peso(termino) });
     }
+    // «Ministerio de defensa» ya se entiende: su «defensa» no pide además el sector.
+    if (yaDicho.size) break;
   }
   return [...propuestas.values()]
     .sort((a, b) => a.desde - b.desde || Number(b.empieza) - Number(a.empieza) || b.peso - a.peso)

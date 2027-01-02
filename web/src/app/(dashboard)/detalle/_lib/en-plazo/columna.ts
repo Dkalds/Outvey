@@ -70,7 +70,7 @@ export interface EntradaDimension extends EntradaComun {
   largos?: true;
   /** Lo que separa sus valores en la URL si ellos llevan comas («Correos y Telégrafos, S.A.»). */
   separador?: "|";
-  /** El campo de la banda reconoce sus nombres al escribirlos. */
+  /** El campo de la banda reconoce sus nombres a secas al escribirlos. Los de las demás, como dice `dichos.ts`. */
   seEscribe?: true;
 }
 
