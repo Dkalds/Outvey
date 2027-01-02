@@ -24,6 +24,20 @@ OTRA_MEDIA = (
 )
 #: Cómo se nombra un CPV. Con «código» o «grupo» basta el número.
 CPV = r"(?:cpvs?|(?:codigos?|grupos?|division(?:es)?) (?:de )?\d{2,8})"
+_UTE = r"(?:utes?|union(?:es)? temporal(?:es)?)"
+_PYME = r"(?:(?:micro)?pymes?|start-? ?ups?|(?:pequen|median)as? (?:y medianas? )?empresas?)"
+#: «Para pymes» no es ganados por ellas, y «que no sean pymes» no tiene valor en la ficha.
+#: Entre el «no» y el nombre, solo lo que los une: «sin prórroga ganados por pymes» niega otra cosa.
+_HASTA_EL_NOMBRE = (
+    r"(?: (?:sean?|son|es|fue\w*|ha|han|hayan?|sido|gan\w+|adjudic\w+|contar|incluir|que|del?|a|por|"
+    r"en|las?|los|unas?|ningun\w*))*"
+)
+#: «Sin UTE o pymes» niega las dos.
+_Y_EL_OTRO = rf"(?: (?:{_UTE}|{_PYME}) (?:o|u|y|e|ni)(?: (?:por|para|de|las?|los|unas?))*)?"
+_NO_GANADORA = (
+    rf"(?:para(?: (?:las?|unas?))?|(?:no|ni|sin|excepto|menos|salvo){_HASTA_EL_NOMBRE}){_Y_EL_OTRO}"
+)
+NO_ES_LA_GANADORA = {"ute": f"{_NO_GANADORA} {_UTE}", "pyme": f"{_NO_GANADORA} {_PYME}"}
 #: «Quita el filtro del 72»: que la ficha no lo lleve es lo que se pide.
 _QUITADO = re.compile(
     r"\b(?:quit\w+|elimin\w+|borr\w+|sin) (?:el |la |ese |esa )?"
@@ -61,12 +75,10 @@ _CONDICIONES: tuple[tuple[SinCubrir, str, Callable[[Ficha], bool]], ...] = (
         r"(?:con|cumpl\w+(?: con)?) (?:el )?ens|clasificacion (?:empresarial|de contratista)",
         _nunca,
     ),
-    ("ute", r"utes?|union(?:es)? temporal(?:es)?", _nunca),
-    (
-        "pymes",
-        r"(?:micro)?pymes?|start-? ?ups?|(?:pequen|median)as? (?:y medianas? )?empresas?",
-        _nunca,
-    ),
+    ("ute", _UTE, lambda ficha: ficha.adjudicataria == "ute"),
+    ("ute", NO_ES_LA_GANADORA["ute"], _nunca),
+    ("pymes", _PYME, lambda ficha: ficha.adjudicataria == "pyme"),
+    ("pymes", NO_ES_LA_GANADORA["pyme"], _nunca),
     ("lotes", r"lotes?", _nunca),
     (
         "competidores",
@@ -103,7 +115,7 @@ _CONDICIONES: tuple[tuple[SinCubrir, str, Callable[[Ficha], bool]], ...] = (
         _nunca,
     ),
     ("subcontratacion", r"subcontrat\w+", _nunca),
-    ("desiertas", r"desiert[oa]s?", _nunca),
+    ("desiertas", r"desiert[oa]s?", lambda ficha: ficha.situacion == "desierta"),
     ("duracion", r"(?<!\ba )dur(?:an?|en?|acion|ado|aron)|plurianual(?:es)?", _con_duracion),
     (
         "duracion",

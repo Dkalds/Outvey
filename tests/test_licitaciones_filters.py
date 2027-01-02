@@ -13,6 +13,7 @@ from sqlalchemy import and_, select
 from db.models import compile_query, licitaciones
 from db.repositories.licitaciones import LicitacionRepository
 from db.upsert import Licitacion, upsert_licitaciones
+from shared.dates import to_iso_datetime
 from shared.dto import FiltrosLicitacion
 
 
@@ -81,15 +82,15 @@ def test_listado_multivalor_y_multitecnologia(db):
 # ── Ventana de cierre (`cierre_desde` / `cierre_hasta` sobre `fecha_limite`) ──
 #
 # `fecha_limite` es un eje distinto de `fecha_publicacion` y guarda la **hora**
-# de cierre, no sólo el día — de ahí que la cota superior sea "menor que el día
-# siguiente" y no `<= ese día`.
+# de cierre en UTC, no sólo el día — de ahí que la cota superior sea «antes de la
+# medianoche peninsular que sigue» y no `<= ese día`.
 
 
 @pytest.fixture()
 def cierres(db) -> None:
     corpus = (
-        ("C1", "2026-08-01", "2026-08-25T09:00:00"),
-        ("C2", "2026-08-20", "2026-08-27T23:59:00"),
+        ("C1", "2026-08-01", to_iso_datetime("2026-08-25", "11:00")),
+        ("C2", "2026-08-20", to_iso_datetime("2026-08-27", "23:59")),
         ("C3", "2026-08-20", "2026-09-02"),
         ("C4", "2026-08-20", None),
     )
@@ -125,12 +126,22 @@ def test_listado_acota_por_ventana_de_cierre(cierres, filtros, esperados):
     assert _ids(**filtros) == esperados
 
 
+def test_la_busqueda_acota_por_el_mismo_cierre(cierres):
+    """La del asistente y la de ``POST /licitaciones/search``."""
+    buscar = LicitacionRepository().search_advanced
+    en_dos_dias = buscar(cierre_desde="2026-08-26", cierre_hasta="2026-08-27")[0]
+    assert {f["id_externo"] for f in en_dos_dias} == {"C2"}
+    # «Sin tope» no revienta: el día que le sigue no existe.
+    sin_tope = buscar(cierre_desde="0001-01-01", cierre_hasta="9999-12-31")[0]
+    assert {f["id_externo"] for f in sin_tope} == {"C1", "C2", "C3"}
+
+
 def test_la_ventana_de_cierre_lleva_guard_iso_una_sola_vez():
     sql, params = _where(cierre_desde="2026-08-26", cierre_hasta="2026-08-27")
     assert sql.count("licitaciones.fecha_limite >= '1900'") == 1
     assert sql.count("licitaciones.fecha_limite < '3000'") == 1
-    # La cota superior viaja como el día siguiente, no como el día pedido.
-    assert params == ["2026-08-26", "2026-08-28"]
+    # De la medianoche peninsular del primer día a la que sigue al último.
+    assert params == ["2026-08-25T22:00:00+00:00", "2026-08-27T22:00:00+00:00"]
 
 
 def test_ruta_licitaciones_filtra_por_ventana_de_cierre(client, auth, cierres):
@@ -139,9 +150,10 @@ def test_ruta_licitaciones_filtra_por_ventana_de_cierre(client, auth, cierres):
     assert data["total"] == 2
 
 
+@pytest.mark.parametrize("fecha", ["27-08-2026", "2027-02-31"])
 @pytest.mark.parametrize("parametro", ["cierre_desde", "cierre_hasta"])
-def test_ruta_licitaciones_rechaza_una_fecha_de_cierre_malformada(client, auth, parametro):
-    """Mismo 422 que `fecha_desde`: el formato se valida en el borde, no en SQL."""
-    response = client.get(f"/api/v1/licitaciones?{parametro}=27-08-2026", headers=auth)
+def test_ruta_licitaciones_rechaza_una_fecha_de_cierre_que_no_es(client, auth, parametro, fecha):
+    """Mismo 422 que `fecha_desde`: se valida en el borde. Sin él, el filtro se ignora."""
+    response = client.get(f"/api/v1/licitaciones?{parametro}={fecha}", headers=auth)
     assert response.status_code == 422
     assert parametro in response.json()["detail"]

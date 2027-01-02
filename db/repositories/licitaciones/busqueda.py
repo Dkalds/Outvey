@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, array
 
 from db.database import connect_read
 from db.models import licitaciones
-from db.repositories.base import dia_siguiente, rows_to_dicts
+from db.repositories.base import rows_to_dicts
 from db.repositories.licitaciones.filas import LicitacionBusquedaRow
 from db.repositories.licitaciones.filtros import (
     _DATE_RE,
@@ -45,6 +45,7 @@ from db.terminos_busqueda import (
     terminos_de,
     texto_libre_sql,
 )
+from shared.dates import inicio_de_dia_de_plazo
 from shared.estados import abierta_core
 
 if TYPE_CHECKING:
@@ -154,10 +155,11 @@ class BusquedaMixin:
             base_clauses.append(abierta_core(licitaciones.c.estado))
         if cierre_desde or cierre_hasta:
             base_clauses.append(text(fecha_valida_sql("fecha_limite", "licitaciones")))
-        if cierre_desde:
-            base_clauses.append(_nucleo("fecha_limite") >= cierre_desde)
-        if cierre_hasta:
-            base_clauses.append(_nucleo("fecha_limite") < dia_siguiente(cierre_hasta))
+        # Nulas también en el borde del calendario: «hasta 9999-12-31» es sin tope.
+        if desde := inicio_de_dia_de_plazo(cierre_desde):
+            base_clauses.append(_nucleo("fecha_limite") >= desde)
+        if hasta_exclusivo := inicio_de_dia_de_plazo(cierre_hasta, mas_dias=1):
+            base_clauses.append(_nucleo("fecha_limite") < hasta_exclusivo)
         if organo:
             base_clauses.append(
                 _plegado(licitaciones.c.organo_contratacion).like(patron_literal(organo))
