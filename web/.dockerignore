@@ -8,9 +8,8 @@ coverage
 *.test.tsx
 *.spec.ts
 *.spec.tsx
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# Next lee los `.env*` al compilar: un `API_BASE_URL` local rompería el build.
+.env
+.env.*
 README.md
 .git

@@ -101,7 +101,8 @@ const nextConfig: NextConfig = {
    * valor de la variable de servidor `API_ORIGIN_SECRET`.
    *
    * Los rewrites se hornean en el build, así que el valor que tenga
-   * `API_BASE_URL` en ese momento es el que queda grabado en el despliegue.
+   * `API_BASE_URL` (o `API_PROXY_URL`, en la imagen de Docker) en ese momento
+   * es el que queda grabado en el despliegue.
    * Frontend (Vercel) y API (Render) están en orígenes distintos, de modo que
    * un build de Vercel sin la variable dejaba TODA la app apuntando a
    * `http://localhost:8080` — con el build en verde y fallos de red solo en
@@ -177,7 +178,10 @@ const nextConfig: NextConfig = {
           "http://localhost:8080 y las llamadas al backend fallarán en runtime.",
       );
     }
-    const apiBase = process.env.API_BASE_URL ?? "http://localhost:8080";
+    // `API_PROXY_URL` es para la imagen de Docker: al construirla la API aún no
+    // existe, y con `API_BASE_URL` las páginas públicas la consultarían y
+    // romperían el build.
+    const apiBase = process.env.API_PROXY_URL ?? process.env.API_BASE_URL ?? "http://localhost:8080";
     return [
       {
         source: "/api/:path*",

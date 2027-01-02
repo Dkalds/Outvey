@@ -5,6 +5,8 @@ services:
       # raíz excluye `web/` para que no entre en la imagen de la API.
       context: web
       dockerfile: ../docker/Dockerfile.web
+      args:
+        API_PROXY_URL: http://api:8080
     image: outvey-web:latest
     container_name: outvey-web
     restart: unless-stopped
