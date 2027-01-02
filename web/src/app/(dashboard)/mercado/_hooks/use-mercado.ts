@@ -12,14 +12,13 @@ import { mercadoKeys } from "@/lib/query-keys";
 import { getJSON, remove, setJSON } from "@/lib/storage";
 import { queryActual, reemplazarQuery } from "@/lib/url-superficial";
 import type { Ambito, Mercado } from "../_lib/cifras";
-
-const RUTA = "/api/v1/analytics/mercado";
+import { RUTA_MERCADO } from "../_lib/prefetch";
 
 /** El mercado entero, de una vez: cambiar de tecnología o de pestaña no pide nada más. */
 export function useMercado() {
   return useQuery({
     queryKey: mercadoKeys.anual,
-    queryFn: ({ signal }) => fetchWithAuth<ApiGetResult<typeof RUTA>>(RUTA, { signal }),
+    queryFn: ({ signal }) => fetchWithAuth<ApiGetResult<typeof RUTA_MERCADO>>(RUTA_MERCADO, { signal }),
     // Cambia con cada ingesta, no mientras se mira.
     staleTime: 15 * 60 * 1000,
     meta: META_ERROR_EN_LINEA,

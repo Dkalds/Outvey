@@ -1,0 +1,30 @@
+{
+  "pursuit_id": 9,
+  "licitacion_id": "2026/0410",
+  "apartados": [
+    {
+      "id": 1,
+      "criterio": "Plan de implantación",
+      "descripcion": "Lote 1: sede central.",
+      "peso_pct": null,
+      "limite": null,
+      "vigente": true,
+      "estado": "listo",
+      "motivo": null,
+      "texto_ia": "El plan parte del cronograma que pide el pliego. Ampliamos la garantía sin coste.",
+      "generado_at": "2026-10-01T09:00:00Z",
+      "avisos": [{ "motivo": "compromiso", "texto": "Ampliamos la garantía sin coste." }],
+      "fuentes": [],
+      "texto_editado": "El plan parte del cronograma. Ampliamos la garantía, sin coste.",
+      "avisos_en_editado": [{ "motivo": "compromiso", "texto": "Ampliamos la garantía sin coste." }],
+      "editado_at": "2026-10-01T10:00:00Z",
+      "version": 2,
+      "documentos_propios": []
+    }
+  ],
+  "en_marcha": false,
+  "sin_estructura": null,
+  "pliego_cambiado": false,
+  "documentos_propios_fallidos": false,
+  "sin_documentos_propios": true
+}

@@ -559,8 +559,12 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   llega de cada cifra a sus contratos. Una pregunta que ya dice qué contratos
   busca no hereda los filtros de la anterior. Lo dudoso va aparte y con su
   motivo. Si no quiere que la IA lea la frase, la busca como palabras.
-- Si la frase pide algo que los filtros no miran (una certificación, si son
-  pymes), lo lee encima de la respuesta: lo que ve no lo tiene en cuenta.
+- Pregunta por lo que ganó una UTE o una pyme y por lo que quedó desierto. Cuando
+  el anuncio no lo dice, ve cuántos contratos se quedan fuera por eso.
+- Si la frase pide algo que los filtros no miran (una certificación, una
+  subcontratación), lo lee encima de la respuesta: lo que ve no lo tiene en cuenta.
+- Descarga en CSV todos los contratos de la respuesta (hasta 10.000), no solo los
+  que ve, con los dudosos señalados y su motivo.
 - Crea una alerta con los filtros de la respuesta, también si hoy no hay ningún
   contrato. Antes de crearla ve cuáles no guarda la regla.
 - Pregunta al asistente por esos mismos contratos, sin marcarlos: sus cifras son
@@ -1386,19 +1390,29 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
 
 ### CU-66 — Tener un primer borrador de la memoria técnica
 
-- **Quién:** equipo de preventa. **Dónde:** la oportunidad, por la API con la sesión
-  iniciada; todavía no tiene pantalla.
+- **Quién:** equipo de preventa. **Dónde:** ficha de la oportunidad, Oferta › «Borrador
+  de la memoria técnica».
 - Pide el borrador y va viendo cómo se redacta, apartado a apartado. Hay uno por cada
-  criterio de juicio de valor del pliego, con su peso. Si el pliego no trae esos
-  criterios, lo dice y no propone otra estructura. Salen los de todos los lotes; si dos
-  comparten nombre, se ve lo que dice cada uno.
+  criterio de juicio de valor del pliego, con su peso y el máximo de páginas si el pliego
+  lo dice sin contradecirse. Si el pliego no trae esos criterios, lo dice y no propone otra
+  estructura. Salen los de todos los lotes; si dos comparten nombre, se ve lo que dice
+  cada uno.
 - El texto sale solo del pliego. Lo que la IA afirma de la empresa se cambia por un hueco
   «[Completar: …]» y se enseña aparte, igual que las cifras y los nombres sin fuente. No lo
-  detecta todo: hay que leerlo entero antes de presentarlo.
-- Puede pedir otra vez un solo apartado, sin que cambien los demás.
+  detecta todo, y la pantalla pide revisarlo entero antes de presentarlo.
+- Junto a cada apartado ve extractos literales de los documentos de su organización, con
+  fichero y página, y los añade al texto si le sirven. Esos documentos no van a la IA.
+- Corrige cada apartado y puede pedir otra vez uno solo: lo que corrigió se conserva hasta
+  que lo descarte, aunque el pliego deje de traer ese criterio. Siempre ve de quién es el
+  texto, de la IA, de la IA corregido por el equipo o solo del equipo, también mientras se
+  redacta otra vez. Los avisos cuya frase sigue en lo corregido siguen a la vista, en la
+  pantalla y en el Word.
+- Si otra persona cambia el texto mientras confirma que lo descarta, no se borra: ve lo
+  nuevo y decide otra vez.
 - Si se acaba el uso de la IA a mitad, lo redactado se queda y luego sigue por donde iba.
   Cada apartado cuenta en el uso de quien lo pidió.
-- Quien solo lee lo ve, pero no lo pide. Nada se envía a ningún sitio.
+- Lo descarga en el mismo Word de la memoria. Quien solo lee lo ve y lo descarga, pero no
+  lo pide ni lo cambia. Nada se envía a ningún sitio.
 
 ## Trazabilidad
 
@@ -1471,7 +1485,7 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
 | **CU-63** Ver quién se presentó y quién perdió | [test_escenario_licitadores.py](../tests/test_escenario_licitadores.py) (x2) | — | [ficha-licitadores.test.tsx](../web/src/components/ficha/__tests__/ficha-licitadores.test.tsx) |
 | **CU-64** Revisar un documento de la oferta antes de presentarlo | [test_escenario_revision_documento.py](../tests/test_escenario_revision_documento.py) | — | [test_unit_revision_oferta.py](../tests/test_unit_revision_oferta.py)<br>[oferta.test.tsx](../web/src/app/(dashboard)/oportunidades/[id]/__tests__/oferta.test.tsx) |
 | **CU-65** Llegar a la segunda vuelta de un concurso que nadie ganó | [test_escenario_relanzamientos.py](../tests/test_escenario_relanzamientos.py) | — | [test_resultados_sin_adjudicar.py](../tests/test_resultados_sin_adjudicar.py)<br>[ficha-relanzamiento.test.tsx](../web/src/components/ficha/__tests__/ficha-relanzamiento.test.tsx) |
-| **CU-66** Tener un primer borrador de la memoria técnica | [test_escenario_borrador_memoria.py](../tests/test_escenario_borrador_memoria.py) | — | — |
+| **CU-66** Tener un primer borrador de la memoria técnica | [test_escenario_borrador_memoria.py](../tests/test_escenario_borrador_memoria.py) | — | [memoria.test.tsx](../web/src/app/(dashboard)/oportunidades/[id]/__tests__/memoria.test.tsx) |
 
 **66 casos**, 66 con recorrido y 0 sin él (ver `SIN_RECORRIDO` en `scripts/check_casos_uso.py`).
 

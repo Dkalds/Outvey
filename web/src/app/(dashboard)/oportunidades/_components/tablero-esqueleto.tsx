@@ -63,7 +63,7 @@ export function TableroEsqueleto() {
     <div data-slot="tablero-esqueleto" className="h-full overflow-hidden">
       <div className="max-xl:hidden">
         <div className={cn(MARCO, ALTO_BANDA, "relative")}>
-          <div className="px-7 pt-5">
+          <div className="px-6 pt-5">
             <TitularEsqueleto />
           </div>
           <div className={cn(REJILLA_FASES, "absolute inset-x-0 bottom-2")}>

@@ -100,7 +100,7 @@ export default function RendimientoView() {
       className="h-full overflow-y-auto aria-busy:[&_dl]:opacity-60 aria-busy:[&_h2]:opacity-60 aria-busy:[&_li]:opacity-60"
     >
       {data.pursuits_identified === 0 ? (
-        <div className={cn(MARCO, "space-y-2 px-4 pt-4 pb-7 md:px-7")}>
+        <div className={cn(MARCO, "space-y-2 px-4 pt-4 pb-7 md:px-6")}>
           <FraseBanda primera={cabeceraResultados(data).primera} />
           <p className="text-tf-lede font-normal">Elige un periodo más largo para ver las anteriores.</p>
         </div>

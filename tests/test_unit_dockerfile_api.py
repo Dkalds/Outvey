@@ -148,6 +148,21 @@ def test_la_web_de_compose_ve_lo_que_copia_su_dockerfile() -> None:
             assert primero not in excluidos, f"{origen} lo excluye {ignore}"
 
 
+def test_la_web_de_compose_se_compila_sabiendo_donde_esta_la_api() -> None:
+    """Next hornea en el build a dónde reenvía ``/api/*``: sin el arg, todo daba 404."""
+    web = _compose_servicio("web")
+    destino = web["build"]["args"]["API_PROXY_URL"]
+    assert destino == web["environment"]["API_BASE_URL"]
+
+    dockerfile = (ROOT / "docker" / "Dockerfile.web").read_text(encoding="utf-8")
+    builder = _instrucciones(dockerfile.split(" AS builder")[1].split(" AS runner")[0])
+    assert builder.index("ARG API_PROXY_URL") < builder.index("RUN npm run build")
+    # Con ella en el build, las páginas públicas consultan una API que aún no existe.
+    assert not any("API_BASE_URL" in linea for linea in builder)
+    config = (ROOT / "web" / "next.config.ts").read_text(encoding="utf-8")
+    assert "process.env.API_PROXY_URL ??" in config
+
+
 def test_la_descarga_del_modelo_no_depende_de_pyproject_ni_de_los_lockfiles() -> None:
     """Tocar ``pyproject.toml`` o un lockfile no debe volver a bajar ~470 MB de modelo."""
     builder = _instrucciones(DOCKERFILE.split("AS runtime")[0])

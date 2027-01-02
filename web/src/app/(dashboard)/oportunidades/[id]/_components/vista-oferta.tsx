@@ -5,6 +5,7 @@ import { GuionOfertaPanel } from "@/components/pliego/guion-oferta";
 import { AdjuntosPanel } from "@/components/pursuits/adjuntos-panel";
 import { idDeDocumento } from "@/components/pursuits/kit-fila";
 import { KitPresentacionPanel } from "@/components/pursuits/kit-presentacion";
+import { MemoriaTecnicaPanel } from "@/components/pursuits/memoria-tecnica";
 import { plazoVisual } from "@/components/pursuits/pursuit-presenters";
 import { Button } from "@/components/ui/button";
 import { usePuedeEscribir } from "@/hooks/use-organization";
@@ -26,7 +27,7 @@ const ENTREGADA = perfilDe(() => 30);
 
 /** Qué hay que presentar, qué falta y en qué día toca cada cosa. */
 export function VistaOferta() {
-  const { pursuit, abiertas, alternar, abrir, salida } = useFicha();
+  const { pursuit, abiertas, alternar, abrir, salida, guardia } = useFicha();
   const kit = usePursuitKit(pursuit.id).data;
   const pendiente = faltaPresentar(pursuit.status);
   const documentos = (kit?.items ?? []).map(({ clave, nombre, listo, tarea_vence }) => ({
@@ -103,6 +104,12 @@ export function VistaOferta() {
             </div>
             <GuionOfertaPanel
               licitacionId={pursuit.licitacion_id}
+              className={cn(SUPERFICIE_PANEL, "px-4 py-4 md:px-5")}
+            />
+            <MemoriaTecnicaPanel
+              pursuitId={pursuit.id}
+              licitacionId={pursuit.licitacion_id}
+              guardia={guardia}
               className={cn(SUPERFICIE_PANEL, "px-4 py-4 md:px-5")}
             />
           </div>

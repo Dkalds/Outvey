@@ -1,0 +1,15 @@
+{
+  "id": 11,
+  "pursuit_id": 42,
+  "organization_id": 7,
+  "filename": "Propuesta 2025.pdf",
+  "content_type": "application/pdf",
+  "size_bytes": 2048,
+  "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "uploaded_by_user_id": 2,
+  "uploaded_by_name": "Marta Díaz",
+  "indexable": true,
+  "index_status": "pending",
+  "index_error": null,
+  "created_at": "2026-12-26T10:00:00Z"
+}

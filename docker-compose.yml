@@ -5,6 +5,8 @@ services:
       # raíz excluye `web/` para que no entre en la imagen de la API.
       context: web
       dockerfile: ../docker/Dockerfile.web
+      args:
+        API_PROXY_URL: http://api:8080
     image: outvey-web:latest
     container_name: outvey-web
     restart: unless-stopped
@@ -50,6 +52,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://tenderflow:tenderflow@postgres:5432/tenderflow?sslmode=disable}  # pragma: allowlist secret -- contenedor local de dev, no es una credencial real
       # Redis es opt-in: configura REDIS_URL en .env para activar cache compartido.
       # Sin Redis, el API opera con fallbacks (rate limit en BD, cache memoria).
+      # El proxy de Next reutiliza sus conexiones: con los 5 s por defecto, la
+      # petición que coincide con el cierre sale como un 500 (ECONNRESET).
+      UVICORN_KEEPALIVE: ${UVICORN_KEEPALIVE:-600}
     depends_on:
       postgres:
         condition: service_healthy

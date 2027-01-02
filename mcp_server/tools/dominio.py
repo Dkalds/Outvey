@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated, Literal, NotRequired, Self, TypedDict
 
 from pydantic import (
@@ -41,6 +41,7 @@ from services.expediente import expediente_completo
 from services.investigador.consulta import ALIAS_CCAA
 from services.licitaciones import search_advanced
 from services.rag.fragmentos import Fragmento, fragmentos_de_pliego
+from shared.dates import hoy_peninsular
 
 #: Una fila de la base ya pasada por ``serializar_valor``: sus columnas no se fijan aquí.
 _Fila = dict[str, JsonValue]
@@ -182,7 +183,7 @@ class _EntradaAcotada(_Entrada):
 
     def cierre_minimo(self) -> str | None:
         """Con ``admite_ofertas``, hoy: lo que vence hoy aún entra."""
-        return datetime.now(UTC).date().isoformat() if self.admite_ofertas else None
+        return hoy_peninsular().isoformat() if self.admite_ofertas else None
 
 
 class _EntradaBuscarLicitaciones(_EntradaAcotada):

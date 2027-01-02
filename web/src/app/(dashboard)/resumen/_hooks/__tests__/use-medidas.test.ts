@@ -17,8 +17,8 @@ let cajas: Record<string, DOMRect>;
 
 const TUMBADO = new DOMRect(100, 50, 1000, 600);
 const DE_PIE = new DOMRect(0, 40, 390, 800);
-/** A 28 px de la derecha y del fondo del mapa tumbado, que es donde se ancla. */
-const fichaDe = (alto: number) => new DOMRect(700, 622 - alto, 372, alto);
+/** A 24 px de la derecha y del fondo del mapa tumbado, que es donde se ancla. */
+const fichaDe = (alto: number) => new DOMRect(704, 626 - alto, 372, alto);
 
 beforeEach(() => {
   observadores.clear();
@@ -81,7 +81,7 @@ describe("lo que tapa el mapa", () => {
   it.each([120, 250, 355])("tumbado, una ficha de %i px reserva el sitio de la más alta", (alto) => {
     // Al elegir otra cosa la ficha cambia de alto: con el suyo se moverían los puntos.
     const { result } = montar("ancha", { lienzo: TUMBADO, ficha: fichaDe(alto) });
-    expect(result.current?.ocupado).toEqual([{ x0: 592, y0: 209, x1: 980, y1: 580 }]);
+    expect(result.current?.ocupado).toEqual([{ x0: 596, y0: 213, x1: 984, y1: 584 }]);
   });
 
   it.each([

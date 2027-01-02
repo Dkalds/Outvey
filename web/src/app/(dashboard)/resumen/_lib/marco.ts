@@ -13,7 +13,7 @@ export const MAPA =
 export const LIENZO =
   "absolute inset-0 bg-[url(/costa/alta.svg)] bg-[length:100%_100%] @4xl:bg-[url(/costa/ancha.svg)]";
 export const PORTADA =
-  "relative z-10 flex w-fit flex-col items-start px-4 pt-5 md:px-7 md:pt-19 @4xl:absolute @4xl:top-[min(94px,10.4vh)] @4xl:left-7 @4xl:p-0";
+  "relative z-10 flex w-fit flex-col items-start px-4 pt-5 md:px-6 md:pt-19 @4xl:absolute @4xl:top-[min(94px,10.4vh)] @4xl:left-6 @4xl:p-0";
 /** Lo que va bajo el mapa: una lista en una pantalla estrecha y una fila en una ancha. */
 export const FRANJA =
-  "dark bg-rail text-foreground grid grow gap-x-6 px-4 py-2 md:px-7 @4xl:min-h-[136px] @4xl:content-center @4xl:py-0 @6xl:gap-x-8";
+  "dark bg-rail text-foreground grid grow gap-x-6 px-4 py-2 md:px-6 @4xl:min-h-[136px] @4xl:content-center @4xl:py-0 @6xl:gap-x-8";

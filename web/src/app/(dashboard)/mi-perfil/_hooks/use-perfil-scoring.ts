@@ -45,7 +45,7 @@ export const PERFIL_VACIO: PerfilValores = {
 };
 
 /** Respuesta del servidor → valores del formulario. */
-function valoresDe(data: UserProfile): PerfilValores {
+export function valoresDe(data: UserProfile): PerfilValores {
   return {
     weights: hydrateWeights(data.weights),
     afinidad_keywords: data.afinidad_keywords ?? [],

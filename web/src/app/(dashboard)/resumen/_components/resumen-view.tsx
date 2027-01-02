@@ -182,7 +182,7 @@ export function ResumenView() {
             <Link
               data-ocupa=""
               href={scopedHref(`/detalle?solo_abiertas=true&cierre_desde=${diaTras(mercado.hasta, 1)}`)}
-              className="text-rail-foreground text-tf-body group absolute top-[71.5%] left-4 md:left-7 @4xl:top-[12%] @4xl:left-[86%] @4xl:max-w-28"
+              className="text-rail-foreground text-tf-body group absolute top-[71.5%] left-4 md:left-6 @4xl:top-[12%] @4xl:left-[86%] @4xl:max-w-28"
             >
               <span className="font-display text-tf-lede text-foreground underline underline-offset-4 @4xl:block">
                 {cuantas(lejos)}
@@ -194,7 +194,7 @@ export function ResumenView() {
             // De ancho fijo: el plano cuenta con esta caja, y su texto sale del plano.
             <div
               data-ocupa=""
-              className="absolute inset-x-4 bottom-24 md:inset-x-7 @4xl:right-auto @4xl:bottom-7 @4xl:min-w-60"
+              className="absolute inset-x-4 bottom-24 md:inset-x-6 @4xl:right-auto @4xl:bottom-6 @4xl:min-w-60"
             >
               {hayPuntos && (
                 <p className="text-tf-meta text-rail-foreground min-h-lh">{cadaPunto && `Cada punto, ${cadaPunto}`}</p>
@@ -217,7 +217,7 @@ export function ResumenView() {
             data-ficha-pegada={elegida ? "" : undefined}
             aria-label={licitacion ? "Licitación elegida" : "Cierres elegidos"}
             className={cn(
-              "border-divider bg-card text-card-foreground relative mx-4 -mt-21 mb-4 rounded-xl border px-5 pt-4.5 pb-1.5 md:mx-7 @4xl:absolute @4xl:right-7 @4xl:bottom-7 @4xl:m-0 @4xl:w-[clamp(290px,25%,372px)] @4xl:px-6 @4xl:pt-5.5 @4xl:pb-3.5",
+              "border-divider bg-card text-card-foreground relative mx-4 -mt-21 mb-4 rounded-xl border px-5 pt-4.5 pb-1.5 md:mx-6 @4xl:absolute @4xl:right-6 @4xl:bottom-6 @4xl:m-0 @4xl:w-[clamp(290px,25%,372px)] @4xl:px-6 @4xl:pt-5.5 @4xl:pb-3.5",
               // En un teléfono el mapa no cabe entero con la ficha: al tocar un punto se queda a
               // la vista. Tumbado no, que taparía la pantalla.
               elegida && "z-20 @max-4xl:[@media(min-height:40rem)]:sticky @max-4xl:[@media(min-height:40rem)]:bottom-3",
@@ -250,7 +250,7 @@ export function ResumenView() {
         <PedirTecnologias
           key={organizacion}
           onGuardado={alPrincipio}
-          className="dark bg-rail text-foreground md:[&_form]:px-7 md:[&>[role=note]]:px-7"
+          className="dark bg-rail text-foreground md:[&_form]:px-6 md:[&>[role=note]]:px-6"
         />
       )}
       {!pasos.enLugarDePuertas && (

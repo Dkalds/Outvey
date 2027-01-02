@@ -1552,6 +1552,17 @@ describe("EnPlazoView: fichas, selección y exportar", () => {
     expect(nombre).toBe("licitaciones_abiertas");
   });
 
+  it("si no se puede exportar, lo dice", async () => {
+    vi.spyOn(seleccion, "descargarCsv").mockImplementation(() => {
+      throw new Error("sin red");
+    });
+    const avisar = vi.spyOn(toast, "error").mockImplementation(() => undefined);
+    pintar();
+    await titular(/^3 /);
+    fireEvent.click(screen.getAllByRole("button", { name: "Exportar la lista" })[0]);
+    await waitFor(() => expect(avisar).toHaveBeenCalledWith("No se pudo exportar la lista", expect.anything()));
+  });
+
   it("compara las marcadas, y limpiar cierra también el comparador", async () => {
     pintar();
     await titular(/^3 /);

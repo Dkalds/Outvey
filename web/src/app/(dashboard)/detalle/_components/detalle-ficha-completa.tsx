@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { PanelError, PanelLoading } from "@/components/console/panel";
@@ -13,6 +13,7 @@ import { urlHttp } from "@/lib/url-http";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { formatNumber } from "@/lib/utils";
 import type { PasoDeFicha, PasosDeFicha } from "../_hooks/use-ficha-completa";
+import { usePieza } from "../_hooks/use-pieza";
 
 /** El alto de la cabecera y de la tira de cifras: la ficha no salta cuando llega. */
 function CuerpoEnCamino() {
@@ -30,22 +31,6 @@ function CuerpoEnCamino() {
 const cargarCuerpo = () => import("./detalle-ficha-cuerpo").then((modulo) => modulo.DetalleFichaCuerpo);
 // eslint-disable-next-line no-restricted-syntax -- solo hidrata lo que ya pintó el servidor: con un `Suspense` propio, al repintarse la página se cambiaría por el hueco
 const CuerpoDelServidor = dynamic(cargarCuerpo);
-
-/**
- * El contenido de la ficha: el que pintó el servidor o, si la abre el navegador, el que llega con su
- * `import()`. Este va en estado y no con `dynamic`: `React.lazy` enseña el hueco 300 ms aunque el trozo ya esté.
- */
-function useCuerpo(pintadoConDatos: boolean) {
-  const hidratado = useHidratado();
-  const [Cuerpo, setCuerpo] = useState<typeof CuerpoDelServidor | null>(() =>
-    !hidratado && pintadoConDatos ? CuerpoDelServidor : null,
-  );
-  const [fallo, setFallo] = useState<unknown>(null);
-  useEffect(() => {
-    if (!Cuerpo && !fallo) cargarCuerpo().then((componente) => setCuerpo(() => componente), setFallo);
-  }, [Cuerpo, fallo]);
-  return { Cuerpo, fallo, reintentar: () => setFallo(null) };
-}
 
 function BotonPaso({
   etiqueta,
@@ -117,7 +102,12 @@ export function DetalleFichaCompleta({
   const { posicion, anterior, siguiente } = pasos;
   const anuncio = urlHttp(licitacion?.url);
   const ficha = useRef<HTMLDivElement>(null);
-  const { Cuerpo, fallo, reintentar } = useCuerpo(licitacion !== null);
+  const hidratado = useHidratado();
+  const {
+    Pieza: Cuerpo,
+    error: fallo,
+    reintentar,
+  } = usePieza(cargarCuerpo, idExterno, !hidratado && licitacion ? CuerpoDelServidor : null);
   return (
     <div
       ref={ficha}
@@ -162,7 +152,7 @@ export function DetalleFichaCompleta({
           <div className="mx-auto max-w-[640px] px-4 py-8">
             <PanelError
               title="No se pudo cargar la licitación"
-              error={error || undefined}
+              error={error || fallo}
               onRetry={() => {
                 ficha.current?.focus();
                 if (fallo) reintentar();

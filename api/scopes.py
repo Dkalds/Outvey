@@ -145,9 +145,9 @@ _PREFIX_SCOPE_RULES: tuple[_ReglaPrefijo, ...] = (
     _ReglaPrefijo(("/api/v1/feature-flags",), "feature_flags:read", "admin"),
     _ReglaPrefijo(("/api/v1/admin", "/api/v1/security", "/api/v1/webhooks"), "admin"),
     # ── Consultas, exports, analítica y catálogo ────────────────────────────
+    _ReglaPrefijo(("/api/v1/exports", "/api/v1/investigador/exportar"), "exports:read"),
     # `/investigador/preguntar` solo lee y, como `/ask`, gasta IA.
     _ReglaPrefijo(("/api/v1/ask", "/api/v1/investigador"), "ask:read"),
-    _ReglaPrefijo(("/api/v1/exports",), "exports:read"),
     _ReglaPrefijo(("/api/v1/analytics",), "analytics:read"),
     _ReglaPrefijo(("/api/v1/empresas/reviews",), "admin"),
     _ReglaPrefijo(("/api/v1/empresas",), "empresas:read"),
@@ -213,7 +213,7 @@ _RUTAS_PERSONALES: tuple[str, ...] = (
 #: no lo cerraría. Los avisos push son del navegador que los activa, y una clave no lo es.
 _SOLO_SESION_PATTERN: re.Pattern[str] = re.compile(
     r"^/api/v1/(?:pursuits/[^/]+/"
-    r"(?:costes|memoria|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
+    r"(?:costes|memoria(?:\.docx)?|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
     r"|organizations/[^/]+/documentos|exports/calendario/enlace"
     r"|me/notification-preferences/push)(?:/|$)"
 )

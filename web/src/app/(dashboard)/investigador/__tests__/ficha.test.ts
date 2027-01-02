@@ -48,6 +48,11 @@ describe("chipsDeFicha", () => {
     expect(textos({ duracion_max: 12 })).toEqual(["Duración: hasta 1 año"]);
   });
 
+  it("quién ganó y si quedó desierto, en palabras", () => {
+    expect(textos({ adjudicataria: "pyme" })).toEqual(["Ganados por pymes"]);
+    expect(textos({ adjudicataria: "ute", situacion: "desierta" })).toEqual(["Ganados por una UTE", "Desiertos"]);
+  });
+
   it("un límite de cero es un filtro; un campo vacío, no", () => {
     expect(textos({ baja_max: 0, ofertas_max: 0, baja_min: null, texto: [] })).toEqual([
       "Baja: hasta 0%",
@@ -65,6 +70,7 @@ describe("chipsDeFicha", () => {
       organos: ["INTA"],
       organos_excluir: ["ISDEFE"],
       empresas: ["Indra"],
+      adjudicataria: "ute",
       ccaa: ["Madrid"],
       provincia: ["Toledo"],
       procedimiento: ["1"],
@@ -203,6 +209,18 @@ describe("textoAviso", () => {
       "El importe no suma 1 acuerdo marco: es un máximo, no un contrato.",
     );
     expect(textoAviso({ tipo: "techos_de_marco", n: 2 }, "ranking_empresas")).toMatch(/2 acuerdos marco: son/);
+  });
+
+  it("lo que no consta no se cuenta como un no", () => {
+    expect(textoAviso({ tipo: "pyme_desconocida", n: 1 }, "listado")).toBe(
+      "1 contrato cumple lo demás, pero no publica si lo ganó una pyme.",
+    );
+    expect(textoAviso({ tipo: "desierta_desconocida", n: 2 }, "listado")).toBe(
+      "2 contratos cumplen lo demás, pero no consta si quedaron desiertos.",
+    );
+    expect(textoAviso({ tipo: "desierta_en_parte", n: 2 }, "recuento")).toBe(
+      "No se cuentan 2 contratos con algún lote desierto: no consta que lo estén todos.",
+    );
   });
 
   it("un repetido se esconde de la lista y cuenta en la cifra", () => {

@@ -71,6 +71,23 @@ def test_dos_reglas_que_solo_difieren_en_una_lista_no_comparten_resultados() -> 
     assert clave(regla(cpv="72")) == clave(regla(cpvs=["72"]))
 
 
+def test_el_detalle_solo_cuenta_aparte_si_no_le_caben_todas() -> None:
+    """Contar costaba casi lo mismo que listar, y se hacía por cada regla al abrir la pantalla."""
+    regla = watchlist_rules.WatchlistRule(keyword="sap")
+    filas = [{"id_externo": str(n)} for n in range(3)]
+    with (
+        patch.object(
+            watchlist_rules, "listar_matches", side_effect=lambda *_, limit: filas[:limit]
+        ),
+        patch.object(watchlist_rules, "contar_matches", return_value=3) as contar,
+    ):
+        assert watchlist_rules.detalle_con_total(regla, 4)[1] == 3
+        contar.assert_not_called()
+        for justas in (2, 3):
+            assert watchlist_rules.detalle_con_total(regla, justas)[1] == 3
+        assert contar.call_count == 2
+
+
 def test_el_feed_agenda_y_job_no_comparten_perfil_entre_ambitos() -> None:
     filas = [_fila(v, banda_min="Tibia", user_id=3) for v in ("private", "organization")]
     with patch.object(watchlist_rules, "filas_de_reglas", return_value=filas):

@@ -8,6 +8,7 @@ from typing import Any
 
 from db.database import connect
 from db.repositories.organo_adscripcion import FilaAdscripcion, guardar
+from db.repositories.resultados import ResultadoSinAdjudicar, reemplazar_de_expedientes
 from db.upsert import (
     Adjudicacion,
     Licitacion,
@@ -27,9 +28,13 @@ FIRMES: Mapping[str, Sequence[str]] = {
 
 
 def contrato(id_externo: str, **campos: Any) -> None:
-    """Un contrato. ``adjudicaciones`` y ``lotes`` son listas de sus campos."""
+    """Un contrato. ``adjudicaciones`` y ``lotes`` son listas de sus campos.
+
+    ``sin_adjudicar``, el motivo de cada lote que nadie ganó, o del expediente en ``""``.
+    """
     adjudicaciones = campos.pop("adjudicaciones", ())
     lotes = campos.pop("lotes", ())
+    sin_adjudicar = campos.pop("sin_adjudicar", {})
     base = {"titulo": f"Contrato {id_externo}", "estado": "PUB", "fecha_publicacion": "2026-06-01"}
     upsert_licitaciones([Licitacion(id_externo=id_externo, **(base | campos))])
     ids = (
@@ -48,6 +53,14 @@ def contrato(id_externo: str, **campos: Any) -> None:
             )
             for a in adjudicaciones
         ],
+    )
+    reemplazar_de_expedientes(
+        {
+            id_externo: [
+                ResultadoSinAdjudicar(id_externo, motivo, lote)
+                for lote, motivo in sin_adjudicar.items()
+            ]
+        }
     )
 
 

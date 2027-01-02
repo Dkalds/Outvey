@@ -9,14 +9,24 @@
  * oportunidad de la que salen. Quien los lee puede abrir el fichero y
  * comprobarlo; la descarga es la de siempre, por enlace firmado que caduca.
  *
- * Lo usan el hilo del asistente (`chat-thread.tsx`) y el guion de la oferta
- * (`pliego/guion-oferta.tsx`).
+ * Lo usan el hilo del asistente (`chat-thread.tsx`), el guion de la oferta
+ * (`pliego/guion-oferta.tsx`) y el borrador de la memoria (`memoria-apartado.tsx`).
  */
 import Link from "next/link";
 import { useDescargarAdjunto } from "@/hooks/use-pursuit-adjuntos";
 import type { CitaOrganizacion } from "@/lib/api-types";
 
-export function CitasOrganizacion({ citas }: { citas: CitaOrganizacion[] }) {
+export function CitasOrganizacion({
+  citas,
+  ocupado = false,
+  onAnadir,
+}: {
+  citas: CitaOrganizacion[];
+  /** El texto se está guardando: lo que se añada ahora se perdería. */
+  ocupado?: boolean;
+  /** Lleva el extracto a un texto que se está escribiendo; sin él, solo se leen. */
+  onAnadir?: (cita: CitaOrganizacion) => void;
+}) {
   const descargar = useDescargarAdjunto();
   if (citas.length === 0) return null;
   return (
@@ -35,6 +45,17 @@ export function CitasOrganizacion({ citas }: { citas: CitaOrganizacion[] }) {
           </span>
           <span className="block">{cita.cita}</span>
           <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+            {onAnadir && (
+              <button
+                type="button"
+                aria-label={`Añadir al texto el extracto de ${cita.filename}`}
+                disabled={ocupado}
+                onClick={() => onAnadir(cita)}
+                className="text-primary font-medium hover:underline disabled:opacity-50"
+              >
+                Añadir al texto
+              </button>
+            )}
             <Link href={`/oportunidades/${cita.pursuit_id}`} className="text-primary font-medium hover:underline">
               Oportunidad: {cita.licitacion_titulo ?? cita.licitacion_id}
             </Link>

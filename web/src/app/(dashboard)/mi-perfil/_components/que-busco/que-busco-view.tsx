@@ -83,7 +83,7 @@ export function QueBuscoView({ perfil, previa }: { perfil: Perfil; previa: Vista
     <div ref={cuerpo} tabIndex={-1} className="h-full overflow-y-auto outline-none">
       <div className="relative">
         <div className={MARCO}>
-          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-5 pb-6 md:px-7">
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 px-4 pt-5 pb-6 md:px-6">
             <div className="min-w-0 flex-[1_1_20rem]">
               <FraseBanda
                 primera={
@@ -124,7 +124,7 @@ export function QueBuscoView({ perfil, previa }: { perfil: Perfil; previa: Vista
           </div>
         )}
       </div>
-      <div className={cn(MARCO, "px-4 pt-1 pb-8 md:px-7")}>
+      <div className={cn(MARCO, "px-4 pt-1 pb-8 md:px-6")}>
         <RangoDeImporte rango={valores} onCambio={(rango) => perfil.cambiar(rango)} />
       </div>
 

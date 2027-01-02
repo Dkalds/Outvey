@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useQueryState } from "nuqs";
+import type { Guardia } from "@/components/aviso-cambios-sin-guardar";
 import { EnlaceIr, PanelError } from "@/components/console/panel";
 import { panelDePestana } from "@/components/console/panel-tabs";
 import { usePursuit, type Pursuit } from "@/hooks/use-pursuits";
@@ -62,19 +63,25 @@ function Ficha({ pursuit, tab, onTab }: { pursuit: Pursuit; tab: string | null; 
   const { vista } = lugar;
 
   const alternar = (fila: Fila, abierta: boolean) => setAbiertas((antes) => ({ ...antes, [fila]: abierta }));
-  const irA = (destino: Vista, ancla?: string) => {
-    onTab(destino);
-    // Sin bloque al que ir, a su pestaña: el enlace que se pulsó se va con la vista vieja.
-    if (ancla) cuandoEste(`#${ancla}`, llevarA);
-    else cuandoEste(`#ficha-tab-${destino}`, (pestana) => pestana.focus());
-  };
+  const guardia: Guardia = React.useRef(null);
+  const dejarPor = (destino: Vista, irse: () => void) =>
+    destino !== vista && guardia.current ? guardia.current(irse) : irse();
+  const irA = (destino: Vista, ancla?: string) =>
+    dejarPor(destino, () => {
+      onTab(destino);
+      // Sin bloque al que ir, a su pestaña: el enlace que se pulsó se va con la vista vieja.
+      if (ancla) cuandoEste(`#${ancla}`, llevarA);
+      else cuandoEste(`#ficha-tab-${destino}`, (pestana) => pestana.focus());
+    });
   const completar = (destino: LugarPaso) => {
     if (destino === "oferta" || destino === "responsable" || destino === "campos") {
       setDialogo(destino);
     } else if (destino === "proxima") {
-      alternar("tareas", true);
-      onTab("resumen");
-      cuandoEste(`#${ANCLA_TAREAS} form input`, llevarA);
+      dejarPor("resumen", () => {
+        alternar("tareas", true);
+        onTab("resumen");
+        cuandoEste(`#${ANCLA_TAREAS} form input`, llevarA);
+      });
     } else {
       if (destino === "entrega") alternar("entrega", true);
       const [donde, ancla] = ANCLA_DE_LUGAR[destino];
@@ -88,7 +95,9 @@ function Ficha({ pursuit, tab, onTab }: { pursuit: Pursuit; tab: string | null; 
 
   const Contenido = VISTA[vista];
   return (
-    <FichaProvider value={{ pursuit, vista, irA, abrir: setDialogo, completar, salida, abiertas, alternar, rio }}>
+    <FichaProvider
+      value={{ pursuit, vista, irA, abrir: setDialogo, completar, salida, abiertas, alternar, rio, guardia }}
+    >
       <BarraFicha onConversacion={() => setConversando(true)} />
       <div {...panelDePestana("ficha", vista)} className="focus-visible:-outline-offset-2">
         <Contenido />

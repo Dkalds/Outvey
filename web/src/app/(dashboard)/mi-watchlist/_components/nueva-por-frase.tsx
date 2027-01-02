@@ -105,7 +105,7 @@ export function NuevaPorFrase({
           haces={[{ id: "nueva", luz: regla ? "encendido" : "apagado", puntos: muestra.map((fila) => puntoDe(fila)) }]}
         />
         <form
-          className="relative px-4 pt-4 pb-6 md:px-7 xl:w-[45%]"
+          className="relative px-4 pt-4 pb-6 md:px-6 xl:w-[45%]"
           onSubmit={(evento) => {
             evento.preventDefault();
             if (escrito.trim() && !guardando) void encender();
@@ -208,7 +208,7 @@ function Cuantas({ previa }: { previa: PreviewRegla }) {
   return (
     <div
       aria-live="polite"
-      className="relative px-4 pb-6 md:px-7 xl:absolute xl:inset-y-0 xl:right-0 xl:left-[84.6%] xl:flex xl:flex-col xl:justify-center xl:p-0"
+      className="relative px-4 pb-6 md:px-6 xl:absolute xl:inset-y-0 xl:right-0 xl:left-[84.6%] xl:flex xl:flex-col xl:justify-center xl:p-0"
     >
       <p className="text-tf-body font-medium">
         <span className="font-display tf-tnum text-tf-titular block leading-none font-semibold">

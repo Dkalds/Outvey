@@ -41,7 +41,7 @@ export function EnJuegoAncho({ datos, children }: { datos: DatosEnJuego; childre
           onElegir={datos.irATarjeta}
         />
         {/* Sin eventos de puntero en el hueco: debajo están las boyas. */}
-        <div className="pointer-events-none relative flex justify-between gap-6 px-7 pt-3.5 [&>*]:pointer-events-auto">
+        <div className="pointer-events-none relative flex justify-between gap-6 px-6 pt-3.5 [&>*]:pointer-events-auto">
           <Titular enJuego={enJuego} plazo={plazo} onDecidir={datos.decidir} onReintentar={datos.recargarCifras} />
           {enJuego && metrics ? <Cifras enJuego={enJuego} metrics={metrics} className="flex-none" /> : null}
         </div>

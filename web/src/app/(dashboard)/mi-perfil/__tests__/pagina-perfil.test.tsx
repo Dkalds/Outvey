@@ -7,7 +7,7 @@
  * activación de reajuste es su sello en `localStorage`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("next/navigation", () => import("@/test/navegacion-superficial"));
@@ -16,9 +16,10 @@ vi.mock("@/lib/analytics", async (importOriginal) => ({
   registrarEvento: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ useSession: () => ({ user: { user_id: "1" } }) }));
+const organizacion = vi.hoisted(() => ({ actual: 7 }));
 vi.mock("@/hooks/use-organization", () => ({
   organizacionResuelta: (id: unknown) => id !== undefined,
-  useActiveOrganizationId: () => 7,
+  useActiveOrganizationId: () => organizacion.actual,
   useOrganizationMembers: () => ({ data: [] }),
   useOrganizations: () => ({ data: [{ id: 7, name: "Equipo", role: "member" }] }),
 }));
@@ -29,7 +30,8 @@ import { respuestaDeContrato } from "@/test/contrato";
 import { irA } from "@/test/navegacion-superficial";
 import { conProveedores } from "@/test/proveedores";
 import { apiDoble } from "@/test/respuesta-api";
-import { RETRASO_VISTA_PREVIA_MS } from "../_hooks/use-vista-previa";
+import { cuerpoDePerfil, PERFIL_VACIO } from "../_hooks/use-perfil-scoring";
+import { RETRASO_VISTA_PREVIA_MS, useVistaPrevia } from "../_hooks/use-vista-previa";
 import MiPerfilPage from "../page";
 import { perfilEnServidor } from "./perfil-en-servidor";
 
@@ -143,6 +145,7 @@ const guardados = () => api.llamadas(`PUT ${PERFIL}`).map(({ cuerpo }) => cuerpo
 const ensuciar = () => fireEvent.click(boton("Quitar servicios"));
 
 beforeEach(() => {
+  organizacion.actual = 7;
   irA("/mi-perfil");
   window.localStorage.clear();
   Element.prototype.scrollTo ??= () => {};
@@ -410,7 +413,9 @@ describe("la vista previa", () => {
     montar();
     await cargado();
     const previas = () => api.llamadas(PREVIA_RUTA);
-    // Una sola, y con el perfil guardado: no con los valores por defecto.
+    // Una sola, y con el perfil guardado: no con los valores por defecto. Cuando el
+    // formulario lleva quieto el retraso, lo que trae es lo mismo y no se pide otra vez.
+    await new Promise((resolver) => setTimeout(resolver, RETRASO_VISTA_PREVIA_MS + 200));
     expect(previas()).toHaveLength(1);
     expect(previas()[0].cuerpo).toMatchObject({ afinidad_keywords: ["sap", "servicios"], organization_id: 7 });
     expect(previas()[0].cuerpo).not.toHaveProperty("visibility");
@@ -424,6 +429,40 @@ describe("la vista previa", () => {
     // Guardarlo vuelve a preguntar: lo guardado ya es otro.
     fireEvent.click(guardar()!);
     await waitFor(() => expect(previas().length).toBeGreaterThan(2), { timeout: 3000 });
+  });
+
+  it("la primera no espera a que el formulario se quede quieto: sale con lo guardado", async () => {
+    const guardado = cuerpoDePerfil({ ...PERFIL_VACIO, afinidad_keywords: ["sap"] }, 7);
+    renderHook(() => useVistaPrevia(cuerpoDePerfil(PERFIL_VACIO, 7), { enabled: true, guardado }), {
+      wrapper: conProveedores(),
+    });
+    await waitFor(() => expect(api.llamadas(PREVIA_RUTA)).toHaveLength(1), { timeout: RETRASO_VISTA_PREVIA_MS / 2 });
+    expect(api.llamadas(PREVIA_RUTA)[0].cuerpo).toMatchObject({ afinidad_keywords: ["sap"] });
+  });
+
+  it("con cambios sin guardar, al volver de otra pestaña no enseña lo de antes de cambiarlo", async () => {
+    api.respuestas[PREVIA_RUTA] = (cuerpo) => [
+      200,
+      { ...PREVIA, para_ti: (cuerpo as { afinidad_keywords: string[] }).afinidad_keywords.length === 1 ? 90 : 127 },
+    ];
+    montar();
+    await cargado();
+    ensuciar();
+    fireEvent.click(screen.getByRole("tab", { name: "Avisos" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Qué busco" }));
+    expect(screen.queryByText("127 son para ti.", { exact: false })).not.toBeInTheDocument();
+    expect(await screen.findByText("90 son para ti.", { exact: false }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("al cambiar de organización pregunta por la nueva, no con el perfil de la anterior", async () => {
+    const { rerender } = montar();
+    await cargado();
+    // Con el retraso ya cumplido, lo asentado es el perfil de la primera.
+    await new Promise((resolver) => setTimeout(resolver, RETRASO_VISTA_PREVIA_MS + 200));
+    organizacion.actual = 8;
+    rerender(<MiPerfilPage />);
+    await waitFor(() => expect(api.llamadas(PREVIA_RUTA)).toHaveLength(2), { timeout: 3000 });
+    expect(api.llamadas(PREVIA_RUTA)[1].cuerpo).toMatchObject({ organization_id: 8 });
   });
 
   it("si falla lo dice, y el perfil se sigue pudiendo cambiar", async () => {

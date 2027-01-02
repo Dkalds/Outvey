@@ -2,7 +2,7 @@
 // El historial del navegador no existe en jsdom, y `nuqs` lee y escribe en él.
 import { expect, test, type Page } from "./base";
 import { SEED_LICITACION } from "./fixtures";
-import { retenerTrozos } from "./trozos";
+import { retenerTrozos, tirarTrozos } from "./trozos";
 
 test("«Atrás» quita el filtro que se acaba de escribir, sin salir de la lista", async ({ page }) => {
   await page.goto("/detalle");
@@ -106,6 +106,61 @@ test("al llegar la ficha anclada, la tabla no cambia de ancho", async ({ page })
   expect(await ancho()).toBe(antes);
 });
 
+// A 1280 la ficha va anclada junto a la tabla; a 1024, en una hoja encima.
+for (const ancho of [1280, 1024]) {
+  test(`a ${ancho} px, si no llega el panel de la ficha la lista sigue, y se puede reintentar`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const { caidos, recuperar } = await tirarTrozos(page, /min\(36rem,94vw\)/);
+    await page.goto("/detalle");
+    const titulo = page.getByRole("row").getByRole("link", { name: SEED_LICITACION.titulo });
+    await expect.poll(() => caidos.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    const tabla = page.getByRole("table");
+    const antes = (await tabla.boundingBox())!.width;
+    await titulo.click();
+    const ficha = page.getByRole("complementary", { name: "Ficha de la licitación" });
+    await expect(ficha.getByRole("alert")).toContainText("Si se repite, recarga la página.");
+    await expect(titulo).toBeVisible();
+    // Encima no le quita sitio a la tabla; anclada, sí.
+    if (ancho < 1280) expect((await tabla.boundingBox())!.width).toBe(antes);
+
+    recuperar();
+    await ficha.getByRole("button", { name: "Reintentar" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Abrir la ficha completa" })).toBeVisible();
+    await expect(page.locator("body")).not.toBeFocused();
+  });
+}
+
+for (const [como, volverAPedir] of [
+  [
+    "al marcar otra fila",
+    (page: Page) =>
+      page
+        .getByRole("checkbox", { name: /^Seleccionar / })
+        .nth(3)
+        .click(),
+  ],
+  ["al reintentar", (page: Page) => page.getByRole("button", { name: "Reintentar" }).press("Enter")],
+] as const) {
+  test(`si no llega la barra de selección la lista sigue, lo dice, y ${como} se vuelve a pedir`, async ({ page }) => {
+    const { caidos, recuperar } = await tirarTrozos(page, /Limpiar selección/);
+    await page.goto("/detalle");
+    await expect.poll(() => caidos.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await page
+      .getByRole("row")
+      .getByRole("checkbox", { name: /^Seleccionar / })
+      .nth(1)
+      .click();
+    const aviso = page.getByText("No se pudieron cargar las acciones de la selección");
+    await expect(aviso).toBeVisible();
+
+    recuperar();
+    await volverAPedir(page);
+    await expect(page.getByRole("group", { name: "Selección" })).toBeVisible();
+    await expect(aviso).toBeHidden();
+    await expect(page.locator("body")).not.toBeFocused();
+  });
+}
+
 // El titular dice los filtros, y «Quitar todos» y «Avísame» salen con el primero: si algo saltara de línea, la tabla
 // bajaría. A 1250 px es donde menos sobra: los mandos acaban de ganar su nombre.
 for (const ancho of [768, 1130, 1250, 1280]) {
@@ -152,17 +207,12 @@ test.describe("en el móvil", () => {
   });
 
   test("si el contenido de la ficha no llega, lo dice en ella y se puede reintentar", async ({ page }) => {
-    let caida = true;
-    await page.route("**/_next/static/**/*.js", async (ruta) => {
-      const respuesta = await ruta.fetch();
-      if (caida && /ficha-competencia/.test(await respuesta.text())) await ruta.abort();
-      else await ruta.fulfill({ response: respuesta });
-    });
+    const { recuperar } = await tirarTrozos(page, /ficha-competencia/);
     await abrirFicha(page);
     const ficha = fichaCompleta(page);
     await expect(ficha.getByRole("alert")).toContainText("No se pudo cargar la licitación");
 
-    caida = false;
+    recuperar();
     await ficha.getByRole("button", { name: "Reintentar" }).click();
     await expect(ficha.getByRole("heading", { name: SEED_LICITACION.titulo })).toBeVisible();
   });

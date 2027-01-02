@@ -53,7 +53,7 @@ export function ActividadView({
   return (
     <div className="h-full overflow-y-auto">
       <div className="bg-rail xl:grid xl:grid-cols-[minmax(0,1fr)_26rem] xl:grid-rows-[auto_1fr]">
-        <div className={cn(MARCO, "min-w-0 space-y-4 px-4 pt-3 pb-4 md:px-7 xl:col-start-1")}>
+        <div className={cn(MARCO, "min-w-0 space-y-4 px-4 pt-3 pb-4 md:px-6 xl:col-start-1")}>
           <div aria-live="polite">
             {pulso.data ? (
               <FraseBanda {...fraseActividad(pulso.data, ofertas, quien)} />
@@ -72,7 +72,7 @@ export function ActividadView({
         ) : null}
         <div className={cn(MARCO, "min-w-0 xl:col-start-1 xl:row-start-2")}>
           {pulso.isError ? (
-            <div className="px-4 pb-6 md:px-7">
+            <div className="px-4 pb-6 md:px-6">
               <PanelError
                 title="No se pudo cargar en qué anda el equipo"
                 error={pulso.error}
@@ -80,7 +80,7 @@ export function ActividadView({
               />
             </div>
           ) : !pulso.data ? (
-            <div aria-hidden="true" className="space-y-3 px-4 pb-6 md:px-7">
+            <div aria-hidden="true" className="space-y-3 px-4 pb-6 md:px-6">
               {["a", "b", "c", "d", "e"].map((fila) => (
                 <Skeleton key={fila} className="h-10 w-full" />
               ))}
@@ -88,13 +88,13 @@ export function ActividadView({
           ) : ofertas.length ? (
             <Pulsos actividad={actividad} desde={pulso.data.desde} onElegir={abrir} />
           ) : (
-            <p className="text-tf-body text-rail-muted px-4 pb-8 md:px-7">
+            <p className="text-tf-body text-rail-muted px-4 pb-8 md:px-6">
               {quien ? "Ni lleva ninguna ni ha tocado ninguna en dos semanas." : "Cada oferta que abras saldrá aquí."}
             </p>
           )}
         </div>
       </div>
-      <div className="space-y-12 px-4 py-8 md:px-7">
+      <div className="space-y-12 px-4 py-8 md:px-6">
         {pulso.data?.truncado ? (
           <p className="text-tf-meta text-muted-foreground">
             Son las {formatNumber(pulso.data.ofertas?.length)} que se abrieron antes: hay más.
