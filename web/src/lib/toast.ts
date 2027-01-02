@@ -21,6 +21,7 @@ type Llamada = (sonner: Sonner) => void;
 
 let sonner: Sonner | null = null;
 let carga: Promise<void> | null = null;
+// shortcut: los que no se pudieron enseñar salen todos con el siguiente, aunque sean de hace rato; darles caducidad si alguien los toma por el de ahora.
 let pendientes: Llamada[] = [];
 
 /** Descarga Sonner una vez y entrega lo que esperaba. Exportada para el `Toaster` y los tests. */
@@ -40,7 +41,19 @@ export function cargarSonner(): Promise<void> {
   return carga;
 }
 
+let pedidos = 0;
+const oyentes = new Set<() => void>();
+
+/** Cuántos avisos se han pedido: con uno más, el `Toaster` que no llegó se vuelve a pedir. */
+export const avisosPedidos = () => pedidos;
+export function alPedirAviso(oyente: () => void) {
+  oyentes.add(oyente);
+  return () => void oyentes.delete(oyente);
+}
+
 function llamar(llamada: Llamada): void {
+  pedidos += 1;
+  for (const oyente of oyentes) oyente();
   if (sonner) {
     llamada(sonner);
     return;

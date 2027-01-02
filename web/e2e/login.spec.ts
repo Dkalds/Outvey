@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./base";
 import { DEMO_USER } from "./fixtures"; // Recorre CU-01 de docs/casos-de-uso.md.
+import { tirarTrozos } from "./trozos";
 
 /**
  * El login se prueba sin sesión previa: estos specs vacían el storageState que
@@ -13,6 +14,20 @@ import { DEMO_USER } from "./fixtures"; // Recorre CU-01 de docs/casos-de-uso.md
  */
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+test("si no llega la pieza de los avisos se puede entrar igual", async ({ page }) => {
+  const { caidos } = await tirarTrozos(page, /data-sonner-toaster/);
+  await page.goto("/login");
+  // Dos: la web reintenta una vez cada trozo que no llega.
+  await expect.poll(() => caidos.length, { timeout: 20_000 }).toBeGreaterThan(1);
+  await page.waitForLoadState("networkidle");
+  // Al entrar se cambia de documento, y lo que siguiera interceptado fallaría a medias.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.getByLabel(/email|correo/i).fill(DEMO_USER.email);
+  await page.locator("#password").fill(DEMO_USER.password);
+  await page.getByRole("button", { name: /^Iniciar/i }).click();
+  await expect(page).toHaveURL(/\/resumen/, { timeout: 20_000 });
+});
 
 test.describe("Formulario de acceso", () => {
   test.beforeEach(async ({ page }) => {

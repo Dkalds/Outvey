@@ -2,6 +2,7 @@ import { test, expect } from "./base";
 import { ALL_PAGES } from "../src/lib/navigation";
 import { legacyRedirects, redirectsDeEspaciosAbsorbidos, VISTAS_MUDADAS } from "../src/lib/space-views";
 import { SEED_LICITACION } from "./fixtures";
+import { tirarTrozos } from "./trozos";
 
 /**
  * Navegación con sesión real contra el backend sembrado.
@@ -100,6 +101,32 @@ test.describe("Con sesión", () => {
       await expect(page.getByRole("button", { name: `Seleccionar ${SEED_LICITACION.tituloRadar}` })).toBeVisible();
     });
   }
+
+  // El marco está por encima del `error.tsx` de la ruta: lo que falla en él se lleva la aplicación.
+  test("lo que el marco carga solo no tumba la consola si no llega, y los avisos se vuelven a pedir", async ({
+    page,
+  }) => {
+    const piezas = ["data-sonner-toaster", '"PushAlDia",', '"CorreoTelemetry",'];
+    const { caidos, recuperar } = await tirarTrozos(page, new RegExp(piezas.join("|")));
+    let informes = 0;
+    page.on("request", (peticion) => {
+      if (peticion.url().endsWith("/security/client-error")) informes += 1;
+    });
+    await page.addInitScript(() => localStorage.setItem("lsap:v1:avisos-push", '"0"'));
+    await page.goto(`/detalle?lic=${SEED_LICITACION.id}&ficha=completa&correo=resumen`);
+    // Dos veces cada una: la web reintenta una vez cada trozo que no llega.
+    for (const pieza of piezas) {
+      await expect.poll(() => caidos.filter((caida) => caida === pieza).length, { timeout: 20_000 }).toBeGreaterThan(1);
+    }
+    // Nadie ve que faltan: queda registrado, una vez por pieza.
+    await expect.poll(() => informes).toBe(piezas.length);
+
+    recuperar();
+    await page.getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("menuitem", { name: "Copiar enlace" }).click();
+    // Sin permiso de portapapeles dice que no pudo: el aviso es lo que se mira.
+    await expect(page.getByText(/^Enlace copiado|^No se pudo copiar/)).toBeVisible();
+  });
 
   // CU-43: los avisos y correos ya enviados apuntan a Mercado.
   test("el enlace de un aviso antiguo abre Renovaciones en la Agenda, con su filtro", async ({ page }) => {
