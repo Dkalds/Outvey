@@ -158,8 +158,9 @@ Decisiones que siguen rigiendo:
     limpia es la fila «Calibración de retención», ya con la versión activa.
 - **El número de ofertas se oculta en un tercio del entrenamiento** (`_matriz_de_ajuste`). No lo
   traen 1.335 de los 20.532 contratos puntuados (TED y parte de la PSCP), y sin ocultarlo el modelo
-  los trataba como de un solo licitador: según el umbral, de riesgo alto salían entre el 4 y el 22 %,
-  y ahora entre el 18 y el 29 %.
+  los trataba como de un solo licitador. Simulado borrando el dato a los pares de la muestra, de
+  riesgo alto salían entre el 4 y el 22 % según el umbral, y ahora entre el 18 y el 36 % según
+  también qué filas toca ocultar: con tan pocos pares, un reentreno puede moverlo varios puntos.
 
 Evidencia fuera de la validación, en el resumen de `ml-scoring`:
 
