@@ -739,8 +739,8 @@ los dejaba fuera al sumar; los rankings, no.
   historial aquí» y en el Investigador el marco se sigue contando como contrato, porque
   vence o se gana, pero su importe no suma. El correo dice «Acuerdo marco» en vez de una
   cifra.
-- Los movimientos y su correo no llevan el universo del ranking, porque los contratos
-  menores sí son un movimiento. Solo dejan fuera lo retirado del radar (`NO_RETIRADA_SQL`).
+- Los movimientos y su correo no llevan el universo del ranking: solo dejan fuera lo
+  retirado del radar y los contratos menores de PLACSP (`NO_RETIRADA_SQL`).
 - El que solo lo dice en su título sale como acuerdo marco también en Renovaciones, Cartera
   y Agenda (`DATOS_PRORROGA_SQL`), que no le estiman prórroga.
 - **Medido el 2027-01-02:** 94 expedientes sin el dato de la fuente, 12.215 M€ en todos los

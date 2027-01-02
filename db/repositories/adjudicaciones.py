@@ -20,6 +20,7 @@ from db.sql_fragments import (
     escape_like,
     exclude_duplicados_sql,
     exclude_ted_pendiente_sql,
+    excluir_contratos_menores_sql,
     fecha_fin_sql,
     fecha_sql,
     instante_sql,
@@ -311,6 +312,8 @@ class AdjudicacionRepository:
         if licitacion_id:
             conditions.append("licitacion_id = %s")
             params.append(licitacion_id)
+        else:
+            conditions.append(excluir_contratos_menores_sql("licitacion_id"))
         if ccaa:
             conditions.append("ccaa = %s")
             params.append(ccaa)
@@ -324,9 +327,7 @@ class AdjudicacionRepository:
         where = " AND ".join(conditions)
         with connect_read() as c:
             total = count_where(c, "adjudicaciones", where, tuple(params)) if with_total else -1
-            sql = "SELECT " + _SUMMARY_COLS + " FROM adjudicaciones"
-            if where:
-                sql += " WHERE " + where
+            sql = "SELECT " + _SUMMARY_COLS + " FROM adjudicaciones WHERE " + where
             # Con desempate: muchas filas comparten día y, sin él, las páginas
             # por OFFSET repiten o se saltan filas. Sin `NULLS LAST` a
             # propósito: `idx_adj_fecha` recorrido hacia atrás da este orden.
@@ -790,8 +791,8 @@ class AdjudicacionRepository:
         El SQL vivía en ``services/ml/retencion_labels.py``; se movió aquí al
         sacar ese módulo del ratchet TID251 (ADR-022: todo el SQL en ``db/``).
         """
-        # S608 no aplica: los fragmentos interpolados (fecha_fin_sql y las dos
-        # exclusiones de duplicados) son constantes de código, sin datos de usuario.
+        # S608 no aplica: los fragmentos interpolados (fecha_fin_sql y las tres
+        # exclusiones) son constantes de código, sin datos de usuario.
         sql = f"""
             SELECT a.licitacion_id, a.empresa_id, a.nombre, a.fecha_adjudicacion,
                    a.importe_adjudicado, l.organo_contratacion AS organo, l.cpv,
@@ -801,7 +802,7 @@ class AdjudicacionRepository:
             FROM adjudicaciones a
             JOIN licitaciones l ON l.id_externo = a.licitacion_id
             WHERE a.fecha_adjudicacion IS NOT NULL AND {exclude_duplicados_sql()}
-              AND {exclude_ted_pendiente_sql()}
+              AND {exclude_ted_pendiente_sql()} AND {excluir_contratos_menores_sql()}
             ORDER BY {instante_sql("adjudicaciones", "fecha_adjudicacion", "a")} ASC
         """
         with connect_read() as c:
@@ -942,6 +943,8 @@ def _lead_time_sql(*, pedidos: str, filtro: str) -> str:
         # `tests/test_dedup_guardrail.py` lo detectó antes de que llegara a
         # producir una fecha prevista sesgada.
         f"   AND {exclude_duplicados_sql('l.id_externo')} "
+        # Un contrato menor se publica ya adjudicado: su plazo no es el de una licitación.
+        f"   AND {excluir_contratos_menores_sql('l.id_externo')} "
         # `DISTINCT ON` exige que el `ORDER BY` empiece por su expresión; la
         # fecha más temprana es la adjudicación del primer lote, que es la que
         # mide el plazo del procedimiento.

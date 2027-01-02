@@ -35,6 +35,7 @@ from db.sql_fragments import (
     en_provincias_sql,
     escape_like,
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     fecha_valida_sql,
     fold_expr,
     importe_sql,
@@ -115,6 +116,7 @@ _SIN_REPUBLICACIONES = text(exclude_duplicados_presentacion_sql("licitaciones.id
 #: era ``tecnologia`` informada, y dejaba fuera lo que entra por su CPV o solo
 #: con la etiqueta del clasificador.
 _UNIVERSO_PRODUCTO = text(universo_producto_sql("licitaciones"))
+_SIN_CONTRATOS_MENORES = text(excluir_contratos_menores_sql("licitaciones.id_externo"))
 
 
 def _fecha_iso_valida(valor: str | None) -> str | None:
@@ -298,8 +300,8 @@ class FiltrosMixin:
             clauses.append(licitaciones.c.id_externo.in_(filtros.ids))
         else:
             clauses.append(_SIN_REPUBLICACIONES)
-            if solo_universo:
-                clauses.append(_UNIVERSO_PRODUCTO)
+            # Sin universo, los contratos menores se apartan a mano, como en los agregados.
+            clauses.append(_UNIVERSO_PRODUCTO if solo_universo else _SIN_CONTRATOS_MENORES)
         if filtros.q and filtros.q.strip():
             # El mismo filtro que los KPIs de la pantalla y el export: el mismo
             # texto en la misma caja da un solo recuento.

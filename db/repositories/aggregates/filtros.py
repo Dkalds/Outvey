@@ -17,6 +17,7 @@ from db.sql_fragments import (
     escape_like,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     importe_hasta_sql,
     normaliza_codigo,
     organo_normalizado_sql,
@@ -143,6 +144,7 @@ def build_licitaciones_where(
     nucleo: bool = False,
     presentacion: bool = False,
     en_plazo: str | None = None,
+    con_tecnologia: bool = False,
 ) -> tuple[str, list[object]]:
     """Construye el ``WHERE`` (dialecto qmark) desde :class:`LicitacionesFilters`.
 
@@ -199,6 +201,9 @@ def build_licitaciones_where(
 
     ``en_plazo`` (un día ISO) deja lo que enseña ``list_en_plazo`` ese día: con
     ``solo_abiertas``, también los SDA adjudicados que siguen vivos.
+
+    ``con_tecnologia=True`` lo pasa quien ya exige ``tecnologia`` en su propia consulta: la
+    exclusión de los contratos menores le sobra igual que con ``filters.tecnologia``.
     """
 
     def col(name: str) -> str:
@@ -207,12 +212,16 @@ def build_licitaciones_where(
     def col_nucleo(name: str) -> str:
         return columna_nucleo_sql(name, alias) if nucleo else col(name)
 
-    clauses: list[str] = ["1 = 1"]
+    tecnologias = csv_values(filters.tecnologia)
+    # Un contrato menor no es una licitación: ni métrica ni presentación lo cuentan. Nunca
+    # lleva `tecnologia`, así que con ella sobra, y leer `id_externo` sacaría la consulta de
+    # `idx_lic_tecnologia_cubriente`.
+    clauses: list[str] = []
+    if not (tecnologias or con_tecnologia):
+        clauses.append(excluir_contratos_menores_sql(col("id_externo")))
     params: list[object] = []
     if presentacion:
-        # Va justo detrás de la base y antes de cualquier filtro: así el
-        # ``WHERE`` de una superficie de presentación sin filtros es
-        # ``1 = 1 AND <anti-join>`` y el de una métrica sigue siendo ``1 = 1``.
+        # Va justo detrás de la base y antes de cualquier filtro.
         clauses.append(exclude_duplicados_presentacion_sql(col("id_externo")))
 
     if filters.fecha_desde:
@@ -225,7 +234,6 @@ def build_licitaciones_where(
     if ccaas:
         clauses.append(_in_clause(col("ccaa"), ccaas))
         params.extend(ccaas)
-    tecnologias = csv_values(filters.tecnologia)
     if tecnologias:
         clauses.append(tecnologia_en_csv_sql(col("tecnologia"), n=len(tecnologias)))
         params.extend(tecnologias)
@@ -300,7 +308,7 @@ def build_licitaciones_where(
         )
         params.extend(tipos)
 
-    return " AND ".join(clauses), params
+    return " AND ".join(clauses) or "TRUE", params
 
 
 # Nombre interno histórico: los call sites de este paquete agregan sobre

@@ -119,7 +119,7 @@ describe("titularDe", () => {
     titularDe(perfil(...args), en, (nombre) => nombre).join(" ");
 
   it.each([
-    ["nada", { contratos: 0 }, {}, "No ha ganado nada en 2026."],
+    ["nada", { contratos: 0 }, {}, "Sin concursos ganados en 2026."],
     ["uno", { contratos: 1, pct_mayor_contrato: 100 }, {}, "Ha ganado un solo contrato en 2026."],
     ["dos", { contratos: 2, pct_mayor_contrato: 80 }, {}, "Ha ganado dos contratos en 2026."],
     ["un contrato que pesa", { pct_mayor_contrato: 47 }, {}, "Un contrato es el 47% de lo que ha ganado en 2026."],

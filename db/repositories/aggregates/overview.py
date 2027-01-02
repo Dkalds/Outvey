@@ -18,6 +18,7 @@ from db.sql_fragments import (
     competidor_sql,
     exclude_duplicados_presentacion_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     fecha_sql,
     importe_sql,
     instante_plazo_sql,
@@ -279,10 +280,12 @@ class OverviewMixin:
         acuerdo marco no es de nadie.
 
         Son métricas (ADR-026 D23): las seis cifras excluyen los duplicados
-        ``confirmed`` y solo esos.
+        ``confirmed`` y solo esos. Tampoco cuentan los contratos menores.
         """
         competidor = competidor_sql()
         unica = exclude_duplicados_sql("a.licitacion_id")
+        # El HHI ya aparta los menores con su universo.
+        cuenta = f"{unica} AND {excluir_contratos_menores_sql('a.licitacion_id')}"
         adj_guard = iso_guard("a.fecha_adjudicacion")
         pub_guard = iso_guard("l.fecha_publicacion")
         sql = (
@@ -300,13 +303,13 @@ class OverviewMixin:
             "  ) shares) AS hhi, "
             "  (SELECT 100.0 * COUNT(*) FILTER (WHERE n_ofertas_recibidas = 1) "
             "          / NULLIF(COUNT(*) FILTER (WHERE n_ofertas_recibidas IS NOT NULL), 0) "
-            f"  FROM adjudicaciones a WHERE {unica}) AS pct_oferta_unica, "
+            f"  FROM adjudicaciones a WHERE {cuenta}) AS pct_oferta_unica, "
             "  (SELECT ROUND(AVG(lead)::numeric, 1) FROM ( "
             f"    SELECT {fecha_sql('a.fecha_adjudicacion')} "
             f"           - {fecha_sql('l.fecha_publicacion')} AS lead "
             "     FROM adjudicaciones a "
             "     JOIN licitaciones l ON l.id_externo = a.licitacion_id "
-            f"    WHERE {adj_guard} AND {pub_guard} AND {unica} "
+            f"    WHERE {adj_guard} AND {pub_guard} AND {cuenta} "
             "  ) t WHERE lead > 0) AS lead_time_medio, "
             # Denominador `COUNT(*)` (no solo las filas con es_pyme no nulo)
             # para dar el mismo resultado que services/analytics/competitors.py,
@@ -314,7 +317,7 @@ class OverviewMixin:
             # distinta base serían peor que un solo número conservador.
             "  (SELECT 100.0 * COUNT(*) FILTER (WHERE es_pyme = 1) "
             "          / NULLIF(COUNT(*), 0) "
-            f"  FROM adjudicaciones a WHERE {unica}) AS pct_pyme, "
+            f"  FROM adjudicaciones a WHERE {cuenta}) AS pct_pyme, "
             # Denominadores de la cobertura de `pct_oferta_unica`. Sin ellos,
             # `services/analytics/overview.py` no podía medir sobre cuántas filas
             # está calculando el porcentaje y devolvía cobertura *desconocida*,
@@ -332,9 +335,9 @@ class OverviewMixin:
             # publicarlo sin corregir antes el denominador sería pasar de ocultar
             # un número dudoso a enseñarlo. La condición está escrita en
             # `services/analytics/overview.py`, junto a `cobertura_pyme`.
-            f" (SELECT COUNT(*) FROM adjudicaciones a WHERE {unica}) AS adj_total, "
+            f" (SELECT COUNT(*) FROM adjudicaciones a WHERE {cuenta}) AS adj_total, "
             "  (SELECT COUNT(*) FILTER (WHERE n_ofertas_recibidas IS NOT NULL) "
-            f"  FROM adjudicaciones a WHERE {unica}) AS adj_con_n_ofertas"
+            f"  FROM adjudicaciones a WHERE {cuenta}) AS adj_con_n_ofertas"
         )
         with _lectura(conn) as c:
             row = c.execute(sql).fetchone()
@@ -546,7 +549,8 @@ class OverviewMixin:
         sql = (
             "SELECT percentile_cont(0.75) WITHIN GROUP (ORDER BY importe) "
             "FROM licitaciones WHERE importe > 0 "
-            f"AND {exclude_duplicados_presentacion_sql('id_externo')}"
+            f"AND {exclude_duplicados_presentacion_sql('id_externo')} "
+            f"AND {excluir_contratos_menores_sql('id_externo')}"
         )
         with _lectura(conn) as c:
             row = c.execute(sql).fetchone()
@@ -729,7 +733,8 @@ class OverviewMixin:
         ventana = _VentanaPlazo.de(hoy_iso, limite_48h_iso)
         sql_nuevas = (
             f"SELECT COUNT(*) FROM licitaciones WHERE {pub_guard} AND fecha_publicacion >= %s "
-            f"AND {unica}"
+            # Los otros tres contadores piden un expediente abierto: un menor nunca lo está.
+            f"AND {unica} AND {excluir_contratos_menores_sql('id_externo')}"
         )
         if vivos is not None:
             with connect_read() as c:

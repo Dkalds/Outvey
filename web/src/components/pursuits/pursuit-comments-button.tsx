@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 // acercarse o al abrirlo: en el tablero cada tarjeta lo tiene cerrado.
 const cargarPanel = () =>
   import("@/components/pursuits/pursuit-comments").then((modulo) => modulo.PursuitCommentsSheet);
-const PursuitCommentsSheet = dynamic(cargarPanel);
+const PursuitCommentsSheet = dynamic(cargarPanel, { ssr: false });
 const adelantar = () => void cargarPanel().catch(() => {});
 
 /** Botón de la tarjeta del tablero: cuenta el hilo y lo abre en el panel lateral. */

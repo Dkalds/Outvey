@@ -20,6 +20,7 @@ from db.repositories.base import rows_to_dicts, typed_rows
 from db.sql_fragments import (
     FOLD_TABLE,
     escape_like,
+    excluir_contratos_menores_sql,
     fold_expr,
     importe_select_sql,
     organo_normalizado_sql,
@@ -86,6 +87,8 @@ class BusquedaRepository:
                 f"         estado, fecha_limite, {importe_select_sql(None)}, 0 AS exacto "
                 "  FROM licitaciones "
                 f" WHERE id_externo <> %s AND {fold_expr('titulo')} LIKE %s "
+                # Solo por título: quien pega el id de un contrato menor lo quiere a él.
+                f"   AND {excluir_contratos_menores_sql('id_externo')} "
                 ") b "
                 # A igual relevancia, lo que sigue abierto antes que lo cerrado.
                 f"ORDER BY exacto DESC, ({abierta_sql()}) DESC, id "
@@ -131,17 +134,21 @@ class BusquedaRepository:
         siguen como cuenta objetivo (F1.5). Si aquí se devolviera el nombre
         crudo, seguir un órgano desde la paleta crearía una cuenta distinta de
         seguirlo desde Mercado.
+
+        Los contratos menores no suman, pero el órgano que solo tiene de esos sale:
+        su ficha los enseña.
         """
         normalizado = organo_normalizado_sql("l")
+        expedientes = f"COUNT(*) FILTER (WHERE {excluir_contratos_menores_sql('l.id_externo')})"
         with connect_read() as c:
             cur = c.execute(
                 f"SELECT {normalizado} AS id, "
                 "       min(l.organo_contratacion) AS titulo, "
-                "       COUNT(*)::text AS subtitulo "
+                f"       {expedientes}::text AS subtitulo "
                 "FROM licitaciones l "
                 f"WHERE {fold_expr('l.organo_contratacion')} LIKE %s "
                 f"GROUP BY {normalizado} "
-                "ORDER BY COUNT(*) DESC LIMIT %s",
+                f"ORDER BY {expedientes} DESC LIMIT %s",
                 (_patron(termino), limite),
             )
             return typed_rows(ResultadoPaleta, rows_to_dicts(cur))

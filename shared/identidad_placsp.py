@@ -26,10 +26,10 @@ Reglas de la clave
   ``%3A`` (:func:`codificar_organo`), así que nunca contiene ``:``. El
   expediente va tal cual —puede llevar ``:`` («RSC: 2019-00078»)— y por eso
   «todo lo que sigue al segundo ``:``» es siempre el expediente.
-- **Contratos menores no cambia**: ``placsp_menores:<órgano>:<expediente>`` ya
-  nació acotado y su expediente natural es ``<órgano>:<expediente>`` a propósito
-  (no debe casar con nada; ver el docstring de
-  ``scraper/connectors/placsp_menores.py``). Por eso **no** está en
+- **Contratos menores va aparte**: su clave es el número de la entrada Atom
+  (``placsp_menores:<número>``), porque el expediente puede traer el NIF de una
+  persona, y su expediente natural es ese número, que no casa con nada (ver el
+  docstring de ``scraper/connectors/placsp_menores.py``). Por eso **no** está en
   :data:`PREFIJOS_ACOTADOS_POR_ORGANO`.
 
 Fase A (esta implementación)
@@ -170,7 +170,7 @@ def expediente_natural(id_externo: str) -> str:
     ``id_externo``                                          expediente natural
     ======================================================  =======================
     ``placsp:<órgano>:<exp>`` (y los otros dos prefijos)    ``<exp>`` (tras el 2.º ``:``)
-    ``placsp_menores:<órgano>:<exp>``                       ``<órgano>:<exp>`` (sin cambios)
+    ``placsp_menores:<número>``                             ``<número>`` (no es un expediente)
     ``pscp:<uuid>:<codi>``                                  ``<codi>`` (sin cambios)
     sin ``:`` (PLACSP con la clave vieja)                   el id entero (sin cambios)
     ``<prefijo>:<resto>`` (el resto de fuentes)             ``<resto>`` (sin cambios)

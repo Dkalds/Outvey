@@ -13,7 +13,11 @@ from __future__ import annotations
 
 from db.database import connect, connect_read
 from db.repositories.base import rows_to_dicts
-from db.sql_fragments import BASE_COMPARABLE_SQL, VALID_PAIR_LOTE
+from db.sql_fragments import (
+    BASE_COMPARABLE_SQL,
+    VALID_PAIR_LOTE,
+    excluir_contratos_menores_sql,
+)
 
 
 def importes_del_organo(organo: str, meses: int) -> list[float]:
@@ -23,7 +27,7 @@ def importes_del_organo(organo: str, meses: int) -> list[float]:
             "SELECT importe FROM licitaciones "
             "WHERE organo_contratacion = %s "
             "  AND fecha_publicacion >= to_char(CURRENT_DATE - (%s * INTERVAL '1 month'), 'YYYY-MM-DD') "
-            "  AND importe IS NOT NULL",
+            f"  AND importe IS NOT NULL AND {excluir_contratos_menores_sql('id_externo')}",
             (organo, meses),
         ).fetchall()
     return [row[0] for row in filas]
@@ -36,6 +40,7 @@ def licitaciones_ultimas_24h() -> list[dict[str, object]]:
             "SELECT id_externo, titulo, organo_contratacion, importe, cpv, url "
             "FROM licitaciones "
             "WHERE fecha_publicacion >= to_char(NOW() - INTERVAL '1 day', 'YYYY-MM-DD HH24:MI:SS') "
+            f"  AND {excluir_contratos_menores_sql('id_externo')} "
             "ORDER BY fecha_publicacion DESC",
         )
         return rows_to_dicts(cur)
@@ -51,7 +56,7 @@ def adjudicaciones_ultimas_24h() -> list[dict[str, object]]:
             "JOIN licitaciones l ON l.id_externo = a.licitacion_id "
             "LEFT JOIN lotes lo ON lo.id = a.lote_id "
             "WHERE a.fecha_adjudicacion >= to_char(CURRENT_DATE - INTERVAL '1 day', 'YYYY-MM-DD') "
-            f"  AND {VALID_PAIR_LOTE}",
+            f"  AND {VALID_PAIR_LOTE} AND {excluir_contratos_menores_sql('a.licitacion_id')}",
         )
         return rows_to_dicts(cur)
 
@@ -61,7 +66,8 @@ def publicadas_en_los_ultimos_dias(dias: int) -> int:
     with connect() as c:
         fila = c.execute(
             "SELECT COUNT(*) FROM licitaciones WHERE fecha_publicacion >= "
-            "to_char(CURRENT_DATE - (%s * INTERVAL '1 day'), 'YYYY-MM-DD')",
+            "to_char(CURRENT_DATE - (%s * INTERVAL '1 day'), 'YYYY-MM-DD') "
+            f"AND {excluir_contratos_menores_sql('id_externo')}",
             (dias,),
         ).fetchone()
     return int(fila[0] or 0)

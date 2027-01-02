@@ -165,6 +165,7 @@ jobs:
           IN_LLM_TECH_LABELING_BATCH: ${{ vars.LLM_TECH_LABELING_BATCH }}
           IN_LLM_TECH_FEEDBACK_ENABLED: ${{ vars.LLM_TECH_FEEDBACK_ENABLED }}
           IN_PLACSP_AGREGADAS_ATOM_URL: ${{ vars.PLACSP_AGREGADAS_ATOM_URL }}
+          IN_PLACSP_MENORES_ATOM_URL: ${{ vars.PLACSP_MENORES_ATOM_URL }}
           IN_PLACSP_CONSULTAS_ATOM_URL: ${{ vars.PLACSP_CONSULTAS_ATOM_URL }}
           IN_EMPRESAS_DUDOSAS_AUTO: ${{ vars.EMPRESAS_DUDOSAS_AUTO }}
           IN_EMPRESAS_DUDOSAS_BUDGET_S: ${{ vars.EMPRESAS_DUDOSAS_BUDGET_S }}
@@ -302,11 +303,9 @@ jobs:
 
       # Sindicaciones 1044, 1143 y 1403 de PLACSP (revisión de D16). Mismo patrón
       # que PSCP: corren siempre, y apagadas escriben `disabled` y terminan
-      # en 0. La 1044 (agregadas) y la 1403 (consultas preliminares) están
-      # encendidas: sin variable de repo manda el default de config/settings.py
-      # (exportada arriba solo si está definida), y `off` las apaga. La 1143
-      # (menores) sigue apagada hasta que se fije la suya
-      # (docs/runbooks/fuentes-opcionales.md).
+      # en 0. Las tres están encendidas: sin variable de repo manda el default
+      # de config/settings.py (exportada arriba solo si está definida), y `off`
+      # las apaga (docs/runbooks/fuentes-opcionales.md).
       - name: Run PLACSP agregadas connector
         id: placsp_agregadas
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
@@ -319,8 +318,6 @@ jobs:
         if: ${{ !cancelled() && steps.schema.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
-        env:
-          PLACSP_MENORES_ATOM_URL: ${{ vars.PLACSP_MENORES_ATOM_URL }}
         run: python -m scraper.connectors.placsp_menores
 
       # Consultas preliminares de mercado: entran como `CPM` sin `fecha_limite`

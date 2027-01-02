@@ -11,6 +11,7 @@ from db.repositories.aggregates.filtros import (
 )
 from db.repositories.base import rows_to_dicts, typed_rows
 from db.sql_fragments import (
+    excluir_contratos_menores_sql,
     iso_guard,
 )
 
@@ -91,6 +92,9 @@ class CalidadForecastMixin:
         ``load_stats_base_df`` empezó a convertir la columna a ``Timestamp``
         (ítem del backlog «quality.py ya no detecta fechas legacy
         malformadas»): en SQL la columna TEXT sigue cruda.
+
+        Sin los contratos menores, aquí y en la serie por mes: su fuente no publica
+        plazo ni etiqueta de tecnología y bajarían la completitud de las licitaciones.
         """
         selects = ["COUNT(*) AS total"]
         for col in self._QUALITY_TEXT_COLS:
@@ -99,7 +103,10 @@ class CalidadForecastMixin:
         selects.append(
             r"COUNT(*) FILTER (WHERE fecha_publicacion ~ '^\d{4}-\d{2}-\d{2}') AS fecha_iso"
         )
-        sql = "SELECT " + ", ".join(selects) + " FROM licitaciones"
+        sql = (
+            "SELECT " + ", ".join(selects) + " FROM licitaciones "
+            f"WHERE {excluir_contratos_menores_sql('id_externo')}"
+        )
         with connect_read() as c:
             row = c.execute(sql).fetchone()
         if row is None:
@@ -136,6 +143,7 @@ class CalidadForecastMixin:
             "                   AND trim(fecha_limite) != '') AS con_fecha_limite "
             "FROM licitaciones "
             f"WHERE {guard} AND fecha_publicacion >= %s "
+            f"AND {excluir_contratos_menores_sql('id_externo')} "
             "GROUP BY mes ORDER BY mes"
         )
         with connect_read() as c:

@@ -30,7 +30,7 @@ inventario que el healthcheck ya consume, y de ahí sale por dos caminos:
 ## Lo que queda fuera (D16, 2026-09-06)
 
 También se declara en `shared/fuentes.py`, en `FUERA_DE_ALCANCE`:
-contratos menores, BOE y los portales autonómicos no integrados. Cada entrada
+los contratos menores como oportunidad, el BOE y los portales autonómicos no integrados. Cada entrada
 lleva su motivo, la decisión que lo fijó y la fecha, y la vía de entrada es una
 petición escrita — no un descubrimiento propio ni una fecha comprometida.
 
@@ -38,7 +38,7 @@ Un ámbito excluido **no** se registra como `RegisteredSource`: no tiene módulo
 ni SLA, ni fila de salud, y el healthcheck lo reclamaría cada seis horas como
 una fuente muerta.
 
-## Sindicaciones 1044 y 1143 de PLACSP (2026-10-12; agregadas encendida el 2026-11-04)
+## Sindicaciones 1044 y 1143 de PLACSP (2026-10-12; encendidas el 2026-11-04 y el 2027-01-02)
 
 Para revisar D16 con algo concreto delante, el dueño decidió escribir ya dos
 conectores sobre sindicaciones de PLACSP y no encenderlos hasta decidir. Los dos
@@ -50,9 +50,10 @@ contenido. Su URL es el valor por defecto (`off` la apaga) y
 `DOCUMENT_ALLOWED_HOSTS` admite desde ese día los pliegos de
 `www.contratacion.euskadi.eus` y `contratos-publicos.comunidad.madrid`. La
 exclusión de «Portales autonómicos no integrados» sigue, acotada a lo que esos
-portales no agregan. **Menores sigue apagada**: su variable va vacía, escribe
-`disabled` y no descarga nada, y su exclusión sigue vigente. Cómo se enciende o
-se apaga cada una: [runbooks/fuentes-opcionales.md](runbooks/fuentes-opcionales.md).
+portales no agregan. **Menores se encendió el 2027-01-02**, también con su URL por
+defecto y sin guardar a los adjudicatarios persona física; su exclusión queda en
+que no son una oportunidad. Cómo se apaga cada una:
+[runbooks/fuentes-opcionales.md](runbooks/fuentes-opcionales.md).
 
 - **`placsp_agregadas`** — `sindicacion_1044/PlataformasAgregadasSinMenores.atom`:
   lo que las plataformas autonómicas vierten en PLACSP por agregación, sin
@@ -71,9 +72,10 @@ se apaga cada una: [runbooks/fuentes-opcionales.md](runbooks/fuentes-opcionales.
   migración: estado siempre cerrado, sin plazo, universo propio
   (`placsp_contratos_menores_observed`, fuera de `UNIVERSOS_TECNOLOGICOS`) y sin
   etiqueta `tecnologia` (la evidencia queda en `raw_keywords`). Con eso no
-  entran en el Radar, el listado, la superficie pública, los KPIs ni la
-  población del clasificador. Lo que aportan son adjudicaciones y empresas:
-  quién gana qué y a quién.
+  entran en el Radar, el listado, la superficie pública ni la población del
+  clasificador; de los KPI, las exportaciones y la búsqueda los aparta
+  `excluir_contratos_menores_sql`. Lo que aportan son adjudicaciones y empresas:
+  quién gana qué y a quién, en el bloque «Contratos menores» de la ficha del órgano.
 
 Las dos URL se verificaron el 2026-10-24 (GET 200, ATOM CODICE) y las fixtures
 de los tests son recortes reales; `--check --dump` sigue siendo el primer paso

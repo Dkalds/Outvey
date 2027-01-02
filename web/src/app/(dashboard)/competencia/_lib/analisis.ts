@@ -141,7 +141,8 @@ export function titularDe(
   const cola = en ? `de lo que ha ganado ${en}.` : "de todo lo que ha ganado.";
   const cuando = en ? `${en}.` : "en toda su historia.";
   const { contratos, organos } = totales;
-  if (contratos === 0) return ["No ha ganado nada", cuando];
+  // «Nada» no: puede tener contratos menores, que no se cuentan.
+  if (contratos === 0) return ["Sin concursos ganados", cuando];
   if (contratos === 1) return ["Ha ganado un solo contrato", cuando];
   if (contratos === 2) return ["Ha ganado dos contratos", cuando];
   if (totales.pct_mayor_contrato >= DEPENDE_DE_UNO)

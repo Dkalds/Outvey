@@ -11,7 +11,7 @@ from db.repositories.aggregates.filtros import (
     _build_where,
 )
 from db.repositories.base import rows_to_dicts
-from db.sql_fragments import tecnologia_en_csv_sql
+from db.sql_fragments import excluir_contratos_menores_sql, tecnologia_en_csv_sql
 
 
 class ProyectosMixin:
@@ -88,6 +88,7 @@ class ProyectosMixin:
                     f"SELECT {normalizado} AS codigo, COUNT(*) AS n "
                     "FROM licitaciones "
                     f"WHERE {col} IS NOT NULL AND trim({col}) != '' "
+                    f"  AND {excluir_contratos_menores_sql('id_externo')} "
                     "GROUP BY 1 ORDER BY n DESC"
                 )
                 resultado[familia] = {

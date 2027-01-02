@@ -15,6 +15,7 @@ from db.sql_fragments import (
     ORIGEN_DE_FUENTE_SQL,
     abierta_hoy_sql,
     exclude_duplicados_presentacion_sql,
+    excluir_contratos_menores_sql,
     fecha_sql,
     motivo_de_la_anterior_sql,
     motivo_fallida_sql,
@@ -83,6 +84,7 @@ def candidatas() -> list[FilaCandidata]:
             "  WHERE l.organo_id IS NOT NULL "
             "    AND COALESCE(l.importe_base_sin_iva, l.importe) > 0 "
             "    AND COALESCE(l.estado, '') NOT IN ('AGR', 'PRE', 'CPM') "
+            f"   AND {excluir_contratos_menores_sql('l.id_externo')} "
             f"   AND {exclude_duplicados_presentacion_sql('l.id_externo')}"
             "), nuevas AS MATERIALIZED ("
             "  SELECT DISTINCT n.id_externo FROM filas a "

@@ -199,6 +199,8 @@ def test_resolve_all_unlinked_drains_everything():
     ]
     for i, nombre in enumerate(nombres, start=1):
         adjudicar(f"L{i}", (nombre, f"B0000000{i}"))
+    # Quien se guarda sin nombre no se enlaza nunca: no es cobertura que falte.
+    adjudicar("L8", ("Persona física", None))
 
     assert resolve_all_unlinked(batch_size=3).created == 7
     stats = resolution_stats()

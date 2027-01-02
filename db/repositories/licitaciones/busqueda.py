@@ -34,6 +34,7 @@ from db.repositories.licitaciones.filtros import (
 from db.repositories.licitaciones.listado import pagina
 from db.sql_fragments import (
     escape_like,
+    excluir_contratos_menores_sql,
     fecha_valida_sql,
     tecnologia_tokens_sql,
 )
@@ -116,6 +117,9 @@ class BusquedaMixin:
                     licitaciones.c.tecnologia != "",
                 )
             )
+        else:
+            # Los contratos menores van sin etiqueta: con ella ya quedan fuera.
+            base_clauses.append(text(excluir_contratos_menores_sql("licitaciones.id_externo")))
         if como_listado:
             base_clauses += [_SIN_REPUBLICACIONES, _UNIVERSO_PRODUCTO]
         if estado:
@@ -195,6 +199,7 @@ class BusquedaMixin:
             cur = c.execute(
                 f"SELECT {cols} FROM licitaciones l "
                 "WHERE l.search_vector @@ websearch_to_tsquery('spanish', %s) "
+                f"AND {excluir_contratos_menores_sql('l.id_externo')} "
                 f"{en_ambito}"
                 "ORDER BY ts_rank_cd(l.search_vector, websearch_to_tsquery('spanish', %s)) DESC "
                 "LIMIT %s",

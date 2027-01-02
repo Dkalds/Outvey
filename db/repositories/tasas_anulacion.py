@@ -17,6 +17,7 @@ Qué cuenta como «fallido»
 El denominador son los expedientes **resueltos** de la ventana —adjudicados,
 formalizados o fallidos—: uno todavía en plazo no ha tenido ocasión de
 anularse, y contarlo diluiría la tasa de los órganos con mucho volumen abierto.
+Los contratos menores tampoco entran: se publican ya adjudicados y no se anulan.
 
 Módulo de funciones y no clase: el mismo estrato que ``db/repositories/*``
 (AGENTS.md §3.10), y dos consultas sin estado compartido no piden más.
@@ -26,7 +27,7 @@ from __future__ import annotations
 
 from db.database import connect, connect_read, now_utc_iso
 from db.repositories.base import rows_to_dicts
-from db.sql_fragments import iso_guard, motivo_fallida_sql
+from db.sql_fragments import excluir_contratos_menores_sql, iso_guard, motivo_fallida_sql
 
 __all__ = [
     "TODAS",
@@ -73,7 +74,8 @@ def recalcular(*, desde_iso: str) -> int:
         "  FROM licitaciones l "
         "  WHERE l.organo_contratacion IS NOT NULL "
         "    AND btrim(l.organo_contratacion) <> '' "
-        f"    AND {guard} AND l.fecha_publicacion >= %s"
+        f"    AND {guard} AND l.fecha_publicacion >= %s "
+        f"    AND {excluir_contratos_menores_sql('l.id_externo')}"
         "), resueltos AS ("
         "  SELECT organo_key, cpv4, fallida FROM base "
         "  WHERE fallida OR estado IN ('ADJ', 'RES')"

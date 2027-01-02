@@ -13,8 +13,10 @@ import { useSenalesOnboarding } from "@/hooks/use-estado-onboarding";
 import { useOrganizacionPersonal, useOrganizations } from "@/hooks/use-organization";
 
 /** Solo lo descarga quien lo ve: una cuenta que empieza. */
-export const PrimerosPasos = dynamic(() => import("./primeros-pasos-banda").then((m) => m.PrimerosPasosBanda));
-export const PreguntaNif = dynamic(() => import("./pregunta-nif").then((m) => m.PreguntaNif));
+export const PrimerosPasos = dynamic(() => import("./primeros-pasos-banda").then((m) => m.PrimerosPasosBanda), {
+  ssr: false,
+});
+export const PreguntaNif = dynamic(() => import("./pregunta-nif").then((m) => m.PreguntaNif), { ssr: false });
 
 /**
  * Los pasos que se pueden enseñar, y dónde. `null` si no van: con todo hecho, con

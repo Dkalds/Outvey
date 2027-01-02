@@ -29,6 +29,7 @@ from db.sql_fragments import (
     contrato_sin_techo_sql,
     cortes_adjudicacion_noticia,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     iso_guard,
     sin_techos_de_marco_sql,
 )
@@ -109,7 +110,7 @@ _IDENT = "(user_id = %s OR (user_id IS NULL AND user_key = clave_legada_de_usuar
 _IDENT_W = "(w.user_id = %s OR (w.user_id IS NULL AND w.user_key = clave_legada_de_usuario(%s)))"
 
 #: La adjudicación ``a`` es un movimiento de la empresa. Lo comparten la pantalla y el correo,
-#: que así cuentan lo mismo. Los contratos menores sí entran: no es el universo de producto.
+#: que así cuentan lo mismo. Ni lo retirado del radar ni los contratos menores de PLACSP.
 _MOVIMIENTO_SQL = (
     "EXISTS (SELECT 1 FROM licitaciones l WHERE l.id_externo = a.licitacion_id "
     f"AND {NO_RETIRADA_SQL}) "
@@ -261,6 +262,10 @@ def movimientos_vigiladas(
       hace ``scheduler/competitor_alerts.py`` para el email, pero sobre la
       fecha de adjudicación (lo que pasó en el mercado) y no sobre la de
       extracción (cuándo lo vimos nosotros).
+
+    Sin los contratos menores de PLACSP: se adjudican sin concurrencia, así que ni son
+    una oportunidad que se dejó pasar ni abren un mercado. Los que la PSCP publica
+    agregados (``AGR``) sí cuentan.
     """
     ident = (user_id, user_id)
     vigiladas = (
@@ -268,7 +273,7 @@ def movimientos_vigiladas(
         "WHERE w.organization_id = %s "
         f"AND (w.visibility = 'organization' OR {_IDENT_W})"
     )
-    guard = iso_guard("a.fecha_adjudicacion")
+    guard = f"{iso_guard('a.fecha_adjudicacion')} AND {excluir_contratos_menores_sql()}"
     resumen_sql = (
         f"WITH v AS ({vigiladas}) "
         "SELECT v.empresa_id, e.nombre_canonico AS nombre, "
@@ -430,7 +435,8 @@ def nuevas_adjudicaciones_de_empresa(empresa_id: int, since: str) -> list[Adjudi
     publica hoy adjudicaciones de hace medio año, y una relectura puede rescatar un lote
     que publicó hace meses.
 
-    Cuenta lo mismo que :func:`movimientos_vigiladas`, que es la pantalla.
+    Cuenta lo mismo que :func:`movimientos_vigiladas`, que es la pantalla: un contrato
+    menor ni se avisa ni es historial, porque no hubo concurrencia.
     """
     # shortcut: 500 por empresa y ventana, paginar si una empresa gana más en una
     # semana (lo que tarda como mucho en volver a mirarse).
@@ -444,6 +450,7 @@ def nuevas_adjudicaciones_de_empresa(empresa_id: int, since: str) -> list[Adjudi
                    WHERE a2.empresa_id = a.empresa_id
                      AND l2.ccaa = l.ccaa
                      AND COALESCE(a2.primera_extraccion, a2.fecha_extraccion) < %s
+                     AND {excluir_contratos_menores_sql("a2.licitacion_id")}
                )) AS ccaa_nueva,
                (l.cpv IS NOT NULL AND NOT EXISTS (
                    SELECT 1 FROM adjudicaciones a3
@@ -451,6 +458,7 @@ def nuevas_adjudicaciones_de_empresa(empresa_id: int, since: str) -> list[Adjudi
                    WHERE a3.empresa_id = a.empresa_id
                      AND substr(l3.cpv, 1, 2) = substr(l.cpv, 1, 2)
                      AND COALESCE(a3.primera_extraccion, a3.fecha_extraccion) < %s
+                     AND {excluir_contratos_menores_sql("a3.licitacion_id")}
                )) AS cpv_nuevo,
                COALESCE(CASE WHEN l.fuente = 'pscp' THEN l.fecha_actualizacion_fuente >= %s
                              ELSE COALESCE(a.fecha_adjudicacion, l.fecha_actualizacion_fuente,

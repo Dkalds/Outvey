@@ -57,7 +57,7 @@ def consultar_sql(
             description=(
                 "Una única sentencia SELECT (o WITH … SELECT) de PostgreSQL, sin ';' "
                 "intermedios. Ejemplo: SELECT estado, count(*) FROM licitaciones_unicas "
-                "GROUP BY estado ORDER BY 2 DESC"
+                "WHERE fuente <> 'placsp_menores' GROUP BY estado ORDER BY 2 DESC"
             ),
         ),
     ],

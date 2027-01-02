@@ -31,7 +31,12 @@ from observability.runtime_metrics import (
     upsert_rows_dropped_total,
 )
 from shared.identidad_placsp import descomponer_clave_placsp
-from shared.normalization import normalize_company, normalize_nif
+from shared.normalization import (
+    ADJUDICATARIOS_SIN_NOMBRE,
+    TITULO_SIN_PUBLICAR,
+    normalize_company,
+    normalize_nif,
+)
 from shared.numeric import values_equal
 
 if TYPE_CHECKING:
@@ -864,6 +869,9 @@ def _dedup_adj_rows(
                 continue
             seen.add(key)
         primera, empresa_id = primeras.get(key, (None, None))
+        if adj.nombre in ADJUDICATARIOS_SIN_NOMBRE:
+            # Sin NIF, la clave es la de la sociedad que figuraba antes por el mismo importe.
+            empresa_id = None
         out.append(
             (
                 adj,
@@ -1341,6 +1349,7 @@ def _upsert_chunk(
 
         lic_rows: list[list[Any]] = []
         history_rows: list[tuple[str, str, str, str, str]] = []
+        pierden_titulo: list[str] = []
         ahora = now_utc_iso()
 
         for lic in chunk:
@@ -1357,6 +1366,8 @@ def _upsert_chunk(
             old_record = existing.get(lic.id_externo)
 
             if old_record is not None:
+                if lic.titulo == TITULO_SIN_PUBLICAR and old_record["titulo"] != lic.titulo:
+                    pierden_titulo.append(lic.id_externo)
                 # `values_equal` y no `!=`: un expediente no reingerido desde
                 # v156 guarda el float4 de cuando `importe` (y `duracion_valor`)
                 # eran `real`, y no es igual al float8 que trae el conector. Con
@@ -1400,6 +1411,15 @@ def _upsert_chunk(
                 "(id_externo, captured_at, source, snapshot_json, changed_fields) "
                 "VALUES (%s, %s, %s, %s, %s)",
                 history_rows,
+            )
+        if pierden_titulo:
+            # Los de antes, y el que se acaba de copiar arriba, pueden nombrar a la persona
+            # física que ahora lo cobra.
+            c.execute(
+                "UPDATE licitaciones_history SET snapshot_json = "
+                "jsonb_set(snapshot_json::jsonb, '{titulo}', to_jsonb(%s::text))::text "
+                "WHERE id_externo = ANY(%s)",
+                (TITULO_SIN_PUBLICAR, pierden_titulo),
             )
         if lic_rows:
             c.executemany(_SQL_UPSERT_LICITACIONES, lic_rows)

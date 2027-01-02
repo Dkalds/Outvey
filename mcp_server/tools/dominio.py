@@ -367,7 +367,9 @@ def buscar_licitaciones(
     republicaciones (``pending`` ni ``confirmed``) ni avisos retirados. De otros
     sectores no hay datos: cero resultados no es que no se publicara nada. Dos
     diferencias con él: ``tecnologia`` casa también contra ``ml_tecnologias``, y las
-    publicaciones agregadas (``AGR``) solo salen si pides ``estado=['AGR']``.
+    publicaciones agregadas (``AGR``) solo salen si pides ``estado=['AGR']``. Los
+    contratos menores de PLACSP ya están adjudicados y no salen nunca: esos, con
+    ``consultar_sql`` y ``fuente = 'placsp_menores'``.
 
     ``texto`` casa como el buscador de la web: cada palabra, con su raíz y sus
     equivalentes (catalán, siglas, con o sin tilde), en el título, la descripción
@@ -432,13 +434,15 @@ def buscar_licitaciones(
     )
     salida = _como_dict(serializar_valor({"total": total, "resultados": filas}))
     salida["aviso"] = (
-        "Sin coincidencias en la contratación de tecnología (sin republicaciones, avisos "
-        "retirados ni, salvo que pidas estado=['AGR'], publicaciones agregadas). Prueba "
-        "términos más amplios o consulta licitaciones con consultar_sql."
+        "Sin coincidencias en la contratación de tecnología. Prueba términos más amplios o "
+        "consulta licitaciones con consultar_sql."
         if total == 0
-        else "Cubre la contratación de tecnología, también la etiquetada solo en "
-        "ml_tecnologias; sin republicaciones, avisos retirados ni, salvo filtro explícito, AGR. "
+        else "Cubre la contratación de tecnología, también la etiquetada solo en ml_tecnologias. "
         "Para agregados o cruces usa consultar_sql."
+    ) + (
+        " No salen las republicaciones, los avisos retirados, las publicaciones agregadas (AGR, "
+        "salvo que pidas estado=['AGR']) ni los contratos menores (fuente = 'placsp_menores', "
+        "solo con consultar_sql)."
     )
     return salida
 

@@ -22,6 +22,7 @@ from db.repositories.renovaciones import dias_restantes_sql
 from db.sql_fragments import (
     admite_empresas_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     fecha_fin_origen_sql,
     fecha_fin_sql,
 )
@@ -142,7 +143,7 @@ pedidos AS (
 # Lo anterior, y ``adjudicado``: por marco, basado y lote, lo adjudicado entre dos días (dos
 # marcadores más). Sumado como ``adjudicaciones.de_expedientes``: una UTE repite el importe
 # entero en cada empresa y cuenta una vez, y un cero es que no se publicó. Un anulado o una
-# publicación agregada no son contratos. Del órgano solo es el basado del que nadie dice el
+# publicación agregada no son contratos, y uno menor no es un basado. Del órgano solo es el basado del que nadie dice el
 # marco: si la fuente lo cita, es de ese, aunque no esté en la base.
 _BASADOS_ADJUDICADOS = f"""{_PEDIDOS_Y_ENLACES},
 candidatos AS (
@@ -172,6 +173,7 @@ adjudicado AS (
     JOIN licitaciones l ON l.id_externo = c.basado_id
     JOIN adjudicaciones a ON a.licitacion_id = c.basado_id
     WHERE l.estado IS DISTINCT FROM 'AGR' AND l.estado IS DISTINCT FROM 'ANUL'
+      AND {excluir_contratos_menores_sql("l.id_externo")}
       AND a.fecha_adjudicacion >= %s AND a.fecha_adjudicacion < %s
     GROUP BY c.marco_id, c.enlazado, c.basado_id, a.lote_id
 )

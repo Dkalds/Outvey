@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from db.alembic.versions.v144_lic_indices_analitica import (
+    COLUMNAS_CUBIERTAS as COLUMNAS_CON_TECNOLOGIA,
+)
 from db.alembic.versions.v200_lic_analitica_fuente import COLUMNAS_CUBIERTAS
 from db.repositories.aggregates import AggregateRepository, LicitacionesFilters
 from tests.dobles_aggregates import connect_read_de_aggregates
@@ -90,20 +93,58 @@ _AGREGACIONES: dict[str, Callable[[AggregateRepository], object]] = {
 }
 
 
-@pytest.mark.parametrize("nombre", sorted(_AGREGACIONES))
-def test_las_agregaciones_de_mercado_solo_leen_columnas_del_indice(nombre: str) -> None:
+_SAP = LicitacionesFilters(tecnologia="SAP")
+
+#: Con una tecnología —la del filtro o la que ya exige la consulta— el índice es
+#: ``idx_lic_tecnologia_cubriente``, que no lleva ``id_externo``.
+_AGREGACIONES_CON_TECNOLOGIA: dict[str, Callable[[AggregateRepository], object]] = {
+    "organos_totales": lambda r: r.organos_totales(_SAP, q_folded=None),
+    "organos_ranking": lambda r: r.organos_ranking(_SAP, q_folded=None, limit=50),
+    "trends_daily": lambda r: r.trends_daily(_SAP),
+    "trends_cpv_series": lambda r: r.trends_cpv_series(_SAP, top_n=15),
+    "geography_by_ccaa": lambda r: r.geography_by_ccaa(_SAP),
+    "forecast_sum": lambda r: r.forecast_monthly(_SAP, metric="sum"),
+    "tecnologias_total": lambda r: r.tecnologias_total_y_sin_clasificar(_SAP),
+    "tecnologia_detalle_kpis": lambda r: r.tecnologia_detalle_kpis(
+        _SIN_FILTROS, tech_codes=["SAP"]
+    ),
+    **{
+        nombre: _AGREGACIONES[nombre]
+        for nombre in (
+            "tecnologias_entries",
+            "tecnologias_organo",
+            "tecnologias_geo",
+            "tecnologias_evolucion",
+        )
+    },
+}
+
+
+def _columnas_leidas(consulta: Callable[[AggregateRepository], object]) -> set[str]:
     columnas = _columnas_de_licitaciones()
     assert {"fecha_publicacion", "organo_id", "titulo", "importe"} <= columnas, (
         "el parseo del esquema falla y el resto del test no miraría nada"
     )
     conexion = _Conexion()
     with connect_read_de_aggregates(return_value=conexion):
-        _AGREGACIONES[nombre](AggregateRepository())
+        consulta(AggregateRepository())
 
     assert conexion.sql
-    leidas = columnas & set(re.findall(r"[a-z_][a-z0-9_]*", "\n".join(conexion.sql).lower()))
+    return columnas & set(re.findall(r"[a-z_][a-z0-9_]*", "\n".join(conexion.sql).lower()))
+
+
+@pytest.mark.parametrize("nombre", sorted(_AGREGACIONES))
+def test_las_agregaciones_de_mercado_solo_leen_columnas_del_indice(nombre: str) -> None:
+    leidas = _columnas_leidas(_AGREGACIONES[nombre])
     fuera = leidas - {"fecha_publicacion", *COLUMNAS_CUBIERTAS}
     assert not fuera, (
         f"{nombre} lee {sorted(fuera)}, que no está en idx_lic_analitica: "
         "añadirla al índice (revisión nueva) o sacarla de la consulta"
     )
+
+
+@pytest.mark.parametrize("nombre", sorted(_AGREGACIONES_CON_TECNOLOGIA))
+def test_con_una_tecnologia_solo_leen_columnas_de_su_indice(nombre: str) -> None:
+    leidas = _columnas_leidas(_AGREGACIONES_CON_TECNOLOGIA[nombre])
+    fuera = leidas - {"tecnologia", "fecha_publicacion", *COLUMNAS_CON_TECNOLOGIA}
+    assert not fuera, f"{nombre} lee {sorted(fuera)}, que no está en idx_lic_tecnologia_cubriente"

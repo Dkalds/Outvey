@@ -18,6 +18,7 @@ from db.repositories.aggregates import (
     LicitacionesFilters,
     build_licitaciones_where,
 )
+from db.sql_fragments import excluir_contratos_menores_sql
 from tests.dobles_aggregates import connect_read_de_aggregates
 from tests.escenarios import sembrar_licitacion
 
@@ -40,7 +41,8 @@ def test_un_valor_es_igualdad_y_varios_un_in(filtros, clausula, esperados):
 
 
 def test_valor_en_blanco_no_anade_clausula():
-    assert build_licitaciones_where(LicitacionesFilters(ccaa=" , ")) == ("1 = 1", [])
+    base = excluir_contratos_menores_sql("id_externo")
+    assert build_licitaciones_where(LicitacionesFilters(ccaa=" , ")) == (base, [])
 
 
 def test_tecnologia_casa_contra_el_csv_de_la_fila():

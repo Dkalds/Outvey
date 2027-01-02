@@ -17,7 +17,7 @@ from db.repositories import investigador as repo
 from db.repositories.aggregates import AggregateRepository
 from db.repositories.aggregates.filtros import LicitacionesFilters
 from db.repositories.licitaciones import LicitacionRepository
-from db.sql_fragments import UNIVERSOS_RETIRADOS
+from db.sql_fragments import UNIVERSOS_SIN_ETIQUETA
 from db.terminos_busqueda import es_literal
 from db.upsert import Licitacion, upsert_licitaciones
 from mcp_server.tools.dominio import buscar_licitaciones
@@ -146,7 +146,7 @@ def test_el_mcp_tampoco_ensena_las_republicaciones(corpus, estado):
     assert mcp["total"] == total == 3
 
 
-@pytest.mark.parametrize("universo", UNIVERSOS_RETIRADOS)
+@pytest.mark.parametrize("universo", UNIVERSOS_SIN_ETIQUETA)
 def test_el_mcp_tampoco_ensena_lo_que_se_retiro_del_radar(corpus, universo):
     """Un aviso retirado conserva su estado y su plazo: saldría como si siguiera abierto."""
     with connect() as conn:

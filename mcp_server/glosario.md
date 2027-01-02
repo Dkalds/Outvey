@@ -1,6 +1,6 @@
 # Glosario de Outvey (léelo antes de escribir SQL)
 
-Base: Postgres, solo lectura, 500 filas por consulta y 15 s por sentencia. Para contar, sumar o listar contratos, `FROM licitaciones_unicas` (§1). `licitaciones`, la tabla de debajo, es grande (su tamaño actual es `filas_aprox` en `describir_esquema`): filtra siempre (fecha, `estado`, `fuente`, órgano) y agrega en SQL en vez de traer filas. Cada ejemplo de abajo es válido contra el esquema visible.
+Base: Postgres, solo lectura, 500 filas por consulta y 15 s por sentencia. Para contar, sumar o listar contratos, `FROM licitaciones_unicas` (§1) con `fuente <> 'placsp_menores'` (§8). `licitaciones`, la tabla de debajo, es grande (su tamaño actual es `filas_aprox` en `describir_esquema`): filtra siempre (fecha, `estado`, `fuente`, órgano) y agrega en SQL en vez de traer filas. Cada ejemplo de abajo es válido contra el esquema visible.
 
 Las respuestas sobre el mercado llevan `datos_hasta` (la última vez que se leyó un anuncio, nuevo o ya conocido, de cualquier fuente) y, solo si las hay, `fuentes_paradas` (las que llevan demasiado sin traer nada nuevo, con su `ultimo_dato`): si salen, di que puede faltar lo publicado desde entonces. Si no viene `datos_hasta`, no se ha podido comprobar: no digas que están al día.
 
@@ -16,11 +16,12 @@ Un mismo contrato puede estar varias veces en `licitaciones`: lo publican PLACSP
 **Usa la vista `licitaciones_unicas` en vez de `licitaciones`**: las mismas filas y nombres de columna, ya sin los `confirmed`. Es lo correcto para contar, sumar, sacar cuotas y cruzar con `adjudicaciones` o `lotes`. No trae las columnas internas del pipeline (`raw_keywords`, `filter_version`…) y conserva los avisos `AGR` (§3).
 - Listados que se van a enseñar: quita además los `pending` (`id_externo NOT IN (SELECT licitacion_id FROM licitaciones_duplicados WHERE status = 'pending')`) (ADR-026).
 - `licitaciones` entera, solo para ver las filas de cada fuente o estudiar los propios duplicados. La fila duplicada sigue existiendo y su ficha responde.
+- **Contratos menores** (`fuente = 'placsp_menores'`, `id_externo` `placsp_menores:<número>`, que no es el expediente): también están en las dos. Se adjudican sin concurrencia y se publican ya adjudicados: no son licitaciones ni oportunidades, y el producto no los cuenta. Para contar, sumar o listar licitaciones, y para cuotas y rankings, apártalos con `fuente <> 'placsp_menores'`; déjalos solo si preguntan por todo lo que gana una empresa o a quién compra un órgano. Nunca llevan `tecnologia`. Si los ganó una persona física, o no se sabe, no se guarda ni su nombre ni su NIF ni el título: el adjudicatario es `Persona física` o `Adjudicatario sin identificar`, y el título, `Contrato menor de tecnología`.
 
 ```sql
-SELECT count(*) AS contratos
+SELECT count(*) AS licitaciones
 FROM licitaciones_unicas
-WHERE fecha_publicacion >= '2026-01-01'
+WHERE fecha_publicacion >= '2026-01-01' AND fuente <> 'placsp_menores'
 ```
 
 Para saber con qué fila se quedó un duplicado:
@@ -51,7 +52,7 @@ La web pública además colapsa por clave (órgano plegado + CPV4 + año-mes + t
 - Una UTE produce una fila por miembro con el MISMO importe: sumar `importe_adjudicado` entre empresas cuenta ese contrato varias veces. Para totales de mercado agrupa por `licitacion_id` (y `lote_id`) o usa `max()` por contrato; para el ranking de una empresa, cada miembro suma el importe completo.
 - Baja = `(base - adjudicado) / base * 100`, base sin IVA contra adjudicado, ambos positivos. Es la misma regla que aplica el producto: solo cuenta la adjudicación que es una puja por todo su presupuesto (ADR-049). Deja fuera:
   - `adjudicado > 1.5 * base` (error de fuente) y `adjudicado < 0.05 * base` (precio unitario);
-  - `fuente = 'ted'` (no publica presupuesto base) y `estado = 'AGR'` (contratos ya celebrados);
+  - `fuente = 'ted'` (no publica presupuesto base), `estado = 'AGR'` (contratos ya celebrados) y `fuente = 'placsp_menores'` (sin concurrencia);
   - la parcial: el mismo contrato y lote tiene otra adjudicación con importe distinto o sin importe;
   - la que no dice su lote (`lote_id IS NULL`) en un expediente que publica dos lotes o más.
   - Con `lote_id`, la base es `lotes.importe` con `lotes.importe_tipo = 'sin_iva'`, nunca la del expediente.
@@ -63,7 +64,7 @@ FROM adjudicaciones a
 JOIN licitaciones_unicas l ON l.id_externo = a.licitacion_id
 WHERE l.importe_tipo = 'sin_iva'
   AND l.importe_base_sin_iva > 0
-  AND l.fuente <> 'ted'
+  AND l.fuente NOT IN ('ted', 'placsp_menores')
   AND COALESCE(l.estado, '') <> 'AGR'
   AND a.lote_id IS NULL
   AND a.importe_adjudicado BETWEEN l.importe_base_sin_iva * 0.05 AND l.importe_base_sin_iva * 1.5
@@ -78,7 +79,7 @@ WHERE l.importe_tipo = 'sin_iva'
 ```sql
 SELECT estado, count(*) AS n, round(avg(importe_base_sin_iva)::numeric, 0) AS base_media_sin_iva
 FROM licitaciones_unicas
-WHERE importe_tipo = 'sin_iva' AND importe_base_sin_iva > 0
+WHERE importe_tipo = 'sin_iva' AND importe_base_sin_iva > 0 AND fuente <> 'placsp_menores'
 GROUP BY estado
 ORDER BY n DESC
 ```
@@ -93,7 +94,11 @@ Código de texto de la fuente, normalizado. `NULL` significa sin dato.
 - «Abierta» = `estado IS NULL OR estado NOT IN ('RES','ADJ','ANUL','AGR','EJEC')`; para «aún admite ofertas» añade además `fecha_limite` futura.
 
 ```sql
-SELECT estado, count(*) AS n FROM licitaciones_unicas GROUP BY estado ORDER BY n DESC
+SELECT estado, count(*) AS n
+FROM licitaciones_unicas
+WHERE fuente <> 'placsp_menores'
+GROUP BY estado
+ORDER BY n DESC
 ```
 
 ```sql
@@ -122,7 +127,7 @@ WHERE a.id_anterior = '2026/LIC/0049'
 SELECT o.nombre_canonico AS organo, o.dir3, count(*) AS n
 FROM licitaciones_unicas l
 JOIN organos o ON o.organo_id = l.organo_id
-WHERE l.estado IS DISTINCT FROM 'AGR'
+WHERE l.estado IS DISTINCT FROM 'AGR' AND l.fuente <> 'placsp_menores'
 GROUP BY o.nombre_canonico, o.dir3
 ORDER BY n DESC
 LIMIT 10
@@ -133,7 +138,7 @@ SELECT e.nombre_canonico AS empresa, count(DISTINCT a.licitacion_id) AS contrato
 FROM adjudicaciones a
 JOIN empresas e ON e.empresa_id = a.empresa_id
 JOIN licitaciones_unicas l ON l.id_externo = a.licitacion_id
-WHERE a.fecha_adjudicacion >= '2026-01-01'
+WHERE a.fecha_adjudicacion >= '2026-01-01' AND l.fuente <> 'placsp_menores'
 GROUP BY e.nombre_canonico
 ORDER BY adjudicado_sin_iva DESC
 LIMIT 10
@@ -198,7 +203,7 @@ Casi todas las fechas son `text` ISO-8601 (`2026-09-01`, o `2026-09-01T10:00:00+
 SELECT substr(fecha_publicacion, 1, 7) AS mes, count(*) AS n
 FROM licitaciones_unicas
 WHERE fecha_publicacion >= '2026-01-01' AND fecha_publicacion < '2027-01-01'
-  AND estado IS DISTINCT FROM 'AGR'
+  AND estado IS DISTINCT FROM 'AGR' AND fuente <> 'placsp_menores'
 GROUP BY mes
 ORDER BY mes
 ```
@@ -206,7 +211,7 @@ ORDER BY mes
 ## 8. Otros consejos
 
 - Texto libre: `search_vector @@ websearch_to_tsquery('spanish', 'mantenimiento sap')` usa índice; `titulo ILIKE '%…%'` recorre la tabla entera. La búsqueda por `search_vector` casa palabras enteras (con raíz): «automatización» no encuentra «hiperautomatización». Si no da nada, prueba `titulo ILIKE '%raíz%'` acotado por fecha u órgano.
-- `buscar_licitaciones` busca en lo que enseña el listado de la web y con su criterio: todas las palabras, con sus equivalentes, en título, descripción u órgano (`search_vector` no lleva el órgano). Deja fuera las republicaciones (`confirmed` y `pending`; en `licitaciones_unicas` las `pending` sí están), los avisos retirados (`analysis_universe` `ted_contract_modification`, `pscp_ficha_retirada` o `cpv_otro_sector`) y, salvo filtro explícito, `AGR`. Su filtro de tecnología casa también con `ml_tecnologias`. Filtra también por órgano, CPV y fin de plazo; para «qué está abierto ahora», `admite_ofertas=true` y `orden='cierre'`. Para agregados o cruces usa `consultar_sql`.
+- `buscar_licitaciones` busca en lo que enseña el listado de la web y con su criterio: todas las palabras, con sus equivalentes, en título, descripción u órgano (`search_vector` no lleva el órgano). Deja fuera los contratos menores (§1), las republicaciones (`confirmed` y `pending`; en `licitaciones_unicas` las `pending` sí están), los avisos retirados (`analysis_universe` `ted_contract_modification`, `pscp_ficha_retirada` o `cpv_otro_sector`) y, salvo filtro explícito, `AGR`. Su filtro de tecnología casa también con `ml_tecnologias`. Filtra también por órgano, CPV y fin de plazo; para «qué está abierto ahora», `admite_ofertas=true` y `orden='cierre'`. Para agregados o cruces usa `consultar_sql`.
 - Criterios de adjudicación (`licitacion_criterios_adjudicacion`): `es_precio` y `licitaciones.peso_precio_pct` se deducen del texto del criterio y fallan con las etiquetas genéricas de PLACSP. «…mera aplicación de fórmulas, diferentes al precio» sale como `es_precio = true` y el criterio de precio real, no. El criterio de precio es el de `subtipo_codigo = '1'`; el nombre concreto del criterio suele estar en `nota`, no en `descripcion`. Ante la duda, lee los tres campos antes de dar el peso del precio.
 - Fondos europeos: `licitaciones.fondos_codigos` es un CSV de códigos de CODICE (`EU,FEDER`, `NO-EU`). `NULL` es que el anuncio no lo dice, no que no los haya.
 - `round(x, n)` solo existe para `numeric`: los importes son `double precision`, así que `round(x::numeric, 2)` (como en los ejemplos).
@@ -217,7 +222,7 @@ ORDER BY mes
 SELECT id_externo, titulo, fecha_publicacion
 FROM licitaciones_unicas
 WHERE search_vector @@ websearch_to_tsquery('spanish', 'mantenimiento sap')
-  AND fecha_publicacion >= '2026-01-01'
+  AND fecha_publicacion >= '2026-01-01' AND fuente <> 'placsp_menores'
 ORDER BY fecha_publicacion DESC
 LIMIT 20
 ```

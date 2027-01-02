@@ -16,6 +16,7 @@ from db.sql_fragments import (
     DATOS_PRORROGA_SQL,
     cpv4_sql,
     exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
     fecha_fin_sql,
     fecha_sql,
 )
@@ -52,8 +53,8 @@ def load_expedientes() -> list[ExpedienteRow]:
 
     Se quedan fuera los segmentos cuya primera y última publicación no distan 180 días:
     ahí no puede haber dos ediciones del mismo contrato. Tampoco entran los anuncios
-    previos ni las consultas de mercado, que avisan del concurso pero no lo son, ni lo
-    anulado. El orden es contractual: quien empareja recorre cada segmento seguido.
+    previos ni las consultas de mercado, que avisan del concurso pero no lo son, ni los
+    contratos menores ni lo anulado. El orden es contractual: quien empareja recorre cada segmento seguido.
     """
     # S608 no aplica: todo lo interpolado son fragmentos constantes del código.
     sql = f"""
@@ -65,6 +66,7 @@ def load_expedientes() -> list[ExpedienteRow]:
             FROM licitaciones l
             WHERE l.organo_id IS NOT NULL
               AND COALESCE(l.estado, '') NOT IN ('AGR', 'PRE', 'CPM', 'ANUL')
+              AND {excluir_contratos_menores_sql("l.id_externo")}
               AND {exclude_duplicados_sql()}
         ), segmentos AS (
             SELECT organo_id, cpv4 FROM l

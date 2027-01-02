@@ -75,12 +75,12 @@ export function CompanyPerfil({
               {alcance.historico ? (
                 <PanelEmpty
                   title="Sin adjudicaciones propias"
-                  hint="La empresa está en el maestro, pero no ha ganado nada a su nombre. Si ha ganado en UTE, aparece debajo."
+                  hint="No consta ningún concurso ganado a su nombre. Si ha ganado en UTE, aparece debajo. Los contratos menores no se cuentan aquí."
                 />
               ) : (
                 <PanelEmpty
                   title="Sin adjudicaciones dentro de este ámbito"
-                  hint="La empresa existe, pero no tiene actividad que cumpla el periodo y los filtros seleccionados."
+                  hint="No consta ningún concurso ganado con este periodo y estos filtros. Los contratos menores no se cuentan aquí."
                   action={
                     <Button variant="outline" size="sm" onClick={() => alcance.elegir("historico")}>
                       Ver todo el histórico

@@ -15,7 +15,8 @@ muestra podría caer casi entera a un lado del corte. No se estratifica por band
 del modelo: el golden es el que va a juzgar a ese modelo.
 
 Fuera las filas que ``licitaciones_duplicados`` marca ``confirmed``: etiquetar
-dos veces el mismo contrato gasta tiempo humano y pesa doble en el gate.
+dos veces el mismo contrato gasta tiempo humano y pesa doble en el gate. Fuera
+también los contratos menores, que el modelo no puntúa.
 
 La selección es la misma técnica que ``TecnologiaPliegoRepository.
 list_muestra_pending_llm_signal``: ``row_number()`` por estrato ordenado por
@@ -34,6 +35,7 @@ from typing import Any  # filas psycopg heterogéneas, como el resto de db/repos
 
 from db.database import connect_read
 from db.repositories.base import rows_to_dicts
+from db.sql_fragments import excluir_contratos_menores_sql
 
 #: Las dos consultas recorren ``licitaciones`` entera para agrupar o rankear;
 #: son manuales y puntuales, con techo propio (mismo criterio que la muestra
@@ -59,14 +61,15 @@ ESTRATO_ETIQUETADO_SQL = (
     ")"
 )
 
-_SIN_DUPLICADOS_SQL = (
+_ETIQUETABLE_SQL = (
     "NOT EXISTS (SELECT 1 FROM licitaciones_duplicados d "
-    "WHERE d.licitacion_id = l.id_externo AND d.status = 'confirmed')"
+    "WHERE d.licitacion_id = l.id_externo AND d.status = 'confirmed') "
+    f"AND {excluir_contratos_menores_sql('l.id_externo')}"
 )
 
 SQL_TAMANOS = (
     f"SELECT {ESTRATO_ETIQUETADO_SQL} AS estrato, count(*) AS n "
-    f"FROM licitaciones l WHERE {_SIN_DUPLICADOS_SQL} GROUP BY 1 ORDER BY 1"
+    f"FROM licitaciones l WHERE {_ETIQUETABLE_SQL} GROUP BY 1 ORDER BY 1"
 )
 
 SQL_SELECCION = (
@@ -78,7 +81,7 @@ SQL_SELECCION = (
     f"           PARTITION BY {ESTRATO_ETIQUETADO_SQL} "
     "           ORDER BY md5(l.id_externo || %(semilla)s)"
     "         ) AS rango "
-    f"  FROM licitaciones l WHERE {_SIN_DUPLICADOS_SQL}"
+    f"  FROM licitaciones l WHERE {_ETIQUETABLE_SQL}"
     ") "
     "SELECT r.estrato, r.rango, l.id_externo, l.fuente, l.fecha_publicacion, l.titulo, "
     "left(l.descripcion, 1500) AS descripcion, l.cpv, l.organo_contratacion, l.url "
@@ -90,7 +93,7 @@ SQL_SELECCION = (
 
 
 def tamanos_estratos(*, anio_desde: int) -> dict[str, int]:
-    """Tamaño de cada estrato (sin duplicados confirmados)."""
+    """Tamaño de cada estrato (sin duplicados confirmados ni contratos menores)."""
     with connect_read(statement_timeout_ms=_STATEMENT_TIMEOUT_MS) as c:
         cur = c.execute(SQL_TAMANOS, {"anio_desde": anio_desde})
         return {str(fila[0]): int(fila[1]) for fila in cur.fetchall()}

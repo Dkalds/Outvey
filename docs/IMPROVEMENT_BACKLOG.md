@@ -397,11 +397,10 @@ _Sin ítems abiertos._
 ---
 
 ### [P2] Encender las fuentes nuevas: contratos menores y plataformas agregadas
-- **Estado actual (2026-12-31):** `mixto` — Agregadas está encendida desde el 2026-11-04. Las consultas preliminares se encienden al desplegar el cambio del 2026-12-30, que pone su URL por defecto. Siguen apagados los contratos menores. Medir: la primera pasada de consultas. Propietario, sin que frene nada: para los menores, decidir sobre las personas físicas y ejecutar `make medir-solape`.
+- **Estado actual (2027-01-02):** `mixto` — Agregadas está encendida desde el 2026-11-04. Las consultas preliminares y los contratos menores se encienden al desplegar, con su URL por defecto (`PLACSP_MENORES_ATOM_URL=off` apaga los menores). De un menor se guardan el nombre y el título solo si quien lo gana es una sociedad. Medir: la primera pasada de las dos. Código, opcional: el histórico de menores, que PLACSP da en ZIP por mes. Propietario, sin que frene nada: ejecutar `make medir-solape`.
 - **Área:** scraper/connectors/{placsp_menores,placsp_consultas,placsp_agregadas}.py, [runbooks/fuentes-opcionales.md](runbooks/fuentes-opcionales.md) (cómo se encienden y se comprueban)
-- **Problema:** los conectores están escritos y verificados contra las fuentes reales, pero sin su variable no leen nada: el 2026-12-01 no había ninguna fila `CPM` de PLACSP y `placsp_menores` seguía `disabled`.
+- **Problema:** los conectores están escritos y verificados contra las fuentes reales, pero aún no han leído nada en producción: el 2026-12-01 no había ninguna fila `CPM` de PLACSP y `placsp_menores` seguía `disabled`.
 - **Lo que queda del propietario:**
-  - **Contratos menores:** decidir si se guardan los adjudicatarios persona física con NIF y nombre visibles (12 de 241 admitidos; registro de tratamientos) antes de fijar `PLACSP_MENORES_ATOM_URL`.
   - **Solape:** `make medir-solape` contra producción con un `DATABASE_URL` de lectura; el número se anota aquí, con fecha, antes de revisar D16 ([regional-source-coverage.md](regional-source-coverage.md)).
 - **Parones de PLACSP, medido el 2026-12-30:**
   - **En origen hay dos.** Cada fichero de la sindicación 643 lleva en el nombre cuándo se generó, y `rel="next"` los encadena: del `…_20261130_201526` se pasa al `…_20261209_211303` y del `…_20261214_201815` al `…_20261222_211033`. En un día normal sale una tanda, entre las 20:00 y las 21:15 de Madrid; tampoco hubo el 13, el 25 y el 26 de diciembre.
@@ -410,11 +409,11 @@ _Sin ítems abiertos._
   - **Por importe:** TED ya había traído antes 81 de las 107 de 221.000 € o más, 19 de las 116 de 60.000 a 221.000 € y 2 de las 210 menores. De las 331 que solo llegaron por PLACSP, 305 bajan de 221.000 €.
 - **Decidido:**
   - Sin segunda vía para PLACSP por ahora. La única por explorar son sus suscripciones oficiales por RSS, con cuenta de empresa: sin comprobar si adelantan al feed en un parón ni si sus condiciones lo permiten (los pasos, en [Acciones del propietario](#acciones-del-propietario)). El buscador y las fichas del portal quedan descartados: su `robots.txt` es `Disallow: /`. El BOE tiene API abierta, pero trae de 0 a 5 licitaciones de TI al día (aproximado, por el título), casi todas estatales. Los dos hosts oficiales sirven el mismo feed, y los ZIP de respaldo no trajeron ninguna alta en los parones.
-  - La identidad de un menor lleva el órgano (`placsp_menores:<ID_PLATAFORMA>:<ContractFolderID>`), y la analítica de competidores los excluye.
+  - La identidad de un menor es el número de su entrada en el feed (`placsp_menores:<número>`), no el expediente, que puede llevar un NIF; y la analítica de competidores los excluye.
   - Una consulta no lleva `fecha_limite`: va a «Próximas», no al Radar.
 - **Acceptance criteria:**
   - `placsp_consultas` en `success`, con leídas, los cuatro contadores de descarte y los duplicados con otras fuentes anotados aquí (runbook). Punto de partida: en la primera página había 400 consultas y 59 pasaban el filtro (2026-10-31).
-  - Menores encendida, o escrito aquí por qué no.
+  - `placsp_menores` en `success`, con leídas, descartadas y adjudicatarios persona física anotados aquí.
   - Guardados los documentos de la consulta (el `shortcut:` de `placsp_consultas.py`), si las consultas se usan.
 - **Riesgo:** medio — volumen nuevo en `adjudicaciones` y `empresas`.
 - **Historial:** `git show 3691ae7:docs/IMPROVEMENT_BACKLOG.md` (ítem del mismo título).

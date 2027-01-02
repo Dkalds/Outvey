@@ -185,7 +185,9 @@ function Actividad({
         ) : !totales ? (
           <p className="text-tf-body text-muted-foreground">No se pudo cargar la actividad.</p>
         ) : totales.contratos === 0 ? (
-          <p className="text-tf-body text-muted-foreground">Sin adjudicaciones propias.</p>
+          <p className="text-tf-body text-muted-foreground">
+            Sin adjudicaciones propias. Los contratos menores no se cuentan aquí.
+          </p>
         ) : (
           <p className="tf-tnum text-tf-body text-foreground">
             {formatNumber(totales.contratos)} {totales.contratos === 1 ? "contrato" : "contratos"} ·{" "}

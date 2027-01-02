@@ -16,8 +16,13 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
 from db.connection import en_transaccion as en_transaccion
 from db.database import connect, now_utc_iso
 from db.repositories.base import rows_to_dicts, typed_rows
-from db.sql_fragments import es_ute_sql, exclude_duplicados_sql
+from db.sql_fragments import (
+    es_ute_sql,
+    exclude_duplicados_sql,
+    excluir_contratos_menores_sql,
+)
 from shared.normalization import (
+    ADJUDICATARIOS_SIN_NOMBRE,
     nif_de_relleno,
     nif_de_ute,
     nif_identificador,
@@ -403,7 +408,8 @@ def nombres_recientes(
     """Con qué nombres firman las sociedades con al menos ``minimo`` contratos en ese plazo.
 
     Solo S.A. y S.L. y solo lo que trae su NIF canónico: en un organismo o una persona, el
-    nombre que acompaña al NIF es a veces el de otro. Ordenados por empresa.
+    nombre que acompaña al NIF es a veces el de otro. En un contrato menor también, así que
+    no entran. Ordenados por empresa.
     """
     filas = conn.execute(
         "SELECT empresa_id, nombre_canonico, nombre, contratos FROM ("
@@ -414,6 +420,7 @@ def nombres_recientes(
         "  WHERE a.nif = e.nif_canonico AND e.nif_canonico ~ '^[AB][0-9]{8}$' AND e.es_ute = 0 "
         "    AND a.fecha_adjudicacion BETWEEN %s AND %s "
         f"   AND {exclude_duplicados_sql('a.licitacion_id')} "
+        f"   AND {excluir_contratos_menores_sql('a.licitacion_id')} "
         "  GROUP BY e.empresa_id, e.nombre_canonico, a.nombre"
         ") v WHERE todos >= %s ORDER BY empresa_id",
         (desde, hasta, minimo),
@@ -483,7 +490,8 @@ def fetch_unlinked(
     """Adjudicaciones sin empresa_id, paginadas por id ascendente.
 
     ``after_id`` permite avanzar el cursor aunque algunas filas queden sin
-    resolver (p. ej. en cola de revisión) y eviten que el lote se vacíe.
+    resolver (p. ej. en cola de revisión) y eviten que el lote se vacíe. Las de
+    ``ADJUDICATARIOS_SIN_NOMBRE`` no entran: «Persona física» no es una empresa.
 
     ``fuente`` acota el barrido a las adjudicaciones cuya licitación viene de
     esa fuente; ``None`` recorre la tabla entera. Hasta 2026-08 el parámetro
@@ -505,9 +513,9 @@ def fetch_unlinked(
     """
     sql = [
         "SELECT a.id, a.nombre, a.nif, a.es_pyme FROM adjudicaciones a ",
-        "WHERE a.empresa_id IS NULL AND a.nombre IS NOT NULL AND a.id > %s ",
+        "WHERE a.empresa_id IS NULL AND a.nombre <> ALL(%s) AND a.id > %s ",
     ]
-    params: list[object] = [after_id]
+    params: list[object] = [list(ADJUDICATARIOS_SIN_NOMBRE), after_id]
     if fuente is not None:
         sql.append(
             "AND EXISTS (SELECT 1 FROM licitaciones l "
@@ -897,12 +905,13 @@ def apply_review(
 
 
 def resolution_stats() -> EstadisticasResolucion:
-    """Métricas de cobertura del maestro: filas e importe enlazados."""
+    """Métricas de cobertura del maestro: filas e importe enlazados, de quien lleva nombre."""
     with connect() as c:
         total, linked, imp_total, imp_linked = c.execute(
             "SELECT COUNT(*), COUNT(empresa_id), COALESCE(SUM(importe_adjudicado), 0), "
             "       COALESCE(SUM(importe_adjudicado) FILTER (WHERE empresa_id IS NOT NULL), 0) "
-            "FROM adjudicaciones"
+            "FROM adjudicaciones WHERE nombre <> ALL(%s)",
+            (list(ADJUDICATARIOS_SIN_NOMBRE),),
         ).fetchone()
         n_empresas = c.execute("SELECT COUNT(*) FROM empresas").fetchone()[0]
         n_pending = c.execute(
