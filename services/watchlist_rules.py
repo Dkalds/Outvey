@@ -13,7 +13,7 @@ Desde S4.4 del plan 2026-09 v2 una regla no se agota en keyword + CPV +
 importe + CCAA: también sabe de tecnología, órgano, procedimiento, tipo de
 contrato, banda del Radar y plazo mínimo. Los seis criterios se aplican en el
 MISMO ``_rule_clauses``, que es lo que hace que la vista previa y el detalle no
-puedan divergir: los dos cuentan con ``count_matches``.
+puedan divergir.
 """
 
 from __future__ import annotations
@@ -914,9 +914,9 @@ def saldria_hoy(rule: WatchlistRule, id_externo: str, *, ultima: object) -> bool
 def count_matches(rule: WatchlistRule, *, hoy_iso: str | None = None) -> int:
     """Conteo de todos los matches que siguen a tiempo (no un ``limit=20`` cliente).
 
-    Es la ÚNICA fuente del total: la vista previa (``POST /preview``) y el
-    detalle (``GET /{id}/matches``) llaman aquí los dos, así que su ``total`` no
-    puede divergir por construcción — que es el criterio de paridad de S4.4.
+    La vista previa (``POST /preview``) cuenta aquí, y el detalle
+    (``GET /{id}/matches``) también si no le caben todas; si le caben, son las que
+    lista con las mismas cláusulas. Su ``total`` no puede divergir: es la paridad de S4.4.
     """
     if rule.banda_min:
         return len(_ids_desde_banda(rule, hoy_iso=hoy_iso))
@@ -1278,9 +1278,14 @@ def list_matches(
 
 
 def detalle_con_total(rule: WatchlistRule, limit: int) -> tuple[list[JsonDict], int]:
-    """Una sola puntuación: la banda que se explica es la que se ha contado."""
+    """Una sola puntuación: la banda que se explica es la que se ha contado.
+
+    Contar recorre lo mismo que listar. Si no se llena la página, ya están todas.
+    """
     filas, total = _detalle(rule, limit)
-    return filas, total if total is not None else count_matches(rule)
+    if total is None:
+        total = len(filas) if len(filas) < limit else count_matches(rule)
+    return filas, total
 
 
 def _detalle(
