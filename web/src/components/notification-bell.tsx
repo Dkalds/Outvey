@@ -44,7 +44,7 @@ import { CLASE_FILA, FilaAviso, Secundaria } from "./campana/fila-aviso";
 
 // «Ver todas» solo se descarga cuando alguien la abre: la campana viaja en el
 // First Load de todas las pantallas.
-const VerTodasSheet = dynamic(() => import("./campana/ver-todas-sheet").then((m) => m.VerTodasSheet));
+const VerTodasSheet = dynamic(() => import("./campana/ver-todas-sheet").then((m) => m.VerTodasSheet), { ssr: false });
 
 export function NotificationBell(montaje: MontajeDiferido = {}) {
   const queryClient = useQueryClient();

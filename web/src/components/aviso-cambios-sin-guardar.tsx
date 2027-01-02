@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation";
 // Llega con el primer cambio: hasta entonces no hay nada que preguntar.
 const cargarDialogo = () =>
   import("@/components/dialogo-cambios-sin-guardar").then((modulo) => modulo.DialogoCambiosSinGuardar);
-const DialogoCambiosSinGuardar = dynamic(cargarDialogo);
+const DialogoCambiosSinGuardar = dynamic(cargarDialogo, { ssr: false });
 
 /** Destino dentro de la consola al que apunta el clic, o `null` si no hay que preguntar. */
 function destinoInterno(evento: MouseEvent): string | null {

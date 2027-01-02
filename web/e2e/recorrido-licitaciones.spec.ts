@@ -1,6 +1,8 @@
 // Recorre CU-02 de docs/casos-de-uso.md: filtrar la lista y volver con «Atrás».
 // El historial del navegador no existe en jsdom, y `nuqs` lee y escribe en él.
-import { expect, test } from "./base";
+import { expect, test, type Page } from "./base";
+import { SEED_LICITACION } from "./fixtures";
+import { retenerTrozos } from "./trozos";
 
 test("«Atrás» quita el filtro que se acaba de escribir, sin salir de la lista", async ({ page }) => {
   await page.goto("/detalle");
@@ -74,6 +76,36 @@ test("en una tableta los mandos dicen su nombre, también el que no se puede pul
   await expect(page.getByRole("tooltip")).toHaveText("Exportar");
 });
 
+test("mientras llega el comparador, la tabla sigue a la vista", async ({ page }) => {
+  const { retenidos, soltar } = await retenerTrozos(page, /Comparar también las fichas/);
+  await page.goto("/detalle");
+  const casillas = page.getByRole("row").getByRole("checkbox", { name: /^Seleccionar / });
+  await casillas.nth(2).click({ timeout: 20_000 });
+  await casillas.nth(1).click();
+  const comparar = page.getByRole("button", { name: "Comparar (2)" });
+  await comparar.press("Enter");
+  await expect.poll(() => retenidos).toHaveLength(1);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(comparar).toBeFocused();
+
+  soltar();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("al llegar la ficha anclada, la tabla no cambia de ancho", async ({ page }) => {
+  // El ancho de su hoja: en esta pantalla solo lo lleva el trozo del inspector.
+  const { retenidos, soltar } = await retenerTrozos(page, /min\(36rem,94vw\)/);
+  const ancho = async () => (await page.getByRole("table").boundingBox())!.width;
+  await page.goto(`/detalle?lic=${SEED_LICITACION.id}`);
+  await expect(page.getByRole("table")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => retenidos).toHaveLength(1);
+  const antes = await ancho();
+
+  soltar();
+  await expect(page.getByRole("complementary", { name: "Ficha de la licitación" })).toBeVisible();
+  expect(await ancho()).toBe(antes);
+});
+
 // El titular dice los filtros y «Quitar todos» aparece con el primero: si algo saltara de línea, la tabla bajaría.
 for (const ancho of [768, 1130, 1280]) {
   test(`a ${ancho} px, poner filtros no mueve la tabla`, async ({ page }) => {
@@ -95,6 +127,70 @@ for (const ancho of [768, 1130, 1280]) {
 
 test.describe("en el móvil", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  const fichaCompleta = (page: Page) => page.getByRole("region", { name: "Ficha completa de la licitación" });
+  const abrirFicha = async (page: Page) => {
+    await page.goto("/detalle");
+    const titulo = page.getByRole("heading", { name: SEED_LICITACION.titulo }).getByRole("link");
+    await titulo.click({ timeout: 20_000 });
+  };
+
+  test("la ficha se abre con su barra antes de que llegue el contenido, y el foco se queda en ella", async ({
+    page,
+  }) => {
+    const { retenidos, soltar } = await retenerTrozos(page, /ficha-competencia/);
+    await abrirFicha(page);
+    await expect.poll(() => retenidos).toHaveLength(1);
+    const ficha = fichaCompleta(page);
+    await expect(ficha.getByRole("button", { name: "Volver a la tabla" })).toBeVisible();
+    await expect(ficha).toBeFocused();
+
+    soltar();
+    await expect(ficha.getByRole("heading", { name: SEED_LICITACION.titulo })).toBeVisible();
+    await expect(ficha).toBeFocused();
+  });
+
+  test("si el contenido de la ficha no llega, lo dice en ella y se puede reintentar", async ({ page }) => {
+    let caida = true;
+    await page.route("**/_next/static/**/*.js", async (ruta) => {
+      const respuesta = await ruta.fetch();
+      if (caida && /ficha-competencia/.test(await respuesta.text())) await ruta.abort();
+      else await ruta.fulfill({ response: respuesta });
+    });
+    await abrirFicha(page);
+    const ficha = fichaCompleta(page);
+    await expect(ficha.getByRole("alert")).toContainText("No se pudo cargar la licitación");
+
+    caida = false;
+    await ficha.getByRole("button", { name: "Reintentar" }).click();
+    await expect(ficha.getByRole("heading", { name: SEED_LICITACION.titulo })).toBeVisible();
+  });
+
+  test("en un enlace directo, la ficha que pintó el servidor no se quita mientras la página se activa", async ({
+    page,
+  }) => {
+    // Cuenta los fotogramas sin contenido desde que se vio por primera vez.
+    await page.addInitScript(() => {
+      const ventana = window as Window & { visto?: boolean; sinContenido?: number };
+      ventana.sinContenido = 0;
+      const mirar = () => {
+        const hay = !!document.querySelector("[data-ficha-completa] article")?.getClientRects().length;
+        if (hay) ventana.visto = true;
+        else if (ventana.visto) ventana.sinContenido! += 1;
+        requestAnimationFrame(mirar);
+      };
+      requestAnimationFrame(mirar);
+    });
+    await page.goto(`/detalle?lic=${SEED_LICITACION.id}`);
+    const ficha = fichaCompleta(page);
+    await expect(ficha.getByRole("heading", { name: SEED_LICITACION.titulo })).toBeVisible({ timeout: 20_000 });
+    // Un menú que se abre: la página ya responde.
+    await expect(async () => {
+      await ficha.getByRole("button", { name: "Más acciones" }).click();
+      await expect(page.getByRole("menu")).toBeVisible({ timeout: 500 });
+    }).toPass();
+    expect(await page.evaluate(() => (window as Window & { sinContenido?: number }).sinContenido)).toBe(0);
+  });
 
   test("«Atrás» cierra la hoja con lo filtrado puesto, y otra vez lo quita", async ({ page }) => {
     await page.goto("/detalle");

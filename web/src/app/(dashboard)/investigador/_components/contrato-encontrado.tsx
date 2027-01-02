@@ -22,8 +22,9 @@ import { tantoPorCiento } from "../_lib/frases";
 import { plazoDe } from "../_lib/plazo";
 import { AccionesExpediente } from "./acciones-expediente";
 
-const PaginaPliegoDialog = dynamic(() =>
-  import("@/components/pliego/pagina-pliego-dialog").then((modulo) => modulo.PaginaPliegoDialog),
+const PaginaPliegoDialog = dynamic(
+  () => import("@/components/pliego/pagina-pliego-dialog").then((modulo) => modulo.PaginaPliegoDialog),
+  { ssr: false },
 );
 
 /** En qué lista está: es el color de su punto, el mismo que en el dibujo. */

@@ -10,9 +10,10 @@ import { DetalleFichaEnCamino } from "./detalle-ficha-en-camino";
 /**
  * Dónde vive la ficha de la licitación, según el ancho.
  *
- * - **≥ xl — anclado.** El 40 % de la pantalla (576 px a 1440). El suelo de
- *   30rem lo mantiene usable en un portátil de 1280 y el techo de 46rem evita
- *   que en un monitor de 2560 la ficha se estire sin ganar nada.
+ * - **≥ xl — anclado.** El 40 % de la pantalla (576 px a 1440), que reserva
+ *   `detalle-espacio.tsx`. El suelo de 30rem lo mantiene usable en un portátil
+ *   de 1280 y el techo de 46rem evita que en un monitor de 2560 la ficha se
+ *   estire sin ganar nada.
  * - **md–xl — `Sheet`.** No caben tabla e inspector a la vez: la ficha entra
  *   como panel lateral sobre la tabla y se cierra con Esc, con la X o
  *   navegando atrás.
@@ -87,5 +88,5 @@ export function DetalleInspectorPanel({
     );
   }
 
-  return <div className="hidden w-[clamp(30rem,40vw,46rem)] flex-none xl:flex">{cuerpo}</div>;
+  return cuerpo;
 }
