@@ -1,0 +1,49 @@
+{
+  "pursuit_id": 9,
+  "licitacion_id": "2026/0410",
+  "apartados": [
+    {
+      "id": 1,
+      "criterio": "Plan de implantación",
+      "descripcion": null,
+      "peso_pct": 12,
+      "limite": {
+        "cantidad": 20,
+        "unidad": "páginas",
+        "cita": "Plan de implantación y equipo (máximo 20 páginas)",
+        "documento_id": 5,
+        "page_number": 70,
+        "del_apartado": true
+      },
+      "vigente": true,
+      "estado": "listo",
+      "motivo": null,
+      "texto_ia": "El plan parte del cronograma que pide el pliego. [Completar: equipo que asignas].",
+      "generado_at": "2026-10-01T09:00:00Z",
+      "avisos": [{ "motivo": "empresa", "texto": "Contamos con 40 ingenieros." }],
+      "fuentes": [
+        { "documento_id": 5, "page_number": 34, "filename": "PPT.pdf", "afirmacion": "El plan parte del cronograma." }
+      ],
+      "texto_editado": null,
+      "avisos_en_editado": [],
+      "editado_at": null,
+      "version": 1,
+      "documentos_propios": [
+        {
+          "attachment_id": 11,
+          "filename": "Propuesta 2025.pdf",
+          "page_number": 3,
+          "cita": "Migramos el ERP en nueve meses.",
+          "pursuit_id": 42,
+          "licitacion_id": "EXP-1",
+          "licitacion_titulo": "Migración del ERP"
+        }
+      ]
+    }
+  ],
+  "en_marcha": false,
+  "sin_estructura": null,
+  "pliego_cambiado": false,
+  "documentos_propios_fallidos": false,
+  "sin_documentos_propios": false
+}

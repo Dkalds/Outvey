@@ -213,7 +213,7 @@ _RUTAS_PERSONALES: tuple[str, ...] = (
 #: no lo cerraría. Los avisos push son del navegador que los activa, y una clave no lo es.
 _SOLO_SESION_PATTERN: re.Pattern[str] = re.compile(
     r"^/api/v1/(?:pursuits/[^/]+/"
-    r"(?:costes|memoria|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
+    r"(?:costes|memoria(?:\.docx)?|kit/(?:documentos|control)|adjuntos/desde-biblioteca)"
     r"|organizations/[^/]+/documentos|exports/calendario/enlace"
     r"|me/notification-preferences/push)(?:/|$)"
 )

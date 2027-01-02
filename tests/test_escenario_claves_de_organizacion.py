@@ -233,7 +233,9 @@ def test_el_coste_y_los_documentos_de_la_oferta_solo_con_sesion(duena):
             volcado.get(f"{pursuit}/kit/documentos/deuc", params=suyo),
             volcado.get(f"{pursuit}/kit/documentos/deuc.docx", params=suyo),
             volcado.get(f"{pursuit}/memoria", params=suyo),
+            volcado.get(f"{pursuit}/memoria.docx", params=suyo),
             volcado.post(f"{pursuit}/memoria", params=suyo, json={}),
+            volcado.patch(f"{pursuit}/memoria/1", params=suyo, json={}),
             volcado.get(f"/api/v1/organizations/{oid}/documentos"),
             volcado.post(f"{pursuit}/adjuntos/desde-biblioteca", json={"documento_id": 1}),
         ]

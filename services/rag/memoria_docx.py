@@ -1,18 +1,19 @@
-"""La plantilla de la memoria técnica en Word, a partir del guion ya generado.
+"""La memoria técnica en Word: la plantilla del guion o, sobre ella, el borrador.
 
-D33 sigue mandando: **no lleva una sola frase redactada**. Lleva la estructura
-—un apartado por criterio— y, en el estilo «Guía», qué hay que cubrir, dónde lo
-pide el pliego y los extractos literales de los documentos de la organización.
-Debajo de cada punto queda un párrafo en blanco para el equipo.
+Del guion solo (D33) sale **sin una frase redactada**: la estructura —un apartado
+por criterio— y, en el estilo «Guía», qué hay que cubrir, dónde lo pide el pliego y
+los extractos literales de los documentos de la organización. Debajo de cada punto
+queda un párrafo en blanco para el equipo. Con ``textos`` (ADR-057) cada apartado
+lleva además su texto, que es lo único que no va en ese estilo.
 
-Todo lo que no escribe el equipo va en ese único estilo a propósito: en Word se
-selecciona entero («Seleccionar texto con formato similar») y se borra de una
-vez antes de presentar.
+La guía va en un único estilo a propósito: en Word se selecciona entera
+(«Seleccionar texto con formato similar») y se borra de una vez antes de presentar.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from services.docx_minimo import CONTENT_TYPE_DOCX, componer_docx, parrafo
 from services.rag.guion_oferta import (
@@ -26,16 +27,30 @@ from services.rag.guion_oferta import (
     referencias,
 )
 
-__all__ = ["CONTENT_TYPE_DOCX", "componer_memoria", "memoria_docx"]
+__all__ = ["CONTENT_TYPE_DOCX", "TextoApartado", "componer_memoria", "memoria_docx"]
 
 _AVISO = (
     "Lo que va en este formato es guía: bórralo antes de presentar. Los puntos salen del "
     "pliego y los propone la IA; contrasta cada uno con la página que cita."
 )
+_AVISO_BORRADOR = (
+    "Lo que va en este formato es guía: bórralo antes de presentar. Donde pone «Borrador de la "
+    "IA», revísalo entero: la comprobación no lo detecta todo, y puede quedar algo que tu empresa "
+    "no cumple. Completa lo que está en amarillo."
+)
 _AVISO_SOBRES = (
     "Comprueba en el pliego qué va en cada sobre: adelantar aquí el precio u otro dato que se "
     "valora con fórmula puede dejar fuera la oferta."
 )
+
+
+@dataclass(frozen=True)
+class TextoApartado:
+    """Lo redactado de un apartado, entre su guía de antes y la de después."""
+
+    cabecera: Sequence[str]
+    parrafos: Sequence[str]
+    notas: Sequence[str]
 
 
 def _guia_del_punto(punto: PuntoGuion, nombres: Mapping[int, str]) -> str:
@@ -48,17 +63,19 @@ def componer_memoria(
     nombres: Mapping[int, str] | None = None,
     *,
     titulo: str | None = None,
+    textos: Sequence[TextoApartado] | None = None,
 ) -> bytes:
     """El ``.docx`` con un apartado por criterio y hueco para redactar cada punto.
 
     ``nombres`` traduce ``documento_id`` a nombre de fichero y ``titulo`` es el
     objeto del contrato; sin ellos salen el id y el número de expediente.
+    ``textos`` trae lo ya redactado, uno por criterio y en su orden.
     """
     nombres = nombres or {}
     cuerpo = [
         parrafo("Memoria técnica", "Title"),
         parrafo(titulo or f"Expediente {guion.licitacion_id}", "Subtitle"),
-        parrafo(_AVISO, "Guia"),
+        parrafo(_AVISO if textos is None else _AVISO_BORRADOR, "Guia"),
         parrafo(_AVISO_SOBRES, "Guia"),
     ]
     if guion.citas_organizacion_fallidas:
@@ -67,6 +84,12 @@ def componer_memoria(
         cuerpo.append(parrafo(f"{numero}. {criterio.criterio}", "Heading1"))
         if criterio.peso_pct is not None:
             cuerpo.append(parrafo(f"Vale {criterio.peso_pct:g} puntos.", "Guia"))
+        if textos is not None:
+            texto = textos[numero - 1]
+            cuerpo.extend(parrafo(linea, "Guia") for linea in texto.cabecera)
+            # Sin texto queda el hueco para escribirlo.
+            cuerpo.extend(parrafo(linea) for linea in texto.parrafos or [""])
+            cuerpo.extend(parrafo(linea, "Guia") for linea in texto.notas)
         if criterio.citas_organizacion:
             cuerpo.append(parrafo(f"{DE_TUS_DOCUMENTOS}:", "Guia"))
             cuerpo.extend(
@@ -77,7 +100,8 @@ def componer_memoria(
             cuerpo.append(parrafo())
         for punto in criterio.puntos:
             cuerpo.append(parrafo(_guia_del_punto(punto, nombres), "Guia"))
-            cuerpo.append(parrafo())
+            if textos is None:
+                cuerpo.append(parrafo())
     return componer_docx(cuerpo, titulo=f"Memoria técnica — {guion.licitacion_id}")
 
 

@@ -85,6 +85,54 @@ def test_nada_redactado_fuera_de_la_guia_y_hueco_bajo_cada_punto() -> None:
         assert parrafos[indice + 1] == ("Normal", "")
 
 
+def test_lo_que_no_es_la_oferta_va_en_el_estilo_que_se_borra() -> None:
+    """Un aviso en estilo Normal se presentaría con la oferta (ADR-057)."""
+    from services.memoria_tecnica import ApartadoMemoria, _para_word
+
+    apartado = ApartadoMemoria.model_validate(
+        {
+            "id": 1,
+            "criterio": "Metodología",
+            "descripcion": "Lote 1, zona norte.",
+            "estado": "listo",
+            "version": 1,
+            "vigente": False,
+            "texto_ia": "Prestaremos el soporte.\n[Completar: equipo].",
+            "limite": {
+                "cantidad": 20,
+                "unidad": "páginas",
+                "cita": "Máximo 20 páginas.",
+                "documento_id": 7,
+                "page_number": 3,
+                "del_apartado": True,
+            },
+            "avisos": [{"motivo": "empresa", "texto": "Somos líderes."}],
+            "fuentes": [
+                {
+                    "documento_id": 7,
+                    "page_number": 3,
+                    "filename": "ppt.pdf",
+                    "afirmacion": "Prestaremos el soporte.",
+                }
+            ],
+        }
+    )
+    guion = _guion()
+    guion.criterios[0].puntos = []
+    parrafos = _parrafos(componer_memoria(guion, textos=[_para_word(apartado)]))
+    # Lo único que no se borra con la guía es el texto; el vacío separa los extractos.
+    assert [texto for estilo, texto in parrafos if estilo == "Normal"] == [
+        "Prestaremos el soporte.",
+        "[Completar: equipo].",
+        "",
+    ]
+    guia = [texto for estilo, texto in parrafos if estilo == "Guia"]
+    assert "Borrador de la IA, sin corregir." in guia
+    assert "Quitado, hablaba de tu empresa sin fuente: «Somos líderes.»" in guia
+    assert "Fuentes del borrador: ppt.pdf p. 3." in guia
+    assert "Lote 1, zona norte." in guia
+
+
 def test_sin_titulo_dice_el_expediente_y_un_fallo_de_citas_se_ve() -> None:
     fallido = _guion().model_copy(update={"citas_organizacion_fallidas": True})
     texto = "\n".join(_extract_docx_paginas(componer_memoria(fallido)))

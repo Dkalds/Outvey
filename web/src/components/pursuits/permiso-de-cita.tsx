@@ -3,8 +3,8 @@
 /**
  * El permiso de cita de un adjunto (ADR-040, CU-37).
  *
- * Quien escribe puede dejar que el Investigador y el guion de la oferta citen
- * extractos de un fichero. Es por fichero porque en la misma oportunidad
+ * Quien escribe puede dejar que el Investigador, el guion de la oferta y el borrador de
+ * la memoria citen extractos de un fichero. Es por fichero porque en la misma oportunidad
  * conviven la memoria técnica y el currículum de alguien. Activarlo va en dos
  * pasos dentro de la fila, y el segundo dice lo que implica antes de que
  * ocurra; quitarlo es inmediato, porque es la dirección segura.
@@ -89,9 +89,9 @@ export function PermisoDeCita({
       {confirmando && (
         <div role="group" aria-label="Confirmar el permiso de cita" className="mt-1.5 space-y-1.5">
           <p className="text-muted-foreground max-w-prose">
-            El Investigador y el guion de la oferta podrán enseñar extractos literales de este fichero a cualquier
-            persona de tu organización, y a nadie de fuera. Para buscarlos se guarda su texto, que se borra si quitas el
-            permiso o retiras el fichero.
+            El Investigador, el guion de la oferta y el borrador de la memoria podrán enseñar extractos literales de
+            este fichero a cualquier persona de tu organización, y a nadie de fuera. Para buscarlos se guarda su texto,
+            que se borra si quitas el permiso o retiras el fichero.
           </p>
           <div className="flex items-center gap-1.5">
             <Button type="button" size="sm" disabled={marcar.isPending} onClick={() => cambiar(true)}>

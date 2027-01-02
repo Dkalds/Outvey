@@ -442,6 +442,16 @@ NUEVAS: dict[str, str] = {
         "escritura: redactar varios apartados son minutos, va a la cola (ADR-028), escribe en la "
         "oportunidad y gasta presupuesto del equipo."
     ),
+    "PATCH /api/v1/pursuits/{pursuit_id}/memoria/{apartado_id}": (
+        "Se miró PATCH /pursuits/{id}, que cambia columnas sueltas y publica cada cambio en el "
+        "historial y los webhooks: el texto de la oferta no debe quedar en ninguno de los dos, y "
+        "dos personas pueden corregir apartados distintos a la vez."
+    ),
+    "GET /api/v1/pursuits/{pursuit_id}/memoria.docx": (
+        "Se miró GET /licitaciones/{id}/memoria.docx, que compone este mismo Word con el guion "
+        "del expediente y no sabe de oportunidades: con lo redactado dentro exige abrir la de "
+        "una organización y que ninguna clave de API la lea."
+    ),
     "GET /api/v1/pursuits/{pursuit_id}/kit/documentos/{plantilla}.docx": (
         "Se miró POST /licitaciones/{id}/memoria.docx, que es del expediente y no lleva datos "
         "de la empresa, y GET /pursuits/{id}/adjuntos/{adjunto_id}, que sirve un fichero "

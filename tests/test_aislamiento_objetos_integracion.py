@@ -144,6 +144,10 @@ _CUERPOS: dict[str, Any] = {
         "estado": "vigente",
         "proxima_revision": "2098-01-01",
     },
+    "PATCH /api/v1/pursuits/{pursuit_id}/memoria/{apartado_id}": {
+        "texto": "INTRUSO",
+        "expected_version": 1,
+    },
     "PATCH /api/v1/webhooks/{webhook_id}": {"name": "INTRUSO"},
     "PATCH /api/v1/organizations/{organization_id}/documentos/{documento_id}": {
         "titulo": "INTRUSO",
@@ -270,7 +274,7 @@ def _sembrar(quien: str, client: TestClient | None = None) -> Equipo:
         orden=1,
         criterio="Plan",
         estado="listo",
-        texto_ia=marca,
+        texto_editado=marca,
     )
     ids["job_id"] = insertar("jobs", tipo="export_pdf", payload_json="{}", organization_id=oid)
     for para in ("invitation_id", "invitacion_a_reenviar"):

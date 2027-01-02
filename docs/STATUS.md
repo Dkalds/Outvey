@@ -110,9 +110,9 @@ Los horarios son UTC. El porqué, cuando lo hay, está en la cabecera del ficher
 
 ## Superficie de la API
 
-**391 endpoints** expuestos.
+**393 endpoints** expuestos.
 
-Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada uno con su motivo: **113** (`scripts/check_api_surface.py`).
+Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada uno con su motivo: **115** (`scripts/check_api_surface.py`).
 
 <details><summary>Ver listado</summary>
 
@@ -450,6 +450,8 @@ Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada u
 | POST | `/api/v1/pursuits/{pursuit_id}/kit/responsable` |
 | GET | `/api/v1/pursuits/{pursuit_id}/memoria` |
 | POST | `/api/v1/pursuits/{pursuit_id}/memoria` |
+| GET | `/api/v1/pursuits/{pursuit_id}/memoria.docx` |
+| PATCH | `/api/v1/pursuits/{pursuit_id}/memoria/{apartado_id}` |
 | GET | `/api/v1/pursuits/{pursuit_id}/preguntas` |
 | POST | `/api/v1/pursuits/{pursuit_id}/preguntas` |
 | PATCH | `/api/v1/pursuits/{pursuit_id}/preguntas/{clave}` |

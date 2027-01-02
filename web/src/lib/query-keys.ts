@@ -452,6 +452,10 @@ export const pursuitKeys = {
   costes: (pursuitId: number | string) => ["pursuits", "costes", String(pursuitId)] as const,
   /** Qué les falta a los documentos del kit (`GET /pursuits/{id}/kit/documentos/{plantilla}`, CU-46). */
   documentosKit: (pursuitId: number | string) => ["pursuits", "documentos-kit", String(pursuitId)] as const,
+  /** Prefijo de `memoria`: sus apartados salen de la ficha del pliego. */
+  memoriaTodas: ["pursuits", "memoria"] as const,
+  /** El borrador de la memoria técnica (`GET /pursuits/{id}/memoria`, CU-66). */
+  memoria: (pursuitId: number | string) => ["pursuits", "memoria", String(pursuitId)] as const,
   /** Prefijo de `miBaja` para invalidar sin acoplarse a una sola organización. */
   miBajaTodas: ["pursuits", "mi-baja"] as const,
   /**
