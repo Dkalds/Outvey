@@ -79,7 +79,12 @@ const KeyboardHelp = dynamic(() => import("@/components/keyboard-help").then((mo
   ssr: false,
 });
 const CorreoTelemetry = dynamic(
-  () => import("@/components/correo-telemetry").then((modulo) => modulo.CorreoTelemetry),
+  () =>
+    import("@/components/correo-telemetry").then(
+      (modulo) => modulo.CorreoTelemetry,
+      // Sin ella no cambia nada a la vista, y el fallo se llevaría la aplicación entera.
+      () => () => null,
+    ),
   { ssr: false },
 );
 

@@ -8,12 +8,12 @@ import { AvisoPestanaNueva } from "@/components/ui/aviso-pestana-nueva";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useHidratado } from "@/hooks/use-hidratado";
+import { usePieza } from "@/hooks/use-pieza";
 import { fuenteLinkLabel } from "@/lib/fuentes";
 import { urlHttp } from "@/lib/url-http";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { formatNumber } from "@/lib/utils";
 import type { PasoDeFicha, PasosDeFicha } from "../_hooks/use-ficha-completa";
-import { usePieza } from "../_hooks/use-pieza";
 
 /** El alto de la cabecera y de la tira de cifras: la ficha no salta cuando llega. */
 function CuerpoEnCamino() {

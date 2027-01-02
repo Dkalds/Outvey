@@ -20,7 +20,15 @@ import { useDensity } from "@/lib/density";
 import { ICONO_ESPACIO } from "@/lib/iconos";
 import { cerrarSesion } from "@/lib/reautenticacion";
 
-const PushAlDia = dynamic(() => import("@/components/push-al-dia").then((modulo) => modulo.PushAlDia), { ssr: false });
+const PushAlDia = dynamic(
+  () =>
+    import("@/components/push-al-dia").then(
+      (modulo) => modulo.PushAlDia,
+      // Sin ella no cambia nada a la vista, y el fallo se llevaría la aplicación entera.
+      () => () => null,
+    ),
+  { ssr: false },
+);
 
 const IconoEquipo = ICONO_ESPACIO.equipo;
 

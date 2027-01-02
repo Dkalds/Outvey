@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Aviso } from "@/components/console/panel";
 import { Button } from "@/components/ui/button";
+import { usePieza } from "@/hooks/use-pieza";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { getErrorMessage } from "@/lib/query-feedback";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,6 @@ import { pasosDeFicha } from "../_hooks/use-ficha-completa";
 import type { FichaEnPantalla } from "../_hooks/use-ficha-en-pantalla";
 import type { Licitacion } from "../_lib/en-plazo/filtros";
 import { enfocarCursor } from "../_lib/foco";
-import { usePieza } from "../_hooks/use-pieza";
 import { DetalleFichaCompleta } from "./detalle-ficha-completa";
 import { DetalleFichaEnCamino } from "./detalle-ficha-en-camino";
 
