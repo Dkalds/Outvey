@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { useWatchlistItems } from "@/hooks/use-watchlist-items";
 import { useFilters } from "@/lib/filters";
+import { radarKeys } from "@/lib/query-keys";
 import { conAmbito } from "@/test/con-ambito";
 import { crearQueryClientDePrueba } from "@/test/query-client";
 import { callUrl, servir } from "@/test/respuesta-api";
@@ -51,7 +52,8 @@ it.each(["", "tecnologia=SAP%2CSage+X3&orden=plazo", "elegibles=true", "alertas=
     const todas = consultasRadar(Object.fromEntries(new URLSearchParams(ambito)), 8);
     const consultas = todas.filter((c) => c.path !== ORGANIZACIONES);
     expect(consultas.map((c) => c.path).sort()).toEqual(fetchMock.mock.calls.map((call) => callUrl(call)).sort());
-    for (const consulta of consultas) {
+    // Las seguidas, lo mismo: se comparte la ruta, no la entrada.
+    for (const consulta of consultas.filter((c) => c.queryKey !== radarKeys.seguidasDelServidor)) {
       const cuerpo = cuerpoDe(consulta.path);
       const esperado = consulta.transformar ? consulta.transformar(cuerpo) : cuerpo;
       expect(client.getQueryData(consulta.queryKey)).toEqual(esperado);

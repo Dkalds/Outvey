@@ -1,6 +1,6 @@
 import type { Schemas } from "@/lib/api-types";
 import type { SearchParamsServidor } from "@/lib/filter-params";
-import { radarKeys, watchlistKeys } from "@/lib/query-keys";
+import { radarKeys } from "@/lib/query-keys";
 import { PARAMETRO_ALERTAS, PARAMETRO_PARA_TI } from "@/lib/radar-alertas";
 import { comprobarRanking, type FiltrosRanking, peticionRanking } from "@/lib/radar-ranking";
 import type { ConsultaServidor } from "@/lib/server-prefetch";
@@ -25,11 +25,11 @@ const PROXIMAS: ConsultaServidor = {
   path: `/api/v1/radar/proximas?limit=${LIMITE_PROXIMAS}`,
 };
 
-/** La misma ruta y la misma forma que `useWatchlistItems`. */
+/** La misma ruta que `useWatchlistItems`, y solo los ids: la lista entera la pide el navegador. */
 const SEGUIDAS: ConsultaServidor = {
-  queryKey: watchlistKeys.items,
+  queryKey: radarKeys.seguidasDelServidor,
   path: "/api/v1/watchlist/items?limit=2000",
-  transformar: (cuerpo) => (cuerpo as Schemas["WatchlistFavoritesResult"]).items,
+  transformar: (cuerpo) => (cuerpo as Schemas["WatchlistFavoritesResult"]).items.map(({ id_externo }) => id_externo),
   juntas: true,
 };
 

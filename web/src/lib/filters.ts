@@ -65,9 +65,9 @@ const SCOPE_KEYS = Object.keys(filterParsers) as (keyof typeof filterParsers)[];
 export const EMPTY_SCOPE: ScopeSnapshot = Object.fromEntries(SCOPE_KEYS.map((key) => [key, ""])) as ScopeSnapshot;
 
 export function useFilters(): FiltersState {
-  // shallow: true → la actualización de la URL es client-only e inmediata. Ningún
-  //   Server Component consume estos params (todas las páginas del dashboard son
-  //   "use client" y leen los filtros vía React Query en `useFilteredQuery`), así
+  // shallow: true → la actualización de la URL es client-only e inmediata. Las
+  //   pantallas leen los filtros vía React Query en `useFilteredQuery`, y las
+  //   `page.tsx` de servidor que los leen solo adelantan la primera carga, así
   //   que `shallow: false` solo añadía una navegación al servidor por cada cambio
   //   de filtro → lag/carrera que obligaba a re-seleccionar para que "cuajara".
   // history: "replace" → evita un entry de historial por cada ajuste de filtro

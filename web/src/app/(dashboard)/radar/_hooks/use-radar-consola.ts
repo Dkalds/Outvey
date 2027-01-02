@@ -26,6 +26,7 @@ import { daysLeft } from "@/lib/utils";
 import type { SegmentKey } from "./radar-segmentos";
 import { useExplicacionesAbiertas } from "./use-explicaciones-abiertas";
 import { useFilaActiva } from "./use-fila-activa";
+import { useIdsSeguidos } from "./use-ids-seguidos";
 import { type RadarFiltros, useRadarFiltros } from "./use-radar-filtros";
 import { type RadarProximasConsola, useRadarProximas } from "./use-radar-proximas";
 import { useRadarRanking } from "./use-radar-ranking";
@@ -38,7 +39,6 @@ export { SEGMENTS, SORTS, type SegmentKey, type SortKey } from "./radar-segmento
 
 /** Marca de la última visita, para el punto «nueva» de cada fila. */
 const LAST_VISIT_KEY = "radar-last-visit";
-const SIN_SEGUIDAS: ReadonlySet<string> = new Set();
 
 export interface RadarConsola extends RadarFiltros {
   rows: RadarTender[];
@@ -113,8 +113,7 @@ export function useRadarConsola(): RadarConsola {
     };
   }, []);
 
-  // El marco lo pide antes: puede estar en caché sin que el servidor lo pintara. Con ranking, llegaron juntos.
-  const followedIds = hidratado || bandeja.data ? seguimiento.ids : SIN_SEGUIDAS;
+  const followedIds = useIdsSeguidos(seguimiento);
 
   const all = React.useMemo(() => vista.data?.items ?? [], [vista.data]);
 
@@ -143,7 +142,7 @@ export function useRadarConsola(): RadarConsola {
     bandeja: bandeja.data?.items.filter(porRevisar).length ?? null,
     proximas: proximas.total,
     subcontratas: subcontratas.data?.total ?? null,
-    siguiendo: !hidratado || seguimiento.isLoading ? null : followedIds.size,
+    siguiendo: seguimiento.isLoading ? null : followedIds.size,
     descartadas: descartes.data ? descartadas.vigentes.length : null,
     todas: totalTodas,
   };

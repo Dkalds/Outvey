@@ -45,9 +45,8 @@ export const useOrganizationStore = create<OrganizationState>()(
 /** Un año. Se reescribe en cada carga, así que caduca a quien no vuelve. */
 const DURACION_COOKIE = 365 * 24 * 60 * 60;
 
-/** Copia en la cookie que lee el servidor la misma que se adelanta al listado (`useActiveOrganizationId`). */
-function dejarEnCookie({ activeOrganizationId, ultimaPorDefecto }: OrganizationState): void {
-  const id = activeOrganizationId || ultimaPorDefecto;
+/** Apunta en la cookie la organización con la que pintará el servidor. */
+export function dejarEnCookie(id: number | null | undefined): void {
   const segura = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${COOKIE_ORGANIZACION}=${id || ""}; path=/; Max-Age=${id ? DURACION_COOKIE : 0}; SameSite=Lax${segura}`;
 }
@@ -57,8 +56,11 @@ if (typeof window !== "undefined") {
   // ficha no existe. Aquí y no en un efecto: las primeras peticiones ya salen con ella.
   const delAviso = idDeOrganizacion(new URLSearchParams(window.location.search).get("org"));
   if (delAviso) useOrganizationStore.setState({ activeOrganizationId: delAviso });
-  dejarEnCookie(useOrganizationStore.getState());
-  useOrganizationStore.subscribe(dejarEnCookie);
+  // La misma que se adelanta al listado; si no es de la persona, la corrige `useActiveOrganizationId`.
+  const copiar = ({ activeOrganizationId, ultimaPorDefecto }: OrganizationState) =>
+    dejarEnCookie(activeOrganizationId || ultimaPorDefecto);
+  copiar(useOrganizationStore.getState());
+  useOrganizationStore.subscribe(copiar);
 }
 
 /**

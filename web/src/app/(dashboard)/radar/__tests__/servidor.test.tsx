@@ -68,7 +68,17 @@ const pagina = (estado: DehydratedState, organizationId: number, cliente?: Query
 beforeEach(() => localStorage.clear());
 afterEach(() => void (document.body.innerHTML = ""));
 
-async function hidratar(organizationId: number, elegida: number, role: Organization["role"] = "owner") {
+const SEGUIDAS = ["watchlist-items"];
+const yaPedidas = (cliente: QueryClient) => cliente.setQueryData(SEGUIDAS, [{ id_externo: "SEGUIDA" }]);
+const enVuelo = (cliente: QueryClient) =>
+  void cliente.fetchQuery({ queryKey: SEGUIDAS, queryFn: () => new Promise(() => {}) });
+
+async function hidratar(
+  organizationId: number,
+  elegida: number,
+  role: Organization["role"] = "owner",
+  seguidasDelMarco: (cliente: QueryClient) => void = yaPedidas,
+) {
   elegirOrganizacion(elegida);
   const organizaciones = [org(7), { ...org(8), role }];
   CUERPOS["/api/v1/organizations"] = organizaciones;
@@ -82,18 +92,19 @@ async function hidratar(organizationId: number, elegida: number, role: Organizat
   // La CSP de producción no aplica un `style` que llegue en el HTML (`lib/medidas.ts`).
   expect(raiz.querySelector("[style]")).toBeNull();
 
-  // El marco se hidrata antes: ya tiene el listado de organizaciones y las seguidas.
+  // El marco se hidrata antes: ya tiene el listado de organizaciones y ya pidió las seguidas.
   const cliente = crearQueryClientDePrueba();
   cliente.setQueryData(organizationKeys.all, organizaciones);
-  cliente.setQueryData(["watchlist-items"], [{ id_externo: "SEGUIDA" }]);
+  seguidasDelMarco(cliente);
   const alDescartar = vi.fn();
   let root!: ReturnType<typeof hydrateRoot>;
   await act(async () => {
     root = hydrateRoot(raiz, pagina(estado, organizationId, cliente), { onRecoverableError: alDescartar });
   });
   const despues = raiz.textContent;
+  const bloqueados = raiz.querySelectorAll('[data-slot="seguir-boton"]:disabled').length;
   await act(async () => root.unmount());
-  return { html, despues, descartar, alDescartar, ranking: pedidas(fetchMock, "scoring?limit") };
+  return { html, despues, descartar, bloqueados, alDescartar, ranking: pedidas(fetchMock, "scoring?limit") };
 }
 
 it.each([
@@ -107,14 +118,23 @@ it.each([
   expect(alDescartar).not.toHaveBeenCalled();
 });
 
-it("pinta la Bandeja en servidor, sin las seguidas, y no la vuelve a pedir", async () => {
-  const { html, despues, alDescartar, ranking } = await hidratar(8, 8);
+it.each([
+  ["ya pedidas", yaPedidas],
+  ["en vuelo", enVuelo],
+])("con las seguidas %s por el marco, pinta la Bandeja sin ellas y no la vuelve a pedir", async (_caso, marco) => {
+  const { html, despues, alDescartar, ranking } = await hidratar(8, 8, "owner", marco);
 
-  expect(html).toContain("Licitación NUEVA");
-  expect(html).not.toContain("Licitación SEGUIDA");
-  expect(despues).toContain("Licitación NUEVA");
+  for (const texto of [html, despues]) {
+    expect(texto).toContain("Licitación NUEVA");
+    expect(texto).not.toContain("Licitación SEGUIDA");
+  }
   expect(alDescartar).not.toHaveBeenCalled();
   expect(ranking).toEqual([]);
+});
+
+// React no corrige al hidratar un `disabled` que solo trae el HTML: el botón no se podría pulsar nunca.
+it("«Seguir» se puede pulsar en cuanto se sabe qué se sigue", async () => {
+  expect((await hidratar(8, 8)).bloqueados).toBe(0);
 });
 
 it("si el navegador mira otra organización, pide la suya y no deja la del servidor", async () => {

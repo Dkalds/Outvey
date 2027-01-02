@@ -44,8 +44,9 @@ servidor envuelve la vista cliente en `PrefetchServidor`. Referencias: `resumen`
 3. **El prefetch nunca rompe y retiene poco**: cada consulta tiene un presupuesto
    corto (`PRESUPUESTO_PREFETCH_MS`); lo que falla o no llega no se hidrata y el
    hook lo pide desde el navegador. Las consultas pendientes no se deshidratan.
-4. **Pocas consultas por ruta**: salen de la IP del servidor de Next y cuentan
-   contra el rate limit por IP de la API.
+4. **Pocas consultas por ruta**: cuentan contra el rate limit por IP de la API, con
+   la del visitante si está `API_ORIGIN_SECRET` y, si no, con la del servidor de
+   Next, que comparten todos.
 5. **Ningún contexto por encima de las pantallas cambia de valor al cargar.** El
    cuerpo llega en streaming tras el esqueleto; si en ese intervalo cambia un
    proveedor que lo envuelve, React descarta su HTML y la pantalla queda dos veces

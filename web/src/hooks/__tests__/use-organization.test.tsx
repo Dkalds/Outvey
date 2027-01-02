@@ -59,13 +59,17 @@ describe("useActiveOrganizationId", () => {
     await waitFor(() => expect(recordada()).toBe(21));
   });
 
-  it("una elección que ya no es de la persona no se respeta: daría 403 en cada pantalla", async () => {
+  it("una elección que ya no es de la persona no se respeta: daría 403 en cada pantalla, y en el servidor", async () => {
     elegirOrganizacion(40);
+    expect(document.cookie).toContain("organizacion_activa=40");
     servirListado(ORGANIZACIONES);
 
     const { result } = montar(() => useActiveOrganizationId());
 
     await waitFor(() => expect(result.current).toBe(21));
+    expect(document.cookie).toContain("organizacion_activa=21");
+    // La elección se queda: puede ser de otra persona que comparte el navegador.
+    expect(useOrganizationStore.getState().activeOrganizationId).toBe(40);
   });
 
   // `null` sí es una respuesta: el backend resuelve la personal y las consultas

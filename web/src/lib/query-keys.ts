@@ -268,10 +268,12 @@ export const radarKeys = {
   subcontratas: (organizationId: OrganizacionDeClave, limite: number) =>
     ["radar", "scoring", organizationId, "subcontratas", limite] as const,
   /**
-   * El papel con el que la página pintó la Bandeja. No es `organizationKeys.all`: el marco
-   * puede tener ya ese listado al hidratar, sin que el servidor lo pintara.
+   * El papel y las seguidas con los que la página pintó la Bandeja. No son `organizationKeys.all`
+   * ni `watchlistKeys.items`: el marco pide esos listados antes, y lo que ya está en caché,
+   * aunque sea en vuelo, no recibe lo del servidor hasta después de hidratar.
    */
   rolDelServidor: (organizationId: OrganizacionDeClave) => ["radar", "rol-del-servidor", organizationId] as const,
+  seguidasDelServidor: ["radar", "seguidas-del-servidor"] as const,
   dismissals: ["radar", "dismissals"] as const,
   descartes: (organizationId: OrganizacionDeClave) => ["radar", "dismissals", organizationId] as const,
   proximas: (limite: number) => ["radar", "proximas", limite] as const,
