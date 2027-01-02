@@ -169,6 +169,14 @@ def parrafo(texto: str, *, secundario: bool = False) -> str:
     return f'<p style="margin:14px 0 0{color}">{escape(texto).replace(chr(10), "<br>")}</p>'
 
 
+def franja(texto: str) -> str:
+    """Un párrafo sobre tinte ámbar: qué le falta a lo que se lee debajo."""
+    return (
+        f'<p style="margin:14px 0 18px;padding:10px 14px;background:{TINTE_AMBAR};color:{AMBAR};'
+        f'border-radius:8px">{escape(texto)}</p>'
+    )
+
+
 def boton(texto: str, url: str, *, solido: bool = True) -> str:
     """Un botón. Uno sólido por correo como mucho; los demás, de contorno.
 

@@ -50,6 +50,8 @@ export interface LicitacionDetail {
   importe_con_iva?: number | null;
   valor_estimado?: number | null;
   fecha_actualizacion_fuente?: string | null;
+  /** Días entre que se publicó y nos llegó; `null` si llegó a tiempo. */
+  llego_dias_tarde?: number | null;
   /** Acuerdo marco, SDA, basado en uno de ellos o ninguno; `null` si la fuente no lo dice. */
   sistema_contratacion?: SistemaContratacion | null;
   /** Lista vacía = lote único implícito, no «sin medir». */

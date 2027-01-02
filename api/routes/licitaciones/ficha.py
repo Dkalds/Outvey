@@ -42,6 +42,7 @@ from db.repositories.adjudicaciones import AdjudicacionFichaRow
 from db.repositories.licitaciones import FilaContacto, FilaLoteFicha, contacto_de, lotes_de
 from db.repositories.resultados import sin_adjudicar_de
 from observability.logging import get_logger
+from services.avisos import dias_de_retraso
 from services.comparador_fichas import (
     MAX_EXPEDIENTES as MAX_EXPEDIENTES_COMPARAR,
 )
@@ -148,6 +149,7 @@ async def get_licitacion(
         PagoAdministracion | None,
         list[LoteSinAdjudicar],
         ConvocatoriaAnterior | None,
+        int | None,
     ]:
         # Las lecturas que cuelgan del expediente, en un solo salto al
         # threadpool: son independientes y cada `run_db` es una espera más.
@@ -162,6 +164,11 @@ async def get_licitacion(
             pago_de_licitacion(id_externo),
             sin_adjudicar_de(id_externo),
             convocatoria_anterior(id_externo),
+            dias_de_retraso(
+                data.get("fecha_publicacion"),
+                data.get("primera_extraccion"),
+                data.get("fecha_limite"),
+            ),
         )
 
     (
@@ -173,6 +180,7 @@ async def get_licitacion(
         pago,
         sin_adjudicar,
         anterior,
+        tarde,
     ) = await run_db(_relacionados)
     campos = {k: data.get(k) for k in LicitacionDetail.model_fields}
     campos["contacto"] = contacto
@@ -183,6 +191,7 @@ async def get_licitacion(
             descripcion=data["fondos_programa"],
         )
     campos["republicacion_de"] = canonica
+    campos["llego_dias_tarde"] = tarde
     campos["lotes"] = [LoteOut(**lote) for lote in lotes]
     campos["adjudicatarios"] = [
         AdjudicatarioOut(

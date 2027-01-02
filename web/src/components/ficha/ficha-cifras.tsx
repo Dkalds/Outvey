@@ -195,7 +195,13 @@ export function FichaCifras({
         sigueAbierto ? (
           "Sigue admitiendo empresas"
         ) : plazo ? (
-          <span className={cn("font-medium", tonoPlazo(plazo))}>{plazo.texto}</span>
+          <>
+            <span className={cn("font-medium", tonoPlazo(plazo))}>{plazo.texto}</span>
+            {/* Solo mientras se puede presentar: después ya no le quita días a nadie. */}
+            {l.llego_dias_tarde != null && plazo.banda !== "pasado" && (
+              <span className="block">Nos llegó {formatNumber(l.llego_dias_tarde)} días después de publicarse</span>
+            )}
+          </>
         ) : undefined
       }
     />,

@@ -52,6 +52,7 @@ from services.avisos import (
     destino_por_organizacion,
     texto_plazo,
 )
+from services.avisos_fuentes import emitir_avisos_de_fuentes
 from services.avisos_perfil import emitir_nuevas_para_ti
 from services.avisos_renovacion_segmento import emitir_vencimientos_de_segmentos
 from shared.dates import hoy_peninsular, plazo_presentacion
@@ -105,6 +106,7 @@ class ResumenAvisos:
     segmentos: int = 0
     perfiles: int = 0
     relanzadas: int = 0
+    fuentes: int = 0
 
     @property
     def total(self) -> int:
@@ -493,6 +495,7 @@ def emitir_avisos() -> ResumenAvisos:
         ("segmentos", emitir_vencimientos_de_segmentos),
         ("perfiles", emitir_nuevas_para_ti),
         ("relanzadas", emitir_relanzadas),
+        ("fuentes", emitir_avisos_de_fuentes),
     ):
         try:
             setattr(resumen, nombre, int(productor()))

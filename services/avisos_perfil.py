@@ -23,7 +23,7 @@ from db.repositories.user_profiles import get_user_profile
 from observability.logging import get_logger
 from services.analytics._scoring_models import ScoredOpportunity
 from services.analytics.scoring import ScoringFilters, get_scoring
-from services.avisos import texto_plazo
+from services.avisos import dias_de_retraso, texto_plazo
 from shared.dates import hoy_peninsular, plazo_presentacion
 from shared.numeric import formatear_euros
 
@@ -41,17 +41,21 @@ _MARGEN_COMMIT = timedelta(minutes=10)
 _VENTANA_MAXIMA = timedelta(days=7)
 
 
-def _detalle(licitacion: ScoredOpportunity) -> str:
+def _detalle(licitacion: ScoredOpportunity, vista: datetime) -> str:
     cierre = plazo_presentacion(licitacion.fecha_limite, hoy=hoy_peninsular()).fecha
+    retraso = dias_de_retraso(licitacion.fecha_publicacion, vista, licitacion.fecha_limite)
     partes = [
         licitacion.organo_contratacion or "",
         formatear_euros(licitacion.importe) if licitacion.importe else "",
         f"cierra el {texto_plazo(cierre, None, corta=True)}" if cierre else "",
+        # Sin «hoy»: la campana lo sigue enseñando mañana.
+        f"llegó {retraso} días después de publicarse" if retraso else "",
     ]
     return " · ".join(parte for parte in partes if parte)
 
 
-def _tiene_perfil(organization_id: int, user_id: int) -> bool:
+def tiene_perfil(organization_id: int, user_id: int) -> bool:
+    """¿Hay con qué decidir qué licitaciones son para esa persona?"""
     perfil = get_user_profile(organization_id, user_id=user_id) or {}
     return bool(perfil.get("afinidad_keywords") or perfil.get("cpvs"))
 
@@ -79,7 +83,8 @@ def emitir_nuevas_para_ti(ahora: datetime | None = None) -> int:
     if str(cursor) >= marca:
         return 0
     desde = max(str(cursor), (hasta - _VENTANA_MAXIMA).isoformat())
-    ids = list(AvisosSeguidosRepository().abiertas_vistas_entre(desde_iso=desde, hasta_iso=marca))
+    vistas = AvisosSeguidosRepository().abiertas_vistas_entre(desde_iso=desde, hasta_iso=marca)
+    ids = list(vistas)
     if not ids:
         set_cursor(CURSOR_PERFIL, last_seen_updated=marca)
         return 0
@@ -100,7 +105,7 @@ def emitir_nuevas_para_ti(ahora: datetime | None = None) -> int:
     for organization_id, user_id in OrganizationRepository().membresias_con_cuenta_activa():
         try:
             with lecturas_agrupadas():
-                if not _tiene_perfil(organization_id, user_id):
+                if not tiene_perfil(organization_id, user_id):
                     continue
                 puntuadas = get_scoring(filtros, organization_id=organization_id, user_id=user_id)
                 if puntuadas.terminos_perfil is None:
@@ -128,7 +133,7 @@ def emitir_nuevas_para_ti(ahora: datetime | None = None) -> int:
                 "id_externo": id_externo,
                 "licitacion_id": id_externo,
                 "titulo": lic.titulo,
-                "detalle": _detalle(lic),
+                "detalle": _detalle(lic, vistas[id_externo]),
                 "score": lic.score,
                 "organization_id": organization_id,
                 "seguidores": destinatarios,
