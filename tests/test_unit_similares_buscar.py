@@ -40,6 +40,8 @@ _OBJETIVO = {
         ("Servicio de limpieza", {"limpieza"}),
         ("Mantenimiento de ascensores", {"ascensores"}),
         ("de la el en", set()),
+        # Una sigla es lo que separa dos contratos del mismo comprador.
+        ("Mantenimiento del ERP y de la aplicación SAP", {"erp", "aplicación", "sap"}),
         (None, set()),
         ("", set()),
     ],
@@ -172,8 +174,48 @@ def test_un_parecido_suficiente_se_propone_con_su_baja(repo: _RepoDoble) -> None
     assert predecesor.baja_pct == 20.0
 
 
-def test_por_debajo_del_umbral_no_se_afirma_un_incumbente(repo: _RepoDoble) -> None:
-    repo.previos = [_fila(titulo="Obras de pavimentación del casco antiguo")]
+def test_una_descripcion_larga_no_esconde_al_contrato_del_mismo_titulo(repo: _RepoDoble) -> None:
+    """Del anterior solo se compara el título: contra título y descripción, cuanto más
+    explicaba el expediente, menos se parecía a su propia renovación."""
+    larga = "Alojamiento, soporte presencial, atención a usuarios, formación continua y guardias"
+    repo.expediente = {**_OBJETIVO, "descripcion": larga}
+    repo.previos = [_fila(importe_adjudicado=80_000.0)]
+
+    predecesor = mod.buscar("EXP-2026-100").predecesor
+    assert predecesor is not None
+    assert predecesor.score == 1.0
+
+
+@pytest.mark.parametrize(
+    ("titulo", "previo"),
+    [
+        (_TITULO, "Obras de pavimentación del casco antiguo"),
+        # Mismo comprador y mismas palabras de relleno, otro contrato: casos reales.
+        (
+            "Servicio de mantenimiento y soporte de la plataforma de cursos de formación abierta "
+            "de la Universidad Rey Juan Carlos",
+            "Servicio de mantenimiento y soporte de la plataforma de enseñanza virtual de la "
+            "Universidad Rey Juan Carlos",
+        ),
+        (
+            "Contratación de servicios de ciberseguridad y SOC de la Empresa Nacional de Innovación",
+            "Contratación de los servicios de infraestructuras tecnológicas de la Empresa Nacional "
+            "de Innovación",
+        ),
+        ("Mantenimiento de la aplicación SAP", "Mantenimiento de la aplicación GIS"),
+        (
+            "Asesoramiento y mantenimiento informático en el Departament de Comptabilitat de la "
+            "Universitat de València",
+            "Mantenimiento y asesoramiento informático en el Departament d'Economia Aplicada de la "
+            "Universitat de València",
+        ),
+    ],
+)
+def test_por_debajo_del_umbral_no_se_afirma_un_incumbente(
+    repo: _RepoDoble, titulo: str, previo: str
+) -> None:
+    repo.expediente = {**_OBJETIVO, "titulo": titulo, "descripcion": None}
+    repo.previos = [_fila(titulo=previo)]
     assert mod.buscar("EXP-2026-100").predecesor is None
 
 
