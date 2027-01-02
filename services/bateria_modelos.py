@@ -235,16 +235,17 @@ def _esta_escrito(peso: float, criterio: WeightedCriterion, paginas: list[Pagina
 
 def _pesos_inventados(
     oficiales: list[float], criterios: list[WeightedCriterion], paginas: list[PaginaConCita]
-) -> int:
-    """Cuántos de los pesos leídos no son de ningún criterio del pliego.
+) -> tuple[list[float], list[float]]:
+    """Los pesos leídos que no son de ningún criterio del pliego: sin escribir y de más.
 
     Faltar en el anuncio no basta: la pregunta pide cada criterio, y el 40 del anuncio
     puede estar en el pliego como 25 y 15. Lo es el que no está en las páginas que cita y,
     de los demás, los que haya que quitar para no repartir más de 100 puntos.
     """
     _, sobran = _cruzar(oficiales, criterios)
-    falsos = {id(c) for peso, c in sobran if not _esta_escrito(peso, c, paginas)}
-    inventados = len(falsos)
+    sin_escribir = [(peso, id(c)) for peso, c in sobran if not _esta_escrito(peso, c, paginas)]
+    falsos = {i for _, i in sin_escribir}
+    de_mas: list[float] = []
     # Leer un bloque y además todas sus partes tampoco es inventar.
     # shortcut: si falta alguna, las leídas restan; afinarlo si baja la nota de un buen lector.
     encontrados, sobran = _cruzar(
@@ -256,8 +257,8 @@ def _pesos_inventados(
         if puntos <= 100 + TOLERANCIA_PESO:
             break
         puntos -= peso
-        inventados += 1
-    return inventados
+        de_mas.append(peso)
+    return [peso for peso, _ in sin_escribir], de_mas
 
 
 def _probar_ficha(
@@ -270,8 +271,19 @@ def _probar_ficha(
     criterios = fact_sheet.extraer_criterios(
         paginas, licitacion_id=id_externo, model=modelo, pregunta=pregunta
     )
-    inventados = _pesos_inventados(pesos, criterios, paginas)
-    return max(0, pesos_encontrados(pesos, criterios) - inventados)
+    encontrados = pesos_encontrados(pesos, criterios)
+    sin_escribir, de_mas = _pesos_inventados(pesos, criterios, paginas)
+    log.info(
+        "bateria_ficha_puntuada",
+        modelo=modelo,
+        licitacion_id=id_externo,
+        oficiales=pesos,
+        leidos=[c.weight_pct for c in criterios if c.weight_pct is not None],
+        encontrados=encontrados,
+        sin_escribir=sin_escribir,
+        de_mas=de_mas,
+    )
+    return max(0, encontrados - len(sin_escribir) - len(de_mas))
 
 
 #: Un expediente del examen: su id, sus páginas y los pesos del anuncio.

@@ -7,6 +7,7 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import httpx2 as httpx
 import pytest
@@ -276,6 +277,21 @@ _PLIEGO = (
 )
 
 
+def _leidos(pesos: str) -> list[WeightedCriterion]:
+    cita = EvidenceRef(documento_id=1, page_number=1, quote=_PLIEGO)
+    return [
+        WeightedCriterion(
+            name=p,
+            description=p,
+            confidence=1,
+            weight_pct=float(p),
+            criterion_type="price" if p == "60" else "judgement",
+            evidence=[cita],
+        )
+        for p in pesos.split()
+    ]
+
+
 @pytest.mark.parametrize(
     ("leidos", "aciertos"),
     [
@@ -291,22 +307,27 @@ _PLIEGO = (
     ],
 )
 def test_un_peso_inventado_resta_y_un_desglose_no(monkeypatch, leidos: str, aciertos: int) -> None:
-    cita = EvidenceRef(documento_id=1, page_number=1, quote=_PLIEGO)
-    criterios = [
-        WeightedCriterion(
-            name=p,
-            description=p,
-            confidence=1,
-            weight_pct=float(p),
-            criterion_type="price" if p == "60" else "judgement",
-            evidence=[cita],
-        )
-        for p in leidos.split()
-    ]
-    monkeypatch.setattr(fact_sheet, "extraer_criterios", lambda *_a, **_k: criterios)
+    monkeypatch.setattr(fact_sheet, "extraer_criterios", lambda *_a, **_k: _leidos(leidos))
     # En otra página sí hay un 33 y un 7: lo que cuenta es la que cita.
     paginas = [_pagina(_PLIEGO), _pagina("Cláusula 33. Lote 7.", 2)]
     assert bateria._probar_ficha("x", paginas, [60.0, 40.0], None, _MODELO) == aciertos  # type: ignore[arg-type]  # solo lo que se lee
+
+
+def test_el_log_dice_que_pesos_restan(monkeypatch) -> None:
+    """Sin eso, una nota que baja no distingue inventar de leer un bloque a medias."""
+    monkeypatch.setattr(fact_sheet, "extraer_criterios", lambda *_a, **_k: _leidos("60 40 33 30"))
+    with patch.object(bateria.log, "info") as info:
+        bateria._probar_ficha("x", [_pagina(_PLIEGO)], [60.0, 40.0], None, _MODELO)  # type: ignore[list-item]  # solo lo que se lee
+    info.assert_called_once_with(
+        "bateria_ficha_puntuada",
+        modelo=_MODELO,
+        licitacion_id="x",
+        oficiales=[60.0, 40.0],
+        leidos=[60.0, 40.0, 33.0, 30.0],
+        encontrados=2,
+        sin_escribir=[33.0],
+        de_mas=[30.0],
+    )
 
 
 def test_solo_sirve_el_pliego_que_escribe_sus_pesos() -> None:
