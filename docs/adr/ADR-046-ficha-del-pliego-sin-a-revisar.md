@@ -164,7 +164,8 @@ perdía con la página delante; por no elegir la página, un 7 %.
   guardados solo se rescatan esos umbrales. Lo demás sería un resumen de los mismos.
 - **Sobre el punto 9:** cambiar esa pregunta es, como la de documentación, un cambio de
   código que se mide antes. El examen de modelos sigue con la pregunta general: así su nota
-  se compara con las guardadas.
+  se compara con las guardadas. (Ya no: desde la segunda revisión 2027-01-02 de
+  [ADR-044](ADR-044-modelos-de-ia-que-se-relevan-solos.md) hace las dos llamadas.)
 - **La medida semanal se queda corta por lo que el pliego desglosa:** la pregunta pide cada
   criterio y no el bloque, y un 40 del anuncio repartido en 25 y 15 cuenta como no
   encontrado. No se corrige sumando: al cruzar las 622 fichas con el anuncio de otra, el

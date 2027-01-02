@@ -121,21 +121,28 @@ podía encontrar ningún modelo: en dos pliegos la página de los criterios no l
 pregunta general, y otro no escribía sus pesos, aunque «Cláusula 35» pasaba por uno.
 
 - **El modelo lee los criterios como en una ficha**: la pasada general y la de criterios, que
-  desde el 2027-01-01 elige sus propias páginas, juntadas con la misma regla. Falta el segundo
-  lector, porque se examina a uno solo. Si una de las dos llamadas no contesta, el pliego no
-  cuenta: en producción la ficha sigue sin ella, pero aquí parecería un fallo del modelo.
+  desde el 2027-01-01 elige sus propias páginas, juntadas con la misma regla. Cambia lo que
+  dice del examen la revisión 2027-01-01 de
+  [ADR-046](ADR-046-ficha-del-pliego-sin-a-revisar.md). Hay dos diferencias. Falta el segundo
+  lector, porque se examina a uno solo: con la general cortada cuentan solo los criterios que
+  llegó a dar. Y si una de las dos llamadas no contesta, el pliego no cuenta: en producción la
+  ficha sigue sin la de criterios, pero aquí parecería un fallo del modelo.
 - **Solo entra un pliego cuyas páginas de criterios dan cada peso como puntos o porcentaje.**
-  El examen mide al modelo, no al selector de páginas.
-- **Hasta 24 expedientes, no 12.** Cambia el punto 2. Para que el examen entero quepa en los
-  70 minutos de una pasada, se descarta a quien pase de 170 s por pliego, no de 350: el más
-  lento ese día tardaba 55.
+  El examen mide al modelo, no al selector de páginas. Quedan fuera los cuadros que dan la
+  cifra sin su unidad.
+- **Hasta 24 expedientes, no 12.** Cambia el punto 2. Se descarta a quien tarde más de 170 s
+  por pliego, no de 350: 24 a esa velocidad son los 70 minutos de una pasada, y el más lento
+  ese día tardaba 55. Es la mediana, así que acota el examen y no garantiza que quepa.
 - **Una pregunta candidata se sigue examinando sola, contra la vigente sola**: lo que cambia es
-  la pregunta general, y la otra pasada taparía la diferencia.
+  la pregunta general, y la otra pasada taparía la diferencia. Sin el mínimo ni el tope de
+  tiempo de los modelos, que son para las dos pasadas: solo tiene que acertar lo mismo que la
+  vigente (punto 9 de ADR-046).
 - **Las notas vuelven a empezar** (`PUNTUA_DESDE`), como en la revisión anterior.
 
-Medido con 24 pliegos (86 pesos) y dos lecturas de cada uno: 0,80 y 0,81 el que había
-suspendido; 0,89 y 0,86 el titular. El mismo modelo variaba hasta 11 puntos de una lectura a
-otra y ahora 3. Se sigue aprobando con la mitad; con las notas de todos se verá si sube.
+Medido con 24 pliegos (88 pesos) y dos lecturas de cada uno: 0,83 y 0,82 el que había
+suspendido; 0,84 y 0,85 el titular. Empatan dentro del margen, así que no habría relevo. El
+mismo modelo variaba hasta 11 puntos de una lectura a otra y ahora 1. Se sigue aprobando con
+la mitad; con las notas de todos se verá si sube.
 
 **Examinar solo con la pasada de criterios.** Descartado: es la más corta y fiable, pero
 aprobaría a un modelo que no aguanta la general. Uno la cortó a los 360 s las tres veces.

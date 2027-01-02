@@ -19,6 +19,7 @@ from services import lectura_pliego
 from services.bateria_modelos import BATERIAS, Caso, ModeloMudoError, evaluar
 from services.llm_tech_labeling import RespuestaVaciaError
 from services.rag import fact_sheet
+from services.rag.valor_en_cita import da_como_puntos
 from shared.tender_facts import EvidenceRef, WeightedCriterion
 
 _MODELO = "qwen/qwen4-35b-a3b"
@@ -313,18 +314,19 @@ def test_un_peso_inventado_resta_y_un_desglose_no(monkeypatch, leidos: str, acie
     assert bateria._probar_ficha("x", paginas, [60.0, 40.0], None, _MODELO) == aciertos  # type: ignore[arg-type]  # solo lo que se lee
 
 
-def test_el_log_dice_que_pesos_restan(monkeypatch) -> None:
+def test_el_log_dice_que_pesos_acierta_faltan_y_restan(monkeypatch) -> None:
     """Sin eso, una nota que baja no distingue inventar de leer un bloque a medias."""
-    monkeypatch.setattr(fact_sheet, "extraer_criterios", lambda *_a, **_k: _leidos("60 40 33 30"))
+    monkeypatch.setattr(fact_sheet, "extraer_criterios", lambda *_a, **_k: _leidos("60 33 30 40"))
     with patch.object(bateria.log, "info") as info:
-        bateria._probar_ficha("x", [_pagina(_PLIEGO)], [60.0, 40.0], None, _MODELO)  # type: ignore[list-item]  # solo lo que se lee
+        bateria._probar_ficha("x", [_pagina(_PLIEGO)], [60.0, 40.0, 5.0], None, _MODELO)  # type: ignore[list-item]  # solo lo que se lee
     info.assert_called_once_with(
         "bateria_ficha_puntuada",
         modelo=_MODELO,
         licitacion_id="x",
-        oficiales=[60.0, 40.0],
-        leidos=[60.0, 40.0, 33.0, 30.0],
-        encontrados=2,
+        oficiales=[60.0, 40.0, 5.0],
+        leidos=[60.0, 33.0, 30.0, 40.0],
+        encontrados=[60.0, 40.0],
+        faltan=[5.0],
         sin_escribir=[33.0],
         de_mas=[30.0],
     )
@@ -334,20 +336,19 @@ def test_el_log_dice_que_pesos_restan(monkeypatch) -> None:
     ("texto", "sirve"),
     [
         ("Precio: 60 puntos. Plazo: 12,5 puntos", True),
-        ("Precio (60,00) ptos. Plazo: 12.5 %", True),
-        ("Ponderación\nPrecio 60\nPuntuación máxima: 12,5", True),
+        ("Precio: 60 (sesenta) puntos. Plazo: 12.5 %", True),
         ("Preu: 60 punts. Termini: 12,5 punts", True),
+        ("Precio: 60ptos. Plazo: 12,5pts", True),
         ("Precio: 160 puntos. Plazo: 12,5 puntos", False),
         ("Cláusula 60. Subcontratación. Plazo: 12,5 puntos", False),
-        ("Baja del 10 %. Cláusula 60. Plazo: 12,5 puntos", False),
-        ("Concepto 60. Plazo: 12,5ptos", False),
-        ("Precio: 60ptos. Plazo: 12,5pts", True),
+        ("Véase el punto 60 del cuadro. Plazo: 12,5 puntos", False),
+        ("Baja del 10 % según cláusula 60. Plazo: 12,5 puntos", False),
         ("Precio: 60 puntos", False),
     ],
 )
 def test_solo_sirve_el_pliego_que_puntua_con_sus_pesos(texto: str, sirve: bool) -> None:
     """Un peso que el pliego no dice no lo puede encontrar ningún modelo."""
-    assert bateria.puntua_con_los_pesos([_pagina(texto)], [60.0, 12.5]) is sirve  # type: ignore[list-item]  # solo lo que se lee
+    assert da_como_puntos(texto, [60.0, 12.5]) is sirve
 
 
 def test_no_se_pregunta_por_una_pagina_que_el_modelo_no_ve(monkeypatch) -> None:
@@ -382,6 +383,47 @@ def test_un_pliego_que_una_de_las_dos_preguntas_no_contesto_no_cuenta(monkeypatc
     pregunta = fact_sheet.Pregunta("v-nueva", "Texto")
     assert bateria.examinar_pregunta(pregunta, _MODELO, seguir=_siempre) is False
     assert guardado["datos"] == {"modelo": _MODELO, "medida": 0.8571, "vigente": 1.0}
+
+
+def test_una_pregunta_se_compara_con_la_vigente_y_no_con_el_minimo_de_los_modelos(
+    monkeypatch, reloj
+) -> None:
+    """Sola acierta menos que las dos pasadas juntas: con ese mínimo suspenderían las dos."""
+    reloj(200.0)
+
+    def _extraer(_paginas, *, licitacion_id: str, model: str, pregunta: str | None):
+        _RELOJ["ahora"] += _RELOJ["por_respuesta"]
+        bien = int(licitacion_id) < (3 if pregunta == "Texto" else 2)
+        return [SimpleNamespace(weight_pct=60.0 if bien else 1.0, evidence=[])]
+
+    guardado: dict[str, object] = {}
+    monkeypatch.setattr(
+        bateria, "_expedientes_fichas", lambda: [(str(i), [], [60.0]) for i in range(8)]
+    )
+    monkeypatch.setattr(fact_sheet, "extraer_criterios", _extraer)
+    monkeypatch.setattr(bateria.registros, "registrar", lambda *_a, **k: guardado.update(k))
+    pregunta = fact_sheet.Pregunta("v-nueva", "Texto")
+    assert bateria.examinar_pregunta(pregunta, _MODELO, seguir=_siempre) is True
+    assert guardado["datos"] == {"modelo": _MODELO, "medida": 0.375, "vigente": 0.25}
+
+
+def test_un_modelo_retirado_a_mitad_no_suspende_la_pregunta(monkeypatch) -> None:
+    lecturas = itertools.count(1)
+
+    def _extraer(*_a, **_k):
+        # Con la vigente ya ha contestado seis, los que bastarían para dar un veredicto.
+        if next(lecturas) > 8 + 6:
+            raise LLMModelUnavailableError(model=_MODELO, status_code=404)
+        return [SimpleNamespace(weight_pct=60.0, evidence=[])]
+
+    monkeypatch.setattr(
+        bateria, "_expedientes_fichas", lambda: [(str(i), [], [60.0]) for i in range(8)]
+    )
+    monkeypatch.setattr(fact_sheet, "extraer_criterios", _extraer)
+    with patch.object(bateria.registros, "registrar") as registrar:
+        pregunta = fact_sheet.Pregunta("v-nueva", "Texto")
+        assert bateria.examinar_pregunta(pregunta, _MODELO, seguir=_siempre) is None
+    registrar.assert_not_called()
 
 
 def test_cada_tarea_tiene_su_vara() -> None:

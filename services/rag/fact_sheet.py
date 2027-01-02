@@ -838,8 +838,8 @@ def _pasada_dedicada(
     Fail-open ante errores del proveedor/parseo: si esta llamada falla, la ficha
     sale con lo que dio la pasada general. El agotamiento de presupuesto
     (:class:`LLMBudgetExceeded`) sí se propaga para que la ruta responda 429 en vez
-    de persistir una ficha parcial. ``estricta`` propaga todos: en un examen, una
-    llamada que no contestó no es una lectura sin criterios.
+    de persistir una ficha parcial. ``estricta`` propaga también los del proveedor: en un
+    examen, una llamada que no contestó no es una lectura sin criterios.
     """
     if not selected:
         return TenderFactSheet(), 0
@@ -856,7 +856,8 @@ def _pasada_dedicada(
     except LLMBudgetExceeded:
         raise
     except Exception as exc:
-        if estricta:
+        # El vacío también es un ``ValueError``; los demás son respuestas que no se entienden.
+        if estricta and (isinstance(exc, RespuestaVaciaError) or not isinstance(exc, ValueError)):
             raise
         log.warning(
             "fact_sheet_pasada_dedicada_failed",
@@ -1288,18 +1289,19 @@ def extraer_criterios(
     """Los criterios que ``model`` saca de un pliego, para ``services/bateria_modelos.py``.
 
     Como en producción: la pasada general y la de criterios, juntadas con la misma
-    regla. Sin la general aprobaría un modelo que no aguanta una lectura larga. Sin
-    segundo lector: se examina a uno solo. Con ``pregunta`` se examina esa pregunta
-    general, sola, porque la otra pasada taparía la diferencia.
+    regla. Sin la general aprobaría un modelo que no aguanta una lectura larga. Si sale
+    cortada, la otra no la tapa: cuentan los criterios que llegó a dar. Sin segundo
+    lector: se examina a uno solo. Con ``pregunta`` se examina esa pregunta general,
+    sola, porque la otra pasada taparía la diferencia.
     """
     selected = _select_pages(pages)
     if not selected:
         raise ValueError(_SIN_TEXTO)
     indice = _indexar_paginas(pages)
-    facts, *_ = _extraer_pasada_general(
+    facts, _, cortada = _extraer_pasada_general(
         pages, selected, licitacion_id=licitacion_id, model=model, pregunta=pregunta, indice=indice
     )
-    if pregunta is None:
+    if pregunta is None and not cortada:
         criterios, _ = _extraer_criterios_aparte(
             pages,
             licitacion_id=licitacion_id,

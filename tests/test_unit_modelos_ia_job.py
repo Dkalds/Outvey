@@ -523,8 +523,8 @@ def test_una_pregunta_nueva_de_fichas_se_examina_una_vez_y_no_entra_si_acierta_m
     assert (fact_sheet.pregunta_vigente().version == "v-nueva") is entra
 
 
-def test_el_examen_de_fichas_mas_lento_cabe_en_una_pasada() -> None:
-    """Uno que no cupiera gastaría la pasada de cada día sin llegar a tener nota."""
+def test_el_tope_de_tiempo_de_las_fichas_sale_de_lo_que_dura_una_pasada() -> None:
+    """Más lento no acabaría: gastaría la pasada de cada día sin llegar a tener nota."""
     pasada = inspect.signature(modelos_ia.run).parameters["max_segundos"].default
     fichas = bateria_modelos.BATERIAS["fichas"]
     assert bateria_modelos._EXPEDIENTES * fichas.descarte_s <= pasada
