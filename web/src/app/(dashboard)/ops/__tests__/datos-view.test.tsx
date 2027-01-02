@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 
 // Los bloques que traen su propia consulta y su propio test no se montan aquí.
 vi.mock("@/components/source-freshness-panel", () => ({ SourceFreshnessPanel: () => null }));
@@ -51,5 +51,33 @@ describe("Ops › Datos", () => {
     for (const name of ["Duplicados dudosos", "Órganos dudosos", "Verdad del dato"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
+  });
+
+  it("dice de cuántas licitaciones falta el sector y qué organismos mirar", async () => {
+    montar({
+      ...CALIDAD,
+      sector_del_comprador: {
+        pct: 92.4,
+        sin_sector: 4980,
+        pendientes: [
+          { nombre: "Cementiris de Barcelona, S.A.U.", depende_de: "Ajuntament de Barcelona", contratos: 32 },
+          { nombre: "Solo en TED", depende_de: null, contratos: 9 },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("4980 licitaciones sin sector")).toBeInTheDocument();
+    const filas = within(screen.getByRole("list", { name: "Organismos sin sector" })).getAllByRole("listitem");
+    expect(filas.map((f) => f.textContent)).toEqual([
+      "Cementiris de Barcelona, S.A.U.Ajuntament de Barcelona32",
+      "Solo en TED9",
+    ]);
+  });
+
+  it("sin medir el sector lo dice, y no pinta un cero", async () => {
+    montar({ ...CALIDAD, sector_del_comprador: null });
+
+    expect(await screen.findByText("Sin medir")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Organismos sin sector" })).not.toBeInTheDocument();
   });
 });

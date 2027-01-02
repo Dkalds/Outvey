@@ -45,6 +45,7 @@ import { FormatoFechaCard } from "./calidad-datos/formato-fecha-card";
 import { ReportesCard } from "./calidad-datos/reportes-card";
 import { RevisionDuplicadosCard } from "./calidad-datos/revision-duplicados-card";
 import { RevisionOrganosCard } from "./calidad-datos/revision-organos-card";
+import { SectorCard } from "./calidad-datos/sector-card";
 import { TendenciaCompletitudCard } from "./calidad-datos/tendencia-completitud-card";
 import { VerdadDominioCard } from "./calidad-datos/verdad-dominio-card";
 
@@ -76,6 +77,8 @@ export default function CalidadDatosView() {
           <TendenciaCompletitudCard serie={data?.tendencia_completitud} isLoading={isLoading} />
 
           <FormatoFechaCard pctIso={data?.pct_fecha_iso} fechasNoIso={fechasNoIso} isLoading={isLoading} />
+
+          <SectorCard sector={data?.sector_del_comprador} isLoading={isLoading} />
         </>
       )}
 

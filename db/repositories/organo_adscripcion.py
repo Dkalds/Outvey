@@ -12,12 +12,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
+from typing import TypedDict
 
 from db.database import connect, connect_read, now_utc_iso
 from db.repositories.cobertura import ESTADO_AGREGADO
 from db.sql_fragments import (
     clave_adscripcion_sql,
     es_placsp_sql,
+    exclude_duplicados_sql,
     excluir_contratos_menores_sql,
 )
 from shared.dates import instante_utc
@@ -220,6 +222,45 @@ def cobertura() -> list[Cobertura]:
             (ESTADO_AGREGADO,),
         ).fetchall()
     return [Cobertura(*fila) for fila in filas]
+
+
+class ContratosDeOrganismo(TypedDict):
+    nombre: str
+    depende_de: str | None
+    contratos: int
+
+
+class SinSector(TypedDict):
+    """Cuántos contratos hay, y de qué organismos son los que no tienen sector."""
+
+    contratos: int
+    organismos: list[ContratosDeOrganismo]
+
+
+def sin_sector() -> SinSector:
+    """Organismos sin sector, del que más contratos tiene al que menos."""
+    with connect_read() as c:
+        filas = c.execute(
+            "SELECT CASE WHEN a.sector IS NULL THEN "
+            "         COALESCE(a.nombre, l.organo_contratacion, 'Sin organismo publicado') END "
+            "         AS nombre, "
+            "       CASE WHEN a.sector IS NULL THEN a.cadena[1] END AS depende_de, "
+            "       count(*) AS n FROM licitaciones l "
+            f"LEFT JOIN organo_adscripcion a ON a.clave = {clave_adscripcion_sql('l')} "
+            "WHERE COALESCE(l.estado, '') <> %s "
+            f"AND {excluir_contratos_menores_sql('l.id_externo')} "
+            f"AND {exclude_duplicados_sql('l.id_externo')} "
+            "GROUP BY 1, 2 ORDER BY n DESC, 1, 2",
+            (ESTADO_AGREGADO,),
+        ).fetchall()
+    return {
+        "contratos": sum(n for *_, n in filas),
+        "organismos": [
+            {"nombre": nombre, "depende_de": depende_de, "contratos": n}
+            for nombre, depende_de, n in filas
+            if nombre
+        ],
+    }
 
 
 def vincular_organos() -> int:

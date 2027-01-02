@@ -17528,6 +17528,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * OrganismoSinSector
+         * @description Un organismo comprador del que no se sabe el sector.
+         */
+        OrganismoSinSector: {
+            /** Contratos */
+            contratos: number;
+            /** Depende De */
+            depende_de?: string | null;
+            /** Nombre */
+            nombre: string;
+        };
         /** OrganizacionCliente */
         OrganizacionCliente: {
             /** Acciones */
@@ -21301,6 +21313,7 @@ export interface components {
             reportes_por_tipo?: {
                 [key: string]: number;
             };
+            sector_del_comprador?: components["schemas"]["SectorDelComprador"] | null;
             /** Tendencia Completitud */
             tendencia_completitud?: components["schemas"]["CompletitudMes"][];
             /**
@@ -23214,6 +23227,21 @@ export interface components {
              * @default true
              */
             with_total: boolean;
+        };
+        /**
+         * SectorDelComprador
+         * @description De cuántas licitaciones se sabe el sector de quien compra, y a quién mirar.
+         */
+        SectorDelComprador: {
+            /**
+             * Pct
+             * @description Porcentaje de licitaciones con sector
+             */
+            pct: number;
+            /** Pendientes */
+            pendientes: components["schemas"]["OrganismoSinSector"][];
+            /** Sin Sector */
+            sin_sector: number;
         };
         /**
          * SegmentoCompetencia

@@ -146,7 +146,10 @@ arriba, con el ministerio y el sector que se deducen de ella
   organismo por su NIF hasta octubre de 2021: esos se cruzan de noche por el nombre
   exacto, si lleva a una sola cadena y la comunidad no lo contradice.
 - Un organismo que declara varias actividades y no se aclara por su nombre ni por
-  su jerarquía queda sin sector. Mejor vacío que inventado.
+  su jerarquía queda sin sector. Mejor vacío que inventado. Dos excepciones desde el
+  2027-01-02, que solo rellenan huecos: un ayuntamiento, una diputación o una comarca
+  son administración general, y los organismos con más contratos están en una lista
+  revisada a mano (`config/organismos_sector.py`). Los que faltan salen en Ops › Datos.
 
 La ingesta la mantiene y el reproceso `adscripcion-organos` completó lo anterior.
 Cuánto cubre: `python scripts/medir_adscripcion.py`.

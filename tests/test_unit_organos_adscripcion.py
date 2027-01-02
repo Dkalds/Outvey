@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from config.organismos_sector import NOMBRES_POR_SECTOR
 from services.organos_adscripcion import SECTORES, ministerio_de, sector_de
+from shared.texto import sin_tildes
 
 AGE = ("ADMINISTRACIÓN GENERAL DEL ESTADO", "Sector Público")
 DEFENSA = ("Intendencia de las Palmas", "Armada", "Ministerio de Defensa", *AGE)
@@ -60,7 +62,7 @@ def test_ministerio(cadena: tuple[str, ...], esperado: str | None) -> None:
             "Ajuntament de L'Hospitalet de Llobregat",
             ("Entitats de l'administració local",),
             (),
-            None,
+            "administracion_general",
         ),
         # Lo que el organismo declara gana al nombre compuesto de su consejería.
         (
@@ -85,10 +87,36 @@ def test_ministerio(cadena: tuple[str, ...], esperado: str | None) -> None:
             (1, 108),
             "transporte",
         ),
-        # Salvo en un ayuntamiento, que hace de todo.
-        ("Alcaldía de Ronda", LOCAL, (1, 9), None),
-        # Declara diez actividades: no entra en todos los sectores.
-        ("Alcaldía de Ronda", LOCAL, (1, 110, 3, 9, 4, 8, 5, 10, 6, 7), None),
+        # Salvo en un ayuntamiento, que hace de todo: lo suyo es administración general.
+        ("Alcaldía de Ronda", LOCAL, (1, 9), "administracion_general"),
+        ("Alcaldía de Ronda", LOCAL, (1, 110, 3, 9, 4, 8, 5, 10, 6, 7), "administracion_general"),
+        (
+            "Diputació de Girona",
+            ("Entitats de l'administració local",),
+            (),
+            "administracion_general",
+        ),
+        (
+            "Concejalía de Deportes del Ayuntamiento de Zaragoza",
+            ("Zaragoza", *LOCAL),
+            (1, 8),
+            "administracion_general",
+        ),
+        ("Junta de Gobierno Local", ("Ayuntamiento de Galar",), (), "administracion_general"),
+        ("Ajuntament de Sa Pobla", (), (), "administracion_general"),
+        ("Aparcaments de la Comarca, S.A.U.", (), (), None),
+        # Una sola actividad declarada sigue mandando.
+        ("Concejalía de Cultura del Ayuntamiento de Málaga", LOCAL, (8,), "cultura"),
+        # Lo que cuelga de un ente local no es el ente.
+        ("Serveis Municipals SA", ("Ajuntament de Reus",), (), None),
+        ("Gerencia Municipal del Ayuntamiento de Móstoles", LOCAL, (1, 10), None),
+        ("Servicios de la Comarca de Pamplona S.A.", (), (), None),
+        # De la lista revisada, que solo rellena: lo que declara SUMA manda sobre ella.
+        ("Dirección General de Ejie, S.A.", (), (), "administracion_general"),
+        ("Compras de la Corporación de Radio y Televisión Española", (), (4, 8), "cultura"),
+        ("Patronat de Turisme de la Diputació de Tarragona", (), (), "economia"),
+        ("SUMA Gestión Tributaria", (), (4,), "economia"),
+        ("Sprilur", (), (), None),
         ("Metro", ("Metro", *LOCAL), (109,), "transporte"),
         ("Canal", ("Canal", *LOCAL), (110,), "agua"),
         # El servicio que presta se lee en su nombre, declare varias actividades o ninguna.
@@ -112,7 +140,7 @@ def test_ministerio(cadena: tuple[str, ...], esperado: str | None) -> None:
         ),
         # Lo que declara puede ser otra cosa: así consta la de Almería.
         ("Presidencia de la Autoridad Portuaria de Almería", (), (4,), "transporte"),
-        ("Ayuntamiento de Aguas Nuevas", LOCAL, (1, 9), None),
+        ("Ayuntamiento de Aguas Nuevas", LOCAL, (1, 9), "administracion_general"),
         ("Consorcio de residuos, aguas y servicios", (), (), None),
         ("Institut Català de Recerca de l'Aigua", (), (), None),
         ("Mutua Navarra, Mutua de Accidentes de la Seguridad Social", (), (1, 10, 7), None),
@@ -127,3 +155,11 @@ def test_sector(
 ) -> None:
     assert sector_de(nombre, cadena, actividades) == esperado
     assert esperado is None or esperado in SECTORES
+
+
+def test_la_lista_usa_sectores_que_existen_y_trozos_que_casan() -> None:
+    """Un trozo con tilde o mayúscula no casaría nunca, y nadie lo vería."""
+    assert set(NOMBRES_POR_SECTOR) <= set(SECTORES)
+    for trozo in (t for trozos in NOMBRES_POR_SECTOR.values() for t in trozos):
+        assert trozo == sin_tildes(trozo).lower()
+        assert sector_de(trozo, (), ()) is not None, trozo

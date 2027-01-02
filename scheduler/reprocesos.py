@@ -582,14 +582,14 @@ REPROCESOS: tuple[Reproceso, ...] = (
     ),
     Reproceso(
         nombre="adscripcion-organos",
-        version=2,
+        version=3,
         hecha_al_estrenar=0,
         trozo=_adscripcion,
         regla=(
             "services.organos_adscripcion:ministerio_de",
             "services.organos_adscripcion:sector_de",
         ),
-        huella="69ad00e7e30d7f73",  # pragma: allowlist secret
+        huella="b07f392d4f01202f",  # pragma: allowlist secret
     ),
     Reproceso(
         nombre="pago-administraciones",

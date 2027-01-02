@@ -70,6 +70,7 @@ def _prohibir_calculo(monkeypatch) -> None:
     for metodo in ("quality_completitud", "codigos_codelist", "quality_completitud_mensual"):
         monkeypatch.setattr(type(quality._repo), metodo, _no)
     monkeypatch.setattr("db.repositories.adjudicaciones.completitud_por_fuente", _no)
+    monkeypatch.setattr("db.repositories.organo_adscripcion.sin_sector", _no)
     monkeypatch.setattr(source_health.SourceHealthRepository, "latency_summary", _no)
     monkeypatch.setattr(calibration.MlDatasetRepository, "calibracion_baja", _no)
 

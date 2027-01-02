@@ -4,9 +4,10 @@ PLACSP publica de quién cuelga cada organismo (``ParentLocatedParty``) y a qué
 dedica (``ActivityCode``); PSCP, su departamento y su ámbito. Aquí se decide qué
 significa eso. La cadena va **de abajo arriba**: el superior inmediato primero.
 
-La actividad sola no basta: un ayuntamiento declara diez a la vez. Pero si declara
-una concreta, sabe más que su jerarquía: el servicio de empleo de Extremadura cuelga
-de Educación. Varios códigos sin nombre ni jerarquía que aclaren dejan el sector en
+La actividad sola no basta: un ayuntamiento declara diez a la vez, o ninguna, y es
+administración general. Pero si declara una concreta, sabe más que su jerarquía: el
+servicio de empleo de Extremadura cuelga de Educación. Quien no se aclara así se busca en
+la lista revisada de ``config/organismos_sector.py``; y si tampoco está, el sector queda en
 ``None``: sin clasificar es distinto de clasificado mal.
 """
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from config.organismos_sector import NOMBRES_POR_SECTOR
 from shared.texto import sin_tildes
 
 #: Cambios de nombre del mismo ministerio. Uno nuevo se guarda tal cual.
@@ -82,6 +84,20 @@ _NODO_SIN_SECTOR_RE = re.compile(
     r"ministerio\b(?! de sanidad$)|departament de recerca i universitats$"
 )
 _NOMBRE_LOCAL_RE = re.compile(r"(?:ayuntamiento|ajuntament|alcaldia)\b")
+#: Una administración local o su gobierno: lleva de todo, que es lo que dice «servicios generales».
+_ADMINISTRACION_LOCAL_RE = re.compile(
+    r"\b(?:ayuntamientos?|ajuntament|concello|alcaldia|diputaci(?:on|o)|cabildo"
+    r"|consell (?:comarcal|insular)|area metropolitana|mancomuni(?:dad|tat)|comarca"
+    r"|entitat municipal descentralitzada)\b|^junta de gobierno local\b"
+)
+#: Lo que depende de ella tiene su propio cometido: «Patronat de Turisme de la Diputació».
+_ENTE_DEPENDIENTE_RE = re.compile(
+    r"\b(?:institut[oe]?|organism[eo]|patronato?|gerencia|epe|empresa|sociedad|fundacion?|consorcio?"
+    r"|agencia|conservatori|servicios|serveis|residuos|residus|promocio)\b|\bs\.?[al]\.?(?:u\.?)?$"
+)
+#: Del trozo de nombre al sector, para quien nada de lo anterior aclara.
+_LISTA = {trozo: sector for sector, trozos in NOMBRES_POR_SECTOR.items() for trozo in trozos}
+_LISTA_RE = re.compile(rf"\b(?:{'|'.join(map(re.escape, _LISTA))})\b")
 
 
 def _plegado(texto: str) -> str:
@@ -120,11 +136,36 @@ def _sector_por_servicio(nombre: str) -> str | None:
     return dichos[0] if len(dichos) == 1 else None
 
 
-def sector_de(nombre: str, cadena: Sequence[str], actividades: Sequence[int]) -> str | None:
-    """El sector del organismo, o ``None`` si lo publicado no lo aclara.
+def _sector_de_la_lista(nombre: str) -> str | None:
+    hallado = _LISTA_RE.search(_plegado(nombre))
+    return _LISTA[hallado.group()] if hallado else None
 
-    Manda lo más concreto: su nombre, luego la única actividad que declara, luego
-    de quién cuelga y, al final, «servicios generales».
+
+def _es_administracion_local(nombre: str) -> bool:
+    plegado = _plegado(nombre)
+    return bool(
+        _ADMINISTRACION_LOCAL_RE.search(plegado) and not _ENTE_DEPENDIENTE_RE.search(plegado)
+    )
+
+
+def sector_de(nombre: str, cadena: Sequence[str], actividades: Sequence[int]) -> str | None:
+    """El sector del organismo, o ``None`` si no se sabe.
+
+    Manda lo que publica. Si no lo aclara, una administración local es administración
+    general, y los demás salen de la lista revisada a mano.
+    """
+    return (
+        _sector_publicado(nombre, cadena, actividades)
+        or _sector_de_la_lista(nombre)
+        or ("administracion_general" if _es_administracion_local(nombre) else None)
+    )
+
+
+def _sector_publicado(nombre: str, cadena: Sequence[str], actividades: Sequence[int]) -> str | None:
+    """Lo que dice su anuncio, de lo más concreto a lo menos.
+
+    Primero su nombre, luego la única actividad que declara, luego de quién cuelga y, al
+    final, «servicios generales».
     """
     if ministerio_de(cadena) == "Ministerio de Defensa":
         return "defensa"
