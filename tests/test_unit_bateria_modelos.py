@@ -330,11 +330,37 @@ def test_el_log_dice_que_pesos_restan(monkeypatch) -> None:
     )
 
 
-def test_solo_sirve_el_pliego_que_escribe_sus_pesos() -> None:
+@pytest.mark.parametrize(
+    ("texto", "sirve"),
+    [
+        ("Precio: 60 puntos. Plazo: 12,5 puntos", True),
+        ("Precio (60,00) ptos. Plazo: 12.5 %", True),
+        ("Ponderación\nPrecio 60\nPuntuación máxima: 12,5", True),
+        ("Preu: 60 punts. Termini: 12,5 punts", True),
+        ("Precio: 160 puntos. Plazo: 12,5 puntos", False),
+        ("Cláusula 60. Subcontratación. Plazo: 12,5 puntos", False),
+        ("Baja del 10 %. Cláusula 60. Plazo: 12,5 puntos", False),
+        ("Concepto 60. Plazo: 12,5ptos", False),
+        ("Precio: 60ptos. Plazo: 12,5pts", True),
+        ("Precio: 60 puntos", False),
+    ],
+)
+def test_solo_sirve_el_pliego_que_puntua_con_sus_pesos(texto: str, sirve: bool) -> None:
     """Un peso que el pliego no dice no lo puede encontrar ningún modelo."""
-    pesos = [60.0, 12.5]
-    assert bateria.escribe_los_pesos([_pagina("Precio: 60 puntos. Plazo: 12,5 puntos")], pesos)  # type: ignore[list-item]
-    assert not bateria.escribe_los_pesos([_pagina("Precio: 160 puntos. Plazo: 12,5")], pesos)  # type: ignore[list-item]
+    assert bateria.puntua_con_los_pesos([_pagina(texto)], [60.0, 12.5]) is sirve  # type: ignore[list-item]  # solo lo que se lee
+
+
+def test_no_se_pregunta_por_una_pagina_que_el_modelo_no_ve(monkeypatch) -> None:
+    pliegos = {str(i): [_pagina("Criterios de adjudicación. Precio: 100 puntos")] for i in range(7)}
+    # Los puntos, en una página que no habla de criterios.
+    pliegos["3"] = [_pagina("Precio: 100 %")]
+    monkeypatch.setattr(
+        bateria.repo, "casos_fichas", lambda *, limite: [(i, [100.0]) for i in pliegos]
+    )
+    monkeypatch.setattr(
+        bateria.DocumentosRepository, "list_pages_by_licitacion", lambda _self, i: pliegos[i]
+    )
+    assert [e[0] for e in bateria._expedientes_fichas()] == ["0", "1", "2", "4", "5", "6"]
 
 
 def test_un_pliego_que_una_de_las_dos_preguntas_no_contesto_no_cuenta(monkeypatch) -> None:

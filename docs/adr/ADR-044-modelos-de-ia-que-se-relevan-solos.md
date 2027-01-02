@@ -112,3 +112,30 @@ peso de más no costaba nada.
 
 **Restar todo lo que no esté en el anuncio.** Descartado: castiga al que desglosa, que es lo
 que se le pide.
+
+## Segunda revisión 2027-01-02: el examen lee como producción
+
+Ese día el titular de las fichas suspendió con 0,43 y entró otro. Repetido tres veces el mismo
+examen, los dos empataban: 0,49 a 0,60 uno y 0,51 a 0,60 el otro. De sus 35 pesos, 10 no los
+podía encontrar ningún modelo: en dos pliegos la página de los criterios no llegaba a la
+pregunta general, y otro no escribía sus pesos, aunque «Cláusula 35» pasaba por uno.
+
+- **El modelo lee los criterios como en una ficha**: la pasada general y la de criterios, que
+  desde el 2027-01-01 elige sus propias páginas, juntadas con la misma regla. Falta el segundo
+  lector, porque se examina a uno solo. Si una de las dos llamadas no contesta, el pliego no
+  cuenta: en producción la ficha sigue sin ella, pero aquí parecería un fallo del modelo.
+- **Solo entra un pliego cuyas páginas de criterios dan cada peso como puntos o porcentaje.**
+  El examen mide al modelo, no al selector de páginas.
+- **Hasta 24 expedientes, no 12.** Cambia el punto 2. Para que el examen entero quepa en los
+  70 minutos de una pasada, se descarta a quien pase de 170 s por pliego, no de 350: el más
+  lento ese día tardaba 55.
+- **Una pregunta candidata se sigue examinando sola, contra la vigente sola**: lo que cambia es
+  la pregunta general, y la otra pasada taparía la diferencia.
+- **Las notas vuelven a empezar** (`PUNTUA_DESDE`), como en la revisión anterior.
+
+Medido con 24 pliegos (86 pesos) y dos lecturas de cada uno: 0,80 y 0,81 el que había
+suspendido; 0,89 y 0,86 el titular. El mismo modelo variaba hasta 11 puntos de una lectura a
+otra y ahora 3. Se sigue aprobando con la mitad; con las notas de todos se verá si sube.
+
+**Examinar solo con la pasada de criterios.** Descartado: es la más corta y fiable, pero
+aprobaría a un modelo que no aguanta la general. Uno la cortó a los 360 s las tres veces.

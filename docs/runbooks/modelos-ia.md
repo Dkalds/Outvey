@@ -72,8 +72,8 @@ WHERE tipo = 'calidad_fichas' ORDER BY registrado_at DESC LIMIT 8;
 
 **Cambiar la pregunta.** No se edita la vigente: se escribe la nueva en `PREGUNTA_CANDIDATA`
 (`services/rag/fact_sheet.py`) con la versión siguiente y se despliega. La pasada diaria
-examina con el titular la nueva y la vigente sobre los mismos pliegos, hasta 24 lecturas; si
-no caben ese día, se repite entero al siguiente. Si acierta al menos lo mismo, entra y las
+examina con el titular la nueva y la vigente sobre los mismos pliegos, hasta 48 lecturas de la
+llamada general sola; si no caben ese día, se repite entero al siguiente. Si acierta al menos lo mismo, entra y las
 fichas se rehacen por lotes. Si no, queda registrada como suspendida y no se usa.
 
 ## Repetir un examen

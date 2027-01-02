@@ -206,6 +206,31 @@ def test_los_criterios_salen_de_su_propia_pasada() -> None:
     assert [c.weight_pct for c in resultado.facts.award_criteria] == [60, 25, 15]
 
 
+def _examinar(pregunta: str | None = None) -> list[float | None]:
+    criterios = fs.extraer_criterios(
+        _PAGINAS_CON_CUADRO, licitacion_id="EXP-1", model="modelo-x", pregunta=pregunta
+    )
+    return [c.weight_pct for c in criterios]
+
+
+def test_el_examen_lee_los_criterios_como_la_ficha() -> None:
+    """Con la general sola, 10 de los 35 pesos del examen no los podía leer ningún modelo."""
+    with _llm({"award_criteria": [_RESUMIDO]}, {"award_criteria": _CUADRO}):
+        assert _examinar() == [60, 25, 15]
+
+
+def test_una_pregunta_candidata_se_examina_sola() -> None:
+    with _llm({"award_criteria": [_RESUMIDO]}, {"award_criteria": _CUADRO}) as llm:
+        assert _examinar("Otra pregunta") == [None]
+    assert [c.kwargs["question"] for c in llm.call_args_list] == ["Otra pregunta"]
+
+
+def test_en_el_examen_no_contestar_los_criterios_no_es_leer_ninguno() -> None:
+    """La ficha sigue con la general; el examen no puede contarlo como un fallo del modelo."""
+    with _llm({"award_criteria": []}, None), pytest.raises(fs.RespuestaVaciaError):
+        _examinar()
+
+
 _BLOQUE = _del_cuadro("Criterios técnicos", 40, "Plan de trabajo: 25 puntos. Equipo: 15 puntos.")
 
 

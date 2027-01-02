@@ -185,10 +185,12 @@ def _casos_etiquetado() -> list[Caso]:
 
 # ── fichas ──────────────────────────────────────────────────────────────────
 
-_EXPEDIENTES: Final = 12
+_EXPEDIENTES: Final = 24
 _MINIMO_EXPEDIENTES: Final = 6
 #: Cuántos se miran para reunirlos: en muchos el pliego no escribe el peso.
 _EXPEDIENTES_MIRADOS: Final = 60
+#: Puntos como los escribe un pliego: «35 puntos», «35 ptos.», «35 punts» o «35 %».
+_PUNTOS: Final = r"(?:%|(?<![^\W\d_])p(?:un)?to?s?\b|por cien)"
 
 
 class _Criterio(Protocol):
@@ -196,15 +198,27 @@ class _Criterio(Protocol):
     def weight_pct(self) -> float | None: ...
 
 
-def escribe_los_pesos(paginas: Iterable[PaginaConCita], pesos: Iterable[float]) -> bool:
-    """¿Aparece cada peso como número en el pliego? Si no, ningún modelo lo encontraría."""
+def _como_numero(peso: float) -> str:
+    """La expresión que encuentra ``peso`` en un texto: 60, 60,00 o 12.5."""
+    entero, _, decimales = f"{peso:.2f}".rstrip("0").partition(".")
+    cola = rf"[.,]{decimales}0*" if decimales else r"(?:[.,]0+)?"
+    return rf"(?<![\d.,]){entero}{cola}(?![\d]|[.,]\d)"
+
+
+def puntua_con_los_pesos(paginas: Iterable[PaginaConCita], pesos: Iterable[float]) -> bool:
+    """¿Da el texto cada peso como puntos o porcentaje? Si no, ningún modelo lo encontraría.
+
+    El número suelto no basta: «Cláusula 35» pasaba por un criterio de 35 puntos.
+    """
     texto = "\n".join(p["texto"] for p in paginas)
-    for peso in pesos:
-        entero, _, decimales = f"{peso:.2f}".rstrip("0").partition(".")
-        cola = rf"[.,]{decimales}0*" if decimales else r"(?:[.,]0+)?"
-        if not re.search(rf"(?<![\d.,]){entero}{cola}(?![\d]|[.,]\d)", texto):
-            return False
-    return True
+    return all(
+        re.search(
+            rf"{numero}[\s)\]]{{0,4}}{_PUNTOS}|(?:{_PUNTOS}|puntua|ponderaci)[^\d.]{{0,25}}{numero}",
+            texto,
+            re.IGNORECASE,
+        )
+        for numero in map(_como_numero, pesos)
+    )
 
 
 def _cruzar[C: _Criterio](
@@ -228,9 +242,11 @@ def pesos_encontrados(oficiales: Iterable[float], criterios: Iterable[_Criterio]
 
 def _esta_escrito(peso: float, criterio: WeightedCriterion, paginas: list[PaginaConCita]) -> bool:
     citadas = {(e.documento_id, e.page_number) for e in criterio.evidence}
-    suyas = [p for p in paginas if (p["documento_id"], p["page_number"]) in citadas]
+    suyas = (p["texto"] for p in paginas if (p["documento_id"], p["page_number"]) in citadas)
     # En letra o con apóstrofo solo se reconoce en la cita.
-    return escribe_los_pesos(suyas, [peso]) or escrito("weight_pct", peso, criterio.evidence)
+    return bool(re.search(_como_numero(peso), "\n".join(suyas))) or escrito(
+        "weight_pct", peso, criterio.evidence
+    )
 
 
 def _pesos_inventados(
@@ -295,7 +311,8 @@ def _expedientes_fichas() -> list[_Expediente]:
     elegidos: list[_Expediente] = []
     for id_externo, pesos in repo.casos_fichas(limite=_EXPEDIENTES_MIRADOS):
         paginas = documentos.list_pages_by_licitacion(id_externo)
-        if escribe_los_pesos(paginas, pesos):
+        # En lo que se le enseña: una página que el selector no elige no es culpa del modelo.
+        if puntua_con_los_pesos(fact_sheet.paginas_de_criterios(paginas), pesos):
             elegidos.append((id_externo, paginas, pesos))
         if len(elegidos) == _EXPEDIENTES:
             return elegidos
@@ -316,9 +333,9 @@ def _casos_fichas() -> list[Caso]:
 
 BATERIAS: Final[dict[Tarea, Bateria]] = {
     "etiquetado": Bateria(minimo=0.85, lento_s=10, descarte_s=80, casos=_casos_etiquetado),
-    # Leer un pliego entero lleva minutos: el modelo de hoy tardaba 4,5 en las dos
-    # llamadas de una ficha, y aquí se hace una.
-    "fichas": Bateria(minimo=0.5, lento_s=240, descarte_s=350, casos=_casos_fichas),
+    # El examen entero tiene que caber en los 70 minutos de una pasada: uno que no cupiera lo
+    # empezaría cada día sin acabarlo. El más lento de enero de 2027 tardaba 55 s por pliego.
+    "fichas": Bateria(minimo=0.5, lento_s=170, descarte_s=170, casos=_casos_fichas),
 }
 
 
@@ -328,7 +345,7 @@ def casos_de(tarea: Tarea) -> list[Caso]:
 
 
 def _examinar_con(
-    texto: str | None, expedientes: list[_Expediente], modelo: str, *, seguir: Callable[[], bool]
+    texto: str, expedientes: list[_Expediente], modelo: str, *, seguir: Callable[[], bool]
 ) -> tuple[Evaluacion | None, dict[str, int]]:
     """El examen de ``modelo`` con esa pregunta y cuántos pesos acertó en cada pliego."""
     aciertos: dict[str, int] = {}
@@ -364,7 +381,9 @@ def examinar_pregunta(
         return None
     entra, medida, vigente = False, e.medida, None
     if e.estado != "descartado":
-        de_hoy, actual = _examinar_con(None, expedientes, modelo, seguir=seguir)
+        de_hoy, actual = _examinar_con(
+            fact_sheet.pregunta_vigente().texto, expedientes, modelo, seguir=seguir
+        )
         comunes = nueva.keys() & actual.keys()
         if de_hoy is None or len(comunes) < _MINIMO_EXPEDIENTES:
             return None
