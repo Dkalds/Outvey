@@ -12,9 +12,10 @@ import { ContextLine } from "./context-line";
  *
  * Va en la cabecera del espacio (`actions` de `SpaceShell`) solo en esas dos
  * vistas: es el estado del maestro, y en Competidores o en UTEs no es lo que se
- * está mirando. Los dos datos que llevan a la cola abren su pestaña.
+ * está mirando. Los dos datos que llevan a la cola abren su pestaña; sin `onAbrirCola`
+ * (quien no puede resolverla) no llevan a ningún sitio y las pendientes no se cuentan.
  */
-export function EmpresasContexto({ onAbrirCola }: { onAbrirCola: () => void }) {
+export function EmpresasContexto({ onAbrirCola }: { onAbrirCola?: () => void }) {
   const stats = useEmpresasStats();
   // Solo para el recuento de «Vigiladas». Vigilar y dejar de vigilar lo hace
   // `SeguirBoton` (ADR-031 §C) en la fila y en la ficha, sobre esta misma
@@ -36,7 +37,7 @@ export function EmpresasContexto({ onAbrirCola }: { onAbrirCola: () => void }) {
       value: pctImporte != null ? formatPercent(pctImporte) : "…",
       warn: importeResueltoBajoUmbral(stats.data),
       title: stats.data
-        ? `${formatNumber(stats.data.adjudicaciones_enlazadas, "es-ES", { agruparSiempre: true })} de ${formatNumber(stats.data.adjudicaciones_total, "es-ES", { agruparSiempre: true })} adjudicaciones enlazadas. Por debajo del ${UMBRAL_IMPORTE_RESUELTO}% las cuotas de Competencia arrastran el error. Abre la cola de revisión`
+        ? `${formatNumber(stats.data.adjudicaciones_enlazadas, "es-ES", { agruparSiempre: true })} de ${formatNumber(stats.data.adjudicaciones_total, "es-ES", { agruparSiempre: true })} adjudicaciones enlazadas. Por debajo del ${UMBRAL_IMPORTE_RESUELTO}% las cuotas de Competencia arrastran el error.${onAbrirCola ? " Abre la cola de revisión" : ""}`
         : "Cobertura de la resolución de entidades",
       onClick: onAbrirCola,
     },
@@ -47,13 +48,17 @@ export function EmpresasContexto({ onAbrirCola }: { onAbrirCola: () => void }) {
       title: "Empresas con alerta diaria · abre la lista en Competidores",
       href: "/competencia?vista=competidores",
     },
-    {
-      key: "revisiones",
-      label: "Revisiones",
-      value: stats.data ? formatNumber(stats.data.revisiones_pendientes) : "…",
-      title: "Coincidencias dudosas pendientes · abre la cola",
-      onClick: onAbrirCola,
-    },
+    ...(onAbrirCola
+      ? [
+          {
+            key: "revisiones",
+            label: "Revisiones",
+            value: stats.data ? formatNumber(stats.data.revisiones_pendientes) : "…",
+            title: "Coincidencias dudosas pendientes · abre la cola",
+            onClick: onAbrirCola,
+          },
+        ]
+      : []),
   ];
 
   return <ContextLine items={contexto} />;

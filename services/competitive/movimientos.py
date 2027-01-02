@@ -15,16 +15,19 @@ modelo:
 - ``racha``: acumula :data:`UMBRAL_RACHA` o más adjudicaciones en la ventana.
 
 El SQL vive en ``db/watchlist_empresas.py``; aquí sólo se clasifica lo que ya
-viene agregado. Es una función pura, testeable sin base de datos.
+viene agregado. Es una función pura, testeable sin base de datos: por qué le toca a
+la organización lo pregunta quien llama, con ``motivo_de``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from db.watchlist_empresas import MovimientosVigiladas
+from services.classification import cpv_nombre
 
 #: Adjudicaciones en la ventana a partir de las cuales se señala una racha.
 UMBRAL_RACHA = 3
@@ -55,6 +58,13 @@ class SenalCompetitiva(BaseModel):
     licitacion_id: str | None = None
     fecha: str | None = Field(default=None, description="Fecha de adjudicación, YYYY-MM-DD.")
     importe: float | None = None
+    motivo: str | None = Field(
+        default=None,
+        description=(
+            "Por qué le toca a la organización, como en el correo. Null si no le toca "
+            "o si no se pudo comprobar."
+        ),
+    )
 
 
 class MovimientosVigiladasResult(BaseModel):
@@ -75,7 +85,11 @@ def _fecha(valor: object) -> str | None:
 
 
 def construir_movimientos(
-    datos: MovimientosVigiladas, *, dias: int, desde: str
+    datos: MovimientosVigiladas,
+    *,
+    dias: int,
+    desde: str,
+    motivo_de: Callable[[str | None, str | None], str | None] = lambda _organo, _cpv: None,
 ) -> MovimientosVigiladasResult:
     """Clasifica las filas de :func:`db.watchlist_empresas.movimientos_vigiladas`."""
     empresas = [
@@ -105,6 +119,8 @@ def construir_movimientos(
     # contratos en la misma CCAA nueva, la novedad es una, no tres.
     vistas: set[tuple[str, int, str]] = set()
     for fila in datos.get("adjudicaciones", []):
+        if len(senales) > MAX_SENALES:
+            break
         empresa_id = int(fila["empresa_id"])
         nombre = str(fila.get("nombre") or f"Empresa {empresa_id}")
         # `Any`: los valores ya van tipados y validados por el modelo al construirlo.
@@ -128,6 +144,7 @@ def construir_movimientos(
                         f"Primera adjudicación en {ccaa}: "
                         f"{fila.get('titulo') or fila.get('licitacion_id')}."
                     ),
+                    motivo=motivo_de(fila.get("organo_contratacion"), fila.get("cpv")),
                     **comun,
                 )
             )
@@ -135,14 +152,20 @@ def construir_movimientos(
         familia = cpv[:2]
         if fila.get("cpv_nuevo") and familia and ("cpv", empresa_id, familia) not in vistas:
             vistas.add(("cpv", empresa_id, familia))
+            que_es = cpv_nombre(familia)
             senales.append(
                 SenalCompetitiva(
                     tipo="nuevo_cpv",
-                    titulo=f"{nombre} gana en la familia CPV {familia}",
+                    titulo=(
+                        f"{nombre} gana en {que_es} (CPV {familia})"
+                        if que_es
+                        else f"{nombre} gana en la familia CPV {familia}"
+                    ),
                     detalle=(
                         f"Primera adjudicación en CPV {familia}xxxxxx: "
                         f"{fila.get('titulo') or fila.get('licitacion_id')}."
                     ),
+                    motivo=motivo_de(fila.get("organo_contratacion"), fila.get("cpv")),
                     **comun,
                 )
             )

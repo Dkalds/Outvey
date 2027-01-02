@@ -4,6 +4,7 @@
 
 import { claseVistaMarco } from "@/components/layout/marco";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 interface Props<T extends string> {
   etiqueta: string;
@@ -34,12 +35,22 @@ export function Grupo<T extends string>({ etiqueta, opciones, valor, onCambiar }
   );
 }
 
-export function Desplegable<T extends string>({ etiqueta, opciones, valor, onCambiar }: Props<T>) {
+/** `claro`: fuera del marco, sobre el fondo de la página. */
+export function Desplegable<T extends string>({
+  etiqueta,
+  opciones,
+  valor,
+  onCambiar,
+  claro = false,
+}: Props<T> & { claro?: boolean }) {
   return (
     <Select value={valor} onValueChange={(siguiente) => onCambiar(siguiente as T)}>
       <SelectTrigger
         aria-label={etiqueta}
-        className="bg-rail-hover text-tf-body h-11 w-auto max-w-full gap-2 rounded-xl md:h-10"
+        className={cn(
+          "text-tf-body h-11 w-auto max-w-full gap-2 md:h-10",
+          claro ? "bg-card" : "bg-rail-hover rounded-xl",
+        )}
       >
         <SelectValue />
       </SelectTrigger>

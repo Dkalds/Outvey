@@ -13,25 +13,23 @@ it("diaCorto dice el año solo cuando el día no basta", () => {
 
 describe("tramoDe", () => {
   it("pide doce meses justos, con hoy dentro", () => {
-    expect(tramoDe("12m", { delAmbito: SIN_FECHAS, acotado: true, hoy }).params).toEqual({
+    expect(tramoDe("12m", SIN_FECHAS, hoy).params).toEqual({
       fecha_desde: "2025-12-30",
       fecha_hasta: hoy,
     });
   });
 
   it("un año en curso se compara con las mismas fechas del anterior y lo dice", () => {
-    const enCurso = tramoDe("2026", { delAmbito: SIN_FECHAS, acotado: true, hoy });
+    const enCurso = tramoDe("2026", SIN_FECHAS, hoy);
     expect(enCurso.params).toEqual({ fecha_desde: "2026-01-01", fecha_hasta: hoy });
     expect(enCurso.columnas).toEqual(["2026", "2025, mismas fechas"]);
-    const cerrado = tramoDe("2025", { delAmbito: SIN_FECHAS, acotado: true, hoy });
+    const cerrado = tramoDe("2025", SIN_FECHAS, hoy);
     expect(cerrado.params.fecha_hasta).toBe("2025-12-31");
     expect(cerrado.antes).toBe("en 2024");
   });
 
-  it("respeta las fechas del ámbito y no acota el mercado entero", () => {
-    expect(tramoDe("2026", { delAmbito: { desde: "2026-02-01", hasta: null }, acotado: true, hoy }).params).toEqual({});
-    const entero = tramoDe("12m", { delAmbito: SIN_FECHAS, acotado: false, hoy });
-    expect(entero).toMatchObject({ params: {}, antes: null });
+  it("respeta las fechas del ámbito", () => {
+    expect(tramoDe("2026", { desde: "2026-02-01", hasta: null }, hoy).params).toEqual({});
   });
 
   it("ofrece los doce meses y los tres últimos años", () => {

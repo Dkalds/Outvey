@@ -1,9 +1,6 @@
 /**
- * De qué fechas habla Competidores y cómo se dice.
- *
- * Sin filtros, la pantalla pide el mercado entero, que la API tiene ya calculado, y
- * entonces no hay tramo ni año con el que comparar. En cuanto se acota, habla de los
- * últimos doce meses o de un año, siempre contra las mismas fechas del año anterior.
+ * De qué fechas habla Competidores y cómo se dice: los últimos doce meses, un año o las
+ * del ámbito, siempre contra las mismas fechas del año anterior.
  */
 
 import type { DateRange } from "@/lib/filter-params";
@@ -13,7 +10,7 @@ import { diaISO, formatDia, formatVentana } from "@/lib/utils";
 export type ClaveTramo = "12m" | `${number}`;
 
 export interface Tramo {
-  /** Lo que se pide a la API; vacío cuando manda el ámbito o no se acota. */
+  /** Lo que se pide a la API; vacío cuando manda el ámbito. */
   params: Record<string, string>;
   /** «en 2026», «en los últimos 12 meses». */
   en: string;
@@ -53,10 +50,7 @@ function haceUnAño(hoy: string): string {
   return new Date(Date.UTC(año - 1, mes - 1, dia + 1)).toISOString().slice(0, 10);
 }
 
-export function tramoDe(
-  clave: ClaveTramo,
-  { delAmbito, acotado, hoy = diaISO() }: { delAmbito: DateRange; acotado: boolean; hoy?: string },
-): Tramo {
+export function tramoDe(clave: ClaveTramo, delAmbito: DateRange, hoy: string = diaISO()): Tramo {
   if (delAmbito.desde || delAmbito.hasta) {
     const ventana = formatVentana(delAmbito.desde, delAmbito.hasta) ?? "Las fechas del ámbito";
     return {
@@ -66,7 +60,6 @@ export function tramoDe(
       columnas: [ventana, "Un año antes"],
     };
   }
-  if (!acotado) return { params: {}, en: "en lo más reciente", antes: null, columnas: ["Ahora", "Antes"] };
   if (clave === "12m")
     return {
       params: { fecha_desde: haceUnAño(hoy), fecha_hasta: hoy },

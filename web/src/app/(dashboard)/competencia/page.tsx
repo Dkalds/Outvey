@@ -1,11 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { VistaMarcoEsqueleto } from "@/components/layout/marco-esqueleto";
 import { SpaceShell, useSpaceView } from "@/components/layout/space-shell";
 import { VistaEsqueleto } from "@/components/layout/space-shell-esqueleto";
+import { useAdmin } from "@/hooks/use-admin";
 import { useEmpresasStats } from "@/hooks/use-empresas-stats";
-import { CONSOLE_SPACES } from "@/lib/console-spaces";
+import { CONSOLE_SPACES, vistasVisibles } from "@/lib/console-spaces";
 import { formatNumber } from "@/lib/utils";
 import { EmpresasContexto } from "./_components/empresas-contexto";
 import { EmpresasEsqueleto } from "./_components/empresas-esqueleto";
@@ -18,14 +20,15 @@ import { EmpresasEsqueleto } from "./_components/empresas-esqueleto";
  * el espacio absorbe también Empresas: el maestro canónico con su ficha de
  * identidad (`?vista=empresas`) y la cola de coincidencias dudosas
  * (`?vista=revision`). Eran el mismo sujeto en dos espacios que se enlazaban
- * entre sí; ninguna función se ha quedado por el camino, y la cola sigue
- * reservada a administradores (lo dice su vista y lo impone la API).
+ * entre sí; ninguna función se ha quedado por el camino. La cola es de los
+ * administradores de la plataforma: los demás no ven su pestaña, y si llegan por
+ * un enlace lo dice su vista y lo impone la API.
  *
  * La cabecera va sobre el marco porque Competidores abre con su propia banda
  * oscura, el mapa de la competencia. Competidores y las dos de identidad llevan
  * su propio scroll (`bleed`); estas traen además a la cabecera la línea de
- * contexto del maestro. El contador de la cola va en su pestaña desde cualquier vista: quien
- * no entra en ella también tiene que saber que hay coincidencias esperando.
+ * contexto del maestro. El contador de la cola va en su pestaña desde cualquier vista: el
+ * administrador que no entra en ella también tiene que saber que hay coincidencias esperando.
  *
  * Los cuerpos viven en `_components/`, no en los `page.tsx` de las rutas
  * absorbidas: un `page.tsx` montado a mano no recibe el contrato
@@ -50,6 +53,8 @@ const SPACE = CONSOLE_SPACES.find((space) => space.key === "competencia")!;
 
 export default function CompetenciaPage() {
   const { view, setView } = useSpaceView(SPACE);
+  const isAdmin = useAdmin();
+  const pestanas = useMemo(() => vistasVisibles(SPACE, { isAdmin }, view), [isAdmin, view]);
   const pendientes = useEmpresasStats().data?.revisiones_pendientes ?? 0;
   const identidad = VISTAS_DE_IDENTIDAD.has(view);
   const View = VIEWS[view] ?? VIEWS.competidores;
@@ -57,10 +62,13 @@ export default function CompetenciaPage() {
   return (
     <SpaceShell
       spaceKey="competencia"
+      pestanas={pestanas}
       view={view}
       onViewChange={setView}
       viewBadges={{ revision: pendientes > 0 ? formatNumber(pendientes) : undefined }}
-      actions={identidad ? <EmpresasContexto onAbrirCola={() => setView("revision")} /> : undefined}
+      actions={
+        identidad ? <EmpresasContexto onAbrirCola={isAdmin ? () => setView("revision") : undefined} /> : undefined
+      }
       marco
       bleed={view !== "utes"}
     >

@@ -20,6 +20,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 
 from db.repositories.adjudicaciones import AdjudicacionRepository
+from db.repositories.base import csv_values
 from observability.logging import get_logger
 from services.analytics.corte import recortar_por_dia
 from services.partners import build_partnership_graph
@@ -44,6 +45,7 @@ class UTEFilters(BaseModel):
     fecha_desde: date | None = None
     fecha_hasta: date | None = None
     ccaa: str | None = None
+    tecnologia: str | None = None
 
 
 class UTEKpis(BaseModel):
@@ -136,13 +138,15 @@ _UTE_PATTERN = r"\yUTE\y|\yUNI[OÓ]N TEMPORAL\y"
 def get_utes(filters: UTEFilters) -> UTEResult:
     """UTE-specific analysis from adjudicaciones."""
     log.info("analytics_utes_start", filters=filters.model_dump(exclude_none=True))
-    ccaa_filter = (filters.ccaa,) if filters.ccaa else None
+    ccaa_filter = tuple(csv_values(filters.ccaa))
+    tecnologia_filter = tuple(csv_values(filters.tecnologia))
     fecha_desde = filters.fecha_desde.isoformat() if filters.fecha_desde else None
     fecha_hasta = filters.fecha_hasta.isoformat() if filters.fecha_hasta else None
 
     stats = _repo.ute_kpis(
         pattern=_UTE_PATTERN,
         ccaa_filter=ccaa_filter,
+        tecnologia_filter=tecnologia_filter,
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
     )
@@ -169,6 +173,7 @@ def get_utes(filters: UTEFilters) -> UTEResult:
         for r in _repo.ute_top_miembros(
             pattern=_UTE_PATTERN,
             ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
             fecha_desde=fecha_desde,
             fecha_hasta=fecha_hasta,
             limit=20,
@@ -181,6 +186,7 @@ def get_utes(filters: UTEFilters) -> UTEResult:
         for r in _repo.ute_evolucion(
             pattern=_UTE_PATTERN,
             ccaa_filter=ccaa_filter,
+            tecnologia_filter=tecnologia_filter,
             fecha_desde=fecha_desde,
             fecha_hasta=fecha_hasta,
         )
@@ -193,6 +199,7 @@ def get_utes(filters: UTEFilters) -> UTEResult:
     leidas = _repo.load_ute_rows(
         pattern=_UTE_PATTERN,
         ccaa_filter=ccaa_filter,
+        tecnologia_filter=tecnologia_filter,
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
         limite=TOPE_SOCIOS + 1,

@@ -6,14 +6,17 @@
  */
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Schemas } from "@/lib/api-types";
 import { formatCompactCurrency, formatCurrency, formatMonth } from "@/lib/utils";
-import { conProveedores } from "@/test/proveedores";
+import { conAmbito } from "@/test/con-ambito";
 
-const { useFilteredQuery } = vi.hoisted(() => ({ useFilteredQuery: vi.fn() }));
+const { useFilteredQuery, ajustes } = vi.hoisted(() => ({ useFilteredQuery: vi.fn(), ajustes: vi.fn() }));
 vi.mock("@/hooks/use-filtered-query", () => ({ useFilteredQuery }));
+vi.mock("next/navigation", () => import("@/test/navegacion-superficial"));
+vi.mock("@/hooks/use-organization", () => ({ useActiveOrganizationId: () => 1 }));
+vi.mock("@/hooks/use-organization-settings", () => ({ useOrganizationSettings: ajustes }));
 // La exportación no es el sujeto: basta con que la cabecera la monte con su rótulo.
 vi.mock("@/components/export-popover", () => ({
   ExportPopover: ({ label }: { label: string }) => React.createElement("button", { type: "button" }, label),
@@ -74,10 +77,13 @@ const SIN_UTE: UTEResult = {
 const plano = (texto: string) => texto.replace(/\s+/g, " ");
 const euros = (importe: number) => plano(formatCurrency(importe));
 
-function montar(consulta: { data?: UTEResult; isLoading?: boolean; error?: unknown; refetch?: () => void }) {
+function montar(consulta: { data?: UTEResult; isLoading?: boolean; error?: unknown; refetch?: () => void }, url = "") {
+  ajustes.mockReturnValue({ data: { tecnologias: ["SAP"] }, isPending: false });
   useFilteredQuery.mockReturnValue({ data: undefined, isLoading: false, error: null, refetch: vi.fn(), ...consulta });
-  return render(<UtesView />, { wrapper: conProveedores() });
+  return render(<UtesView />, { wrapper: conAmbito(url, undefined, { hasMemory: true }) });
 }
+/** Lo que la vista pide aparte del ámbito: el último argumento de la consulta. */
+const pedido = () => useFilteredQuery.mock.calls.at(-1)!.at(-1);
 
 const titular = () => screen.getByRole("heading", { level: 2 });
 const tituloDeLista = (nombre: string) => screen.queryByRole("heading", { level: 3, name: nombre });
@@ -91,7 +97,7 @@ describe("UTE — el contrato de la API llega a pantalla", () => {
   it("pide las UTE del ámbito, y titula y compara con las cifras de la API", () => {
     montar({ data: RESPUESTA });
 
-    expect(useFilteredQuery).toHaveBeenCalledWith(["analytics", "utes"], "/api/v1/analytics/utes", expect.anything());
+    expect(useFilteredQuery.mock.calls.at(-1)!.slice(0, 2)).toEqual([["analytics", "utes"], "/api/v1/analytics/utes"]);
     // El h1 es el del espacio (`SpaceShell`): la vista no pone otro.
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     const [ute, individual] = [formatCompactCurrency(1_900_000), formatCompactCurrency(560_000)];
@@ -143,6 +149,39 @@ describe("UTE — el contrato de la API llega a pantalla", () => {
     expect(ranking.getByText("UTE DELTA - EPSILON")).toBeInTheDocument();
     expect(ranking.queryByText("UTE ACME - BETA")).not.toBeInTheDocument();
     expect(screen.getByText(/^1 de 3 UTE\./)).toBeInTheDocument();
+  });
+});
+
+describe("UTE — qué tecnología y qué periodo", () => {
+  it("sin elegir mira lo que vende la organización, en todo el histórico", () => {
+    montar({ data: RESPUESTA });
+    expect(pedido()).toEqual({ tecnologia: "SAP" });
+    expect(screen.getByRole("combobox", { name: "Tecnología" })).toHaveTextContent("SAP");
+    expect(screen.getByRole("combobox", { name: "Periodo" })).toHaveTextContent("Todo el histórico");
+  });
+
+  it("conserva lo que se miraba en Competidores", () => {
+    const año = String(new Date().getFullYear() - 1);
+    montar({ data: RESPUESTA }, `enfoque=*&periodo=${año}`);
+    expect(pedido()).toEqual({ fecha_desde: `${año}-01-01`, fecha_hasta: `${año}-12-31` });
+    expect(screen.getByRole("combobox", { name: "Tecnología" })).toHaveTextContent("Todo el mercado");
+  });
+
+  it("con fechas en el ámbito mandan esas, y el periodo no se elige aquí", () => {
+    montar({ data: RESPUESTA }, "fecha_desde=2026-02-01&periodo=12m");
+    expect(pedido()).toEqual({ tecnologia: "SAP" });
+    expect(screen.queryByRole("combobox", { name: "Periodo" })).not.toBeInTheDocument();
+  });
+
+  it("si en ese periodo no hay ninguna, ofrece verlas todas y conserva lo elegido al salir", async () => {
+    montar({ data: SIN_UTE }, "enfoque=*&periodo=12m");
+    expect(screen.getByRole("link", { name: "Ver quién gana en solitario" })).toHaveAttribute(
+      "href",
+      "/competencia?vista=competidores&enfoque=*",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver todo el histórico" }));
+    await waitFor(() => expect(pedido()).toEqual({}));
+    expect(screen.queryByRole("button", { name: "Ver todo el histórico" })).not.toBeInTheDocument();
   });
 });
 

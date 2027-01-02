@@ -1,4 +1,4 @@
-"""Competidores sin filtros se sirve de lo que dejó la ingesta, y es lo mismo que en vivo.
+"""El mercado entero en doce meses se sirve de lo que dejó la ingesta, y es lo mismo que en vivo.
 
 Con cualquier filtro —o con otra masa mínima— se calcula: servir ahí lo guardado
 enseñaría el mercado entero como si fuera el ámbito pedido.
@@ -6,7 +6,7 @@ enseñaría el mercado entero como si fuera el ámbito pedido.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -19,6 +19,9 @@ from services.competitive.bajas import bajas_agregadas
 from services.precalculo import filas_precalculadas
 from tests.test_competitive import insert_contract, resolve
 
+HOY = date(2026, 12, 31)
+ENTRADA = competitors._mercado_entero(HOY)
+
 PIEZAS = (
     competitors.COMPETIDORES,
     mercado.HHI,
@@ -29,8 +32,9 @@ PIEZAS = (
 
 
 @pytest.fixture
-def corpus(db):
+def corpus(db, monkeypatch):
     """Dos empresas en dos CCAA, con importes que dan bajas y cuotas distintas."""
+    monkeypatch.setattr(competitors, "hoy_peninsular", lambda: HOY)
     for i in range(12):
         cpv, ccaa = ("72000000", "Madrid") if i % 3 else ("48000000", "Galicia")
         nombre, nif = ("Alfa SA", "A58818501") if i % 2 else ("Beta SL", "B78596323")
@@ -61,7 +65,8 @@ def _pantalla() -> dict[str, Any]:
         for corte in mercado.SEGMENTACIONES_HHI
     }
     return {
-        "ranking": get_competitors(CompetitorFilters(limit=500, orden="importe")),
+        # El techo es lo único distinto: el precálculo admite más filas.
+        "ranking": get_competitors(ENTRADA).model_dump(exclude={"limite_filas"}),
         "hhi": {corte: items for corte, (items, _scope) in hhi.items()},
         "scope": [s.model_dump(exclude={"computed_at"}) for _items, s in hhi.values()],
         "bajas": {
@@ -82,7 +87,7 @@ def _prohibir_calculo(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_la_pantalla_da_lo_mismo_sin_recalcular(corpus, monkeypatch) -> None:
     en_vivo = _pantalla()
-    assert len(en_vivo["ranking"].competitors) == 2
+    assert len(en_vivo["ranking"]["competitors"]) == 2
     assert all(en_vivo["hhi"].values())
     assert all(filas for filas, _base in en_vivo["bajas"].values())
 
@@ -90,6 +95,44 @@ def test_la_pantalla_da_lo_mismo_sin_recalcular(corpus, monkeypatch) -> None:
     _prohibir_calculo(monkeypatch)
 
     assert _pantalla() == en_vivo
+
+
+def test_lo_guardado_trae_el_mercado_que_en_vivo_se_recorta(corpus, monkeypatch) -> None:
+    monkeypatch.setattr(competitors, "LIMITE_COMPETIDORES", 5)
+    en_vivo = get_competitors(ENTRADA)
+    assert (en_vivo.truncado, en_vivo.total_adjudicaciones) == (True, 5)
+
+    _precalcular()
+    guardado = get_competitors(ENTRADA)
+    assert (guardado.truncado, guardado.total_adjudicaciones) == (False, 12)
+    # El fichero exportado sale de las mismas filas que la pantalla.
+    assert get_competitors(ENTRADA, incluir_graficos=False) == guardado
+
+
+@pytest.mark.parametrize(("dias", "sirve"), [(-1, True), (1, True), (2, False)])
+def test_lo_guardado_vale_para_el_dia_de_al_lado(corpus, monkeypatch, dias, sirve) -> None:
+    """La pantalla puede ir un día por delante de la última ingesta, o en otra zona horaria."""
+    _precalcular()
+    _prohibir_calculo(monkeypatch)
+    pedido = competitors._mercado_entero(HOY + timedelta(days=dias))
+    if sirve:
+        assert get_competitors(pedido).total_adjudicaciones == 12
+    else:
+        with pytest.raises(AssertionError, match="se recalculó"):
+            get_competitors(pedido)
+
+
+def test_los_doce_meses_salen_como_en_la_pantalla() -> None:
+    """Los mismos días que ``haceUnAño`` en ``tramo.ts``, que es quien los pide."""
+    desde = {
+        h: competitors._mercado_entero(date.fromisoformat(h)).fecha_desde
+        for h in ("2026-12-29", "2028-02-29", "2026-12-31")
+    }
+    assert desde == {
+        "2026-12-29": date(2025, 12, 30),
+        "2028-02-29": date(2027, 3, 2),
+        "2026-12-31": date(2026, 1, 1),
+    }
 
 
 def test_el_alcance_guardado_llega_hasta_hoy(corpus, monkeypatch) -> None:
@@ -110,12 +153,11 @@ def test_el_alcance_guardado_llega_hasta_hoy(corpus, monkeypatch) -> None:
 @pytest.mark.parametrize(
     "pedir",
     [
-        lambda: get_competitors(CompetitorFilters(limit=500, orden="importe", ccaa="Galicia")),
-        lambda: get_competitors(CompetitorFilters(limit=1, orden="importe")),
-        lambda: get_competitors(CompetitorFilters(limit=500)),
-        lambda: get_competitors(
-            CompetitorFilters(limit=500, orden="importe"), incluir_graficos=False
-        ),
+        lambda: get_competitors(ENTRADA.model_copy(update={"ccaa": "Galicia"})),
+        lambda: get_competitors(ENTRADA.model_copy(update={"limit": 1})),
+        lambda: get_competitors(ENTRADA.model_copy(update={"orden": "contratos"})),
+        lambda: get_competitors(ENTRADA.model_copy(update={"fecha_desde": date(2026, 2, 1)})),
+        lambda: get_competitors(CompetitorFilters(limit=500, orden="importe")),
         lambda: mercado.hhi_por_segmento(segment_by="cpv", min_contratos=6)[0],
         lambda: mercado.metric_scope(ccaa="Galicia").denominator_records,
         lambda: bajas_agregadas(group_by="cpv", ccaa="Galicia"),

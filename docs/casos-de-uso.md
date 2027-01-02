@@ -409,9 +409,15 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
 - **Quién:** preventa y dirección. **Dónde:** `/competencia`.
 - Al entrar ve en un mapa quién gana en lo que vende su organización, y con un
   clic cuánto se concentra, quién baja más y menos y quién crece o cae frente a un
-  año antes. Elige tecnología, periodo y si mira el importe o los contratos.
+  año antes. Elige tecnología, periodo y si mira el importe o los contratos. Si la
+  organización no ha dicho qué vende, empieza por el mercado entero, en los últimos doce
+  meses, y elige la tecnología en la lista.
 - Pulsa una empresa, en el mapa o en las listas, y lee su resumen; desde ahí la
-  vigila, la compara con otra o abre su análisis completo, con el mismo periodo.
+  vigila, la compara con otra o, en un clic, con la suya, o abre su análisis completo, con
+  el mismo periodo. Si es una que vigila, ve sus novedades y por qué le tocan.
+- Lo que elige se queda en la dirección de la página: la comparte, la recarga o vuelve
+  atrás y ve lo mismo. En UTEs sigue en la tecnología y el periodo que eligió; si no
+  eligió periodo, UTEs mira todo el histórico.
 - En la tabla ve señalada la suya con su puesto, aunque no esté entre las primeras;
   si la organización no ha declarado su NIF, ve dónde se hace. Lo ve cualquiera del
   equipo, aunque no pueda leer los NIF.

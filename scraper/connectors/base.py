@@ -720,6 +720,12 @@ def _post_ingestion(
             from services.dedupe import detect_contratos_en_varios_perfiles
 
             detect_contratos_en_varios_perfiles()
+    # Tras la referencia, que manda. Y tras las dos fuentes: cualquiera puede llegar después.
+    if source_id in ("ted", "pscp"):
+        with _paso_fail_open(source_id, "dedupe_ted_pscp"):
+            from services.dedupe import detect_avisos_ted_de_pscp
+
+            detect_avisos_ted_de_pscp()
     with _paso_fail_open(source_id, "dedupe_marcas_que_tapan"):
         from services.dedupe import retirar_marcas_que_tapan
 

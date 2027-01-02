@@ -33,6 +33,9 @@ const MEDIDAS: readonly { value: Metrica; label: string }[] = [
   { value: "count", label: "Contratos" },
 ];
 
+/** Con más tecnologías que estas, a la vista solo cabría un trozo de la lista. */
+const CABEN_A_LA_VISTA = 8;
+
 export function Portada({
   competencia,
   onPulsarMapa,
@@ -67,7 +70,14 @@ export function Portada({
         <Preguntas competencia={competencia} />
 
         <div className="mt-3.5 flex flex-wrap items-center gap-2 md:gap-3">
-          {tecnologias.opciones.length ? (
+          {tecnologias.opciones.length > CABEN_A_LA_VISTA ? (
+            <Desplegable
+              etiqueta="Tecnología"
+              opciones={tecnologias.opciones}
+              valor={tecnologias.elegida}
+              onCambiar={tecnologias.elegir}
+            />
+          ) : tecnologias.opciones.length ? (
             <Grupo
               etiqueta="Tecnología"
               opciones={tecnologias.opciones}
@@ -78,7 +88,7 @@ export function Portada({
           {competencia.conImportes ? (
             <Grupo etiqueta="Medir por" opciones={MEDIDAS} valor={metrica} onCambiar={competencia.setMetrica} />
           ) : null}
-          {clave ? (
+          {clave && competencia.eligePeriodo ? (
             <Desplegable
               etiqueta="Periodo"
               opciones={opcionesDeTramo()}
@@ -86,7 +96,7 @@ export function Portada({
               onCambiar={competencia.setClave}
             />
           ) : tramo.antes ? (
-            // Las fechas del ámbito se cambian en el ámbito.
+            // Las fechas del ámbito se cambian en el ámbito, y el mercado entero son siempre doce meses.
             <span className="text-tf-body text-rail-muted">{tramo.columnas[0]}</span>
           ) : null}
         </div>

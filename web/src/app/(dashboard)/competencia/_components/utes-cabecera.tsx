@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Cabecera de UTE: el titular de dato y la exportación de la sección.
+ * Cabecera de UTE: el titular de dato, qué tecnología y qué periodo se miran y la
+ * exportación de la sección.
  *
  * El titular es la conclusión, no un rótulo: «En UTE, el contrato medio es de
  * 1.900.000 €; en solitario, de 560.000 €». Son las dos cifras de la API
@@ -14,9 +15,20 @@ import { ExportPopover } from "@/components/export-popover";
 import type { Schemas } from "@/lib/api-types";
 import { formatCompactCurrency, formatCurrency, formatNumber } from "@/lib/utils";
 
+import type { useUtesData } from "../_hooks/use-utes-data";
 import { importeMedioConDato } from "../_hooks/utes-series";
+import { Desplegable } from "./competidores/controles-marco";
 
-export function UtesCabecera({ kpis, isLoading }: { kpis: Schemas["UTEKpis"] | undefined; isLoading: boolean }) {
+export function UtesCabecera({
+  kpis,
+  isLoading,
+  tecnologias,
+  periodo,
+  propios,
+}: { kpis: Schemas["UTEKpis"] | undefined } & Pick<
+  ReturnType<typeof useUtesData>,
+  "isLoading" | "tecnologias" | "periodo" | "propios"
+>) {
   const enUte = isLoading ? null : importeMedioConDato(kpis?.ticket_medio_ute);
   const enSolitario = isLoading ? null : importeMedioConDato(kpis?.ticket_medio_individual);
   const resumen =
@@ -45,7 +57,27 @@ export function UtesCabecera({ kpis, isLoading }: { kpis: Schemas["UTEKpis"] | u
         </p>
       </div>
 
-      <ExportPopover extraParams={{ recurso: "utes" }} label="Exportar UTE" />
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {tecnologias.opciones.length ? (
+          <Desplegable
+            claro
+            etiqueta="Tecnología"
+            opciones={tecnologias.opciones}
+            valor={tecnologias.elegida}
+            onCambiar={tecnologias.elegir}
+          />
+        ) : null}
+        {periodo.opciones.length ? (
+          <Desplegable
+            claro
+            etiqueta="Periodo"
+            opciones={periodo.opciones}
+            valor={periodo.elegido}
+            onCambiar={periodo.elegir}
+          />
+        ) : null}
+        <ExportPopover extraParams={{ recurso: "utes", ...propios }} label="Exportar UTE" />
+      </div>
     </div>
   );
 }

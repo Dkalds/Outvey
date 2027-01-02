@@ -509,6 +509,7 @@ def pasos(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         "detect_duplicados_por_referencia",
         "detect_duplicados_euskadi",
         "detect_contratos_en_varios_perfiles",
+        "detect_avisos_ted_de_pscp",
         "retirar_marcas_que_tapan",
         "retirar_marcas_reciprocas",
     ):
@@ -539,6 +540,14 @@ def test_el_cierre_busca_contratos_en_varios_perfiles_solo_tras_placsp(
 ) -> None:
     _post_ingestion(fuente)
     assert pasos.detect_contratos_en_varios_perfiles.call_count == veces
+
+
+@pytest.mark.parametrize(("fuente", "veces"), [("ted", 1), ("pscp", 1), ("placsp", 0)])
+def test_el_cierre_junta_ted_y_pscp_tras_cualquiera_de_las_dos(
+    pasos: MagicMock, fuente: str, veces: int
+) -> None:
+    _post_ingestion(fuente)
+    assert pasos.detect_avisos_ted_de_pscp.call_count == veces
 
 
 def test_el_cierre_pasa_las_referencias_al_detector_solo_si_las_hay(pasos: MagicMock) -> None:

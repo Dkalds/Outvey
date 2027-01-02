@@ -578,6 +578,61 @@ def adjudicadas_igual_en_varios_perfiles() -> list[FilaAdjudicada]:
         return typed_rows(FilaAdjudicada, rows_to_dicts(c.execute(sql)))
 
 
+class GemelaDePscp(GemelaEuskadi):
+    """Una fila de :func:`ted_adjudicadas_igual_en_pscp`; la ``duplicada`` es la de TED."""
+
+    #: Cuándo publicó TED el aviso y cuándo adjudicó el comprador catalán.
+    publicada: str | None
+    adjudicada: str | None
+    #: El aviso ya tiene una marca que no se reescribe (``_DECIDIDA``).
+    decidida: bool
+
+
+def ted_adjudicadas_igual_en_pscp() -> list[GemelaDePscp]:
+    """Cada aviso de TED y el contrato de PSCP con las mismas empresas, importes y división CPV.
+
+    Casa por ``empresa_id`` y no por NIF: TED a veces trae solo el nombre. Si a un
+    adjudicatario le falta la empresa o el importe, la fila no entra. Cuando la de PSCP ya
+    está escondida, la canónica es la suya, si trae adjudicación: sin ella, esconder también
+    la de TED dejaría el contrato sin contar. Si el par es el mismo contrato lo decide
+    ``services.dedupe.detect_avisos_ted_de_pscp``.
+
+    Coste: agrega las adjudicaciones de las dos fuentes, unos 5 s en producción
+    (2027-01-02). No se acota a lo nuevo porque TED publica meses después.
+    """
+    sql = f"""
+        WITH firmadas AS (
+            SELECT a.licitacion_id, l.fuente, l.fecha_publicacion,
+                   max(a.fecha_adjudicacion) AS adjudicada,
+                   left(l.cpv, 2) || '|' || string_agg(
+                       a.empresa_id || ':' || round(a.importe_adjudicado::numeric, 2), ';'
+                       ORDER BY a.empresa_id, a.importe_adjudicado
+                   ) AS firma
+            FROM adjudicaciones a
+            JOIN licitaciones l ON l.id_externo = a.licitacion_id
+            WHERE l.fuente IN ('ted', 'pscp') AND l.cpv IS NOT NULL
+            GROUP BY a.licitacion_id, l.fuente, l.fecha_publicacion, l.cpv
+            HAVING bool_and(COALESCE(a.importe_adjudicado, 0) > 0 AND a.empresa_id IS NOT NULL)
+        )
+        SELECT DISTINCT ON (t.licitacion_id, c.id_externo)
+               t.licitacion_id AS duplicada, c.id_externo AS canonica, c.estado, c.fuente,
+               t.fecha_publicacion AS publicada, p.adjudicada,
+               EXISTS (SELECT 1 FROM licitaciones_duplicados d
+                       WHERE d.licitacion_id = t.licitacion_id AND {_DECIDIDA}) AS decidida
+        FROM firmadas t
+        JOIN firmadas p ON p.firma = t.firma AND p.fuente = 'pscp'
+        LEFT JOIN licitaciones_duplicados m
+            ON m.licitacion_id = p.licitacion_id AND m.status = 'confirmed'
+        JOIN licitaciones c ON c.id_externo = COALESCE(m.canonical_id, p.licitacion_id)
+        WHERE t.fuente = 'ted' AND c.fuente <> 'ted' AND {_publicable_sql("c")}
+          AND {exclude_duplicados_presentacion_sql("c.id_externo")}
+          AND EXISTS (SELECT 1 FROM adjudicaciones a WHERE a.licitacion_id = c.id_externo)
+        ORDER BY t.licitacion_id, c.id_externo, p.adjudicada DESC
+    """
+    with connect_read() as c:
+        return typed_rows(GemelaDePscp, rows_to_dicts(c.execute(sql)))
+
+
 def ted_sin_pareja_con_id_evl() -> list[TedConDeeplink]:
     """Filas TED con deeplink de PLACSP (``idEvl`` en ``url``) y sin pareja decidida.
 
@@ -1256,6 +1311,7 @@ __all__ = [
     "revisables_count",
     "tapadas_por_un_aviso_del_radar",
     "tapan_un_aviso_del_radar",
+    "ted_adjudicadas_igual_en_pscp",
     "ted_esperando_placsp",
     "ted_sin_pareja_con_id_evl",
     "urls_ted_con_id_evl",

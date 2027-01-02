@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import fields, replace
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import anyio
@@ -21,7 +22,14 @@ import pytest
 from fastapi import Response
 from pydantic import BaseModel
 
-from api.routes import _analytics_forecast, _analytics_resumen, competitive, follows
+from api.routes import (
+    _analytics_forecast,
+    _analytics_resumen,
+    competitive,
+    cuentas,
+    follows,
+    pursuits,
+)
 from api.routes import analytics as analytics_routes
 from services.segmento_renovaciones import Segmento
 from shared.cache import reset_cache
@@ -385,6 +393,10 @@ def movimientos(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
     fila |= {"target_type": "empresa", "target_id": "7"}
     monkeypatch.setattr(follows.repo, "registrar", lambda **_kw: fila)
     monkeypatch.setattr(follows.repo, "olvidar", lambda **_kw: True)
+    monkeypatch.setattr(cuentas, "dejar_de_seguir", lambda *_a, **_kw: True)
+    monkeypatch.setattr("api.tenancy.resolve_organization", lambda *_a, **_kw: (1, "owner"))
+    abierta = SimpleNamespace(organization_id=1)
+    monkeypatch.setattr(pursuits, "update_pursuit", lambda *_a, **_kw: abierta)
     return calculos
 
 
@@ -398,7 +410,11 @@ def test_cada_cuenta_tiene_sus_movimientos(movimientos: list[tuple[int, int]]):
     assert movimientos == [(1, 1), (2, 2)]
 
 
-@pytest.mark.parametrize("accion", ["vigilar", "dejar", "vigilar_follows", "dejar_follows"])
+@pytest.mark.parametrize(
+    "accion",
+    # Las dos últimas cambian el «Te toca»: un órgano que sigues o una oferta abierta.
+    ["vigilar", "dejar", "vigilar_follows", "dejar_follows", "dejar_cuenta", "cerrar_oferta"],
+)
 def test_cambiar_lo_vigilado_recalcula_a_toda_la_organizacion(
     accion: str, movimientos: list[tuple[int, int]]
 ):
@@ -414,6 +430,11 @@ def test_cambiar_lo_vigilado_recalcula_a_toda_la_organizacion(
             await follows.post_follow(seguir, Response(), ctx=_CTX_A)
         elif accion == "dejar_follows":
             await follows.delete_follow("empresa", "7", kind="seguir", ctx=_CTX_A)
+        elif accion == "dejar_cuenta":
+            await cuentas.delete_cuenta(3, organization_id=None, ctx=_CTX_A)
+        elif accion == "cerrar_oferta":
+            cambio = pursuits.PursuitUpdate(status="lost")
+            await pursuits.patch_pursuit(9, cambio, ctx=_CTX_A)
         else:
             await competitive.delete_watchlist(7, ctx=_CTX_A)
         await _leer_movimientos(_CTX_A, companero, _CTX_B)

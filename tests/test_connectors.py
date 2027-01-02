@@ -923,6 +923,7 @@ _PASOS = {
     "dedupe_revision": "services.dedupe_revision.resolver_cola",
     "dedupe_republicaciones": "services.dedupe.detect_republicaciones",
     "dedupe_referencias": "services.dedupe.detect_duplicados_por_referencia",
+    "dedupe_ted_pscp": "services.dedupe.detect_avisos_ted_de_pscp",
     "dedupe_marcas_que_tapan": "services.dedupe.retirar_marcas_que_tapan",
     "dedupe_marcas_reciprocas": "services.dedupe.retirar_marcas_reciprocas",
     "documentos": None,  # lo da el conector, no un módulo

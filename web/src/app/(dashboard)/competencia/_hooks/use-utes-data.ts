@@ -19,16 +19,34 @@ import { useMemo, useState } from "react";
 import { useFilteredQuery } from "@/hooks/use-filtered-query";
 import { META_ERROR_EN_LINEA } from "@/lib/query-feedback";
 
+import { type ClaveTramo, opcionesDeTramo, tramoDe } from "../_lib/tramo";
+import { useEnfoque } from "./use-enfoque";
 import { disponerRed, marcarSeleccion } from "./utes-red";
 import { filasAlianzas, filasMariposa, serieEvolucion } from "./utes-series";
 
+/**
+ * Sin periodo en la URL se mira todo: hay pocas UTE al año, y en doce meses de una sola
+ * tecnología no sale una red.
+ */
+const TODOS = "todos";
+
 export function useUtesData() {
-  const { data, isLoading, error, refetch } = useFilteredQuery(
+  const mirando = useEnfoque();
+  const periodo: ClaveTramo | typeof TODOS = mirando.periodo ?? TODOS;
+  const propios: Record<string, string> = periodo === TODOS ? {} : { ...tramoDe(periodo, mirando.rango).params };
+  if (mirando.tecnologias.length) propios.tecnologia = mirando.tecnologias.join(",");
+
+  const consulta = useFilteredQuery(
     ["analytics", "utes"],
     "/api/v1/analytics/utes",
     // El error lo pinta la vista en línea (PanelError): sin toast además.
-    { staleTime: 5 * 60 * 1000, meta: META_ERROR_EN_LINEA },
+    { enabled: mirando.listo, staleTime: 5 * 60 * 1000, meta: META_ERROR_EN_LINEA },
+    undefined,
+    false,
+    propios,
   );
+  const { data, error, refetch } = consulta;
+  const isLoading = !mirando.listo || consulta.isLoading;
 
   const [busqueda, setBusqueda] = useState("");
   const [empresaElegida, setEmpresaElegida] = useState<string | null>(null);
@@ -48,7 +66,20 @@ export function useUtesData() {
   return {
     data,
     isLoading,
+    /** Lo que se ve es de la elección anterior. */
+    desfasado: consulta.isPlaceholderData,
     error,
+    tecnologias: { opciones: mirando.opciones, elegida: mirando.elegido, elegir: mirando.elegir },
+    periodo: {
+      /** Ninguna si mandan las fechas del ámbito. */
+      opciones: mirando.conFechas ? [] : [{ value: TODOS, label: "Todo el histórico" }, ...opcionesDeTramo()],
+      elegido: periodo,
+      elegir: (valor: string) => void mirando.setPeriodo(valor === TODOS ? null : valor),
+      /** Quita el elegido; `null` si ya se mira todo. */
+      verTodo: periodo === TODOS || mirando.conFechas ? null : () => void mirando.setPeriodo(null),
+    },
+    /** Para exportar lo mismo que se ve. */
+    propios,
     /** El «Reintentar» del error. */
     refetch: () => void refetch(),
     red,

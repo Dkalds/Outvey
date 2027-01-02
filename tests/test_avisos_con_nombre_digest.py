@@ -11,6 +11,7 @@ import pytest
 
 from scheduler import competitor_alerts
 from services import contract_events
+from services.competitive.segmento import motivo_legible
 from services.email_digest import (
     BloqueDigest,
     asunto_digest,
@@ -344,9 +345,7 @@ def test_competidor_en_mi_segmento_un_evento_por_organizacion_con_sus_vigilantes
 
 
 def test_el_motivo_de_una_oportunidad_abierta_la_nombra() -> None:
-    motivo = competitor_alerts._motivo_legible(
-        {"motivo": "oportunidad_abierta", "referencia": "SAP"}
-    )
+    motivo = motivo_legible({"motivo": "oportunidad_abierta", "referencia": "SAP"})
     assert motivo == "mismo CPV que «SAP», que tienes abierta"
 
 

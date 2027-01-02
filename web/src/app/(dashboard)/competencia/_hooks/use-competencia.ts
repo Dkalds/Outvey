@@ -2,87 +2,51 @@
 
 /**
  * Lo que pide Competidores y lo que se ha elegido mirar: la pregunta, la medida, la
- * tecnología, el periodo, la empresa del resumen y con quién se compara.
+ * tecnología y el periodo (`useEnfoque`), la empresa del resumen y con quién se compara.
  *
- * La tecnología y el periodo son de la pantalla, no del ámbito: se mira un trozo y se
- * vuelve sin cambiar lo que ven las demás. Con fechas en el ámbito mandan esas. Van en la
- * URL (`?enfoque=`, `?periodo=`) para encontrarlas puestas al volver del análisis.
+ * Todo va en la URL, para compartir lo que se ve y para encontrarlo puesto al recargar o
+ * al volver atrás. Lo que se ve sin elegir nada no se escribe.
  */
 
 import { useCallback, useMemo, useState } from "react";
-import { parseAsString, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useFilteredQuery } from "@/hooks/use-filtered-query";
-import { useHidratado } from "@/hooks/use-hidratado";
-import { useActiveOrganizationId } from "@/hooks/use-organization";
-import { useOrganizationSettings } from "@/hooks/use-organization-settings";
-import { useFilterParams, useFilters } from "@/lib/filters";
+import { useFilterParams } from "@/lib/filters";
 import { META_ERROR_EN_LINEA } from "@/lib/query-feedback";
 import { nombreCortoTecnologia } from "@/lib/tecnologias";
 
-import { empresasDe, type Modo, respuestas } from "../_lib/preguntas";
-import { TODO_EL_MERCADO } from "../_lib/resumen-empresa";
-import { type ClaveTramo, diaCorto, esTramo, type Tramo, TRAMO_INICIAL, tramoDe } from "../_lib/tramo";
-import type { Metrica } from "./competidores-types";
+import { empresasDe, respuestas } from "../_lib/preguntas";
+import { esLaDeLaUrl, paraLaUrl, PARAM_EMPRESA } from "../_lib/resumen-empresa";
+import { type ClaveTramo, diaCorto, type Tramo, TRAMO_INICIAL, tramoDe } from "../_lib/tramo";
+import { useEnfoque } from "./use-enfoque";
 import { useMovimientosVigiladas } from "./use-vigilados";
-import { idsVigiladas } from "./vigilados";
+import { esUnaDe, idsVigiladas } from "./vigilados";
 
-/** La opción de tecnología que, como `TODO_EL_MERCADO`, no es una tecnología. */
-const LO_PROPIO = "";
-const SIN_TECNOLOGIAS: readonly string[] = [];
-
-/** Los filtros del ámbito que aplica `/analytics/competitors`. */
-const ACOTAN = ["tecnologia", "ccaa", "estado", "importe_min", "fecha_desde", "fecha_hasta"];
-
-/**
- * Entre qué tecnologías se puede elegir y qué se pide con la elegida. Sin tecnología en
- * el ámbito, la competencia es la de lo que vende la organización.
- */
-export function enfoque(foco: string, delAmbito: readonly string[], propias: readonly string[]) {
-  const sueltas = (codigos: readonly string[]) =>
-    codigos.length > 1 ? codigos.map((value) => ({ value, label: nombreCortoTecnologia(value) })) : [];
-  const opciones = delAmbito.length
-    ? delAmbito.length > 1
-      ? [{ value: LO_PROPIO, label: "Todo" }, ...sueltas(delAmbito)]
-      : []
-    : propias.length
-      ? [
-          { value: LO_PROPIO, label: propias.length > 1 ? "Lo que vendes" : nombreCortoTecnologia(propias[0]) },
-          ...sueltas(propias),
-          { value: TODO_EL_MERCADO, label: "Todo el mercado" },
-        ]
-      : [];
-  // Cambiar el ámbito puede dejar fuera lo que estaba elegido.
-  const elegido = opciones.some((o) => o.value === foco) ? foco : LO_PROPIO;
-  const base = delAmbito.length ? delAmbito : propias;
-  const tecnologias = elegido === TODO_EL_MERCADO ? SIN_TECNOLOGIAS : elegido === LO_PROPIO ? base : [elegido];
-  return { opciones, elegido, tecnologias };
-}
+/** Los filtros del ámbito, sin la tecnología, que aplica `/analytics/competitors`. */
+const ACOTAN = ["ccaa", "estado", "importe_min", "fecha_desde", "fecha_hasta"];
 
 export function useCompetencia() {
   const ambito = useFilterParams();
-  const { rango, tecnologias: delAmbito } = useFilters();
-  const organizacion = useActiveOrganizationId();
-  const ajustes = useOrganizationSettings(organizacion);
-  const hidratado = useHidratado();
-  const listo = hidratado && (delAmbito.length > 0 || organizacion === null || !ajustes.isPending);
-
-  const [foco, setFoco] = useQueryState("enfoque", parseAsString.withDefault(LO_PROPIO));
-  const [pedido, setPedido] = useQueryState("periodo");
-  const clave = esTramo(pedido) ? pedido : TRAMO_INICIAL;
-  const [medida, setMetrica] = useState<Metrica>("importe");
-  const [modo, setModo] = useState<Modo>("manda");
-  const [pulsada, setPulsada] = useState<string | null>(null);
-  const [comparada, setComparada] = useState<string | null>(null);
+  const mirando = useEnfoque();
+  const { rango, tecnologias, tuyas, casa } = mirando;
+  const [medida, setMetrica] = useQueryState(
+    "medida",
+    parseAsStringLiteral(["importe", "count"] as const).withDefault("importe"),
+  );
+  const [modo, setModo] = useQueryState(
+    "pregunta",
+    parseAsStringLiteral(["manda", "reparto", "baja", "mueve"] as const).withDefault("manda"),
+  );
+  const [pulsada, setPulsada] = useQueryState(PARAM_EMPRESA, parseAsString);
+  const [comparada, setComparada] = useQueryState("rival", parseAsString);
   const [eligiendo, setEligiendo] = useState(false);
 
-  const casa = hidratado ? ajustes.data : undefined;
-  // Las fichas de tu organización; `null` mientras no se sabe.
-  const tuyas = useMemo(() => (casa?.empresas_propias ? new Set(casa.empresas_propias) : null), [casa]);
-  const propias = casa?.tecnologias ?? SIN_TECNOLOGIAS;
-  const { opciones, elegido, tecnologias } = enfoque(foco, delAmbito, propias);
-  const acotado = tecnologias.length > 0 || ACOTAN.some((param) => param !== "tecnologia" && ambito[param]);
-  const tramoPedido = tramoDe(clave, { delAmbito: rango, acotado });
+  // El mercado entero son siempre doce meses: es lo que la API tiene ya calculado. Un
+  // año suyo pasa del tope de filas y saldría recortado.
+  const acotado = tecnologias.length > 0 || ACOTAN.some((param) => ambito[param]);
+  const clave = (acotado && mirando.periodo) || TRAMO_INICIAL;
+  const tramoPedido = tramoDe(clave, rango);
   const propios: Record<string, string> = { ...tramoPedido.params };
   if (tecnologias.length) propios.tecnologia = tecnologias.join(",");
 
@@ -90,7 +54,7 @@ export function useCompetencia() {
     ["analytics", "competitors"],
     "/api/v1/analytics/competitors",
     // El error lo pinta la vista en línea (PanelError): sin toast además.
-    { enabled: listo, staleTime: 5 * 60 * 1000, meta: META_ERROR_EN_LINEA },
+    { enabled: mirando.listo, staleTime: 5 * 60 * 1000, meta: META_ERROR_EN_LINEA },
     { limit: "500", orden: "importe" },
     false,
     propios,
@@ -117,23 +81,32 @@ export function useCompetencia() {
   const tecnologia = tecnologias.length === 1 ? nombreCortoTecnologia(tecnologias[0]) : null;
   const dice = data ? respuestas(data, empresas, metrica, { tecnologia, ...tramo }) : null;
 
-  const elegida = empresas.find((e) => e.nombre === pulsada) ?? empresas[0];
-  const rival = empresas.find((e) => e.nombre === comparada && e !== elegida);
+  const pedida = empresas.find((e) => esLaDeLaUrl(e, pulsada));
+  const elegida = pedida ?? empresas[0];
+  const rival = empresas.find((e) => esLaDeLaUrl(e, comparada) && e !== elegida);
+  // La tuya, para ponerla enfrente sin buscarla; la primera si la organización tiene varias.
+  const tuya = tuyas ? empresas.find((e) => esUnaDe(e, tuyas)) : undefined;
 
-  const nombreElegida = elegida?.nombre;
+  const enfrentar = useCallback(
+    (nombre: string) => {
+      const otra = empresas.find((e) => e.nombre === nombre);
+      if (!elegida || !otra) return;
+      setEligiendo(false);
+      // Sin fijarla, un cambio de medida podría poner a otra en su sitio.
+      void setPulsada(paraLaUrl(elegida));
+      void setComparada(paraLaUrl(otra));
+    },
+    [empresas, elegida, setPulsada, setComparada],
+  );
   const pulsar = useCallback(
     (nombre: string) => {
+      if (eligiendo && nombre !== elegida?.nombre) return enfrentar(nombre);
+      const otra = empresas.find((e) => e.nombre === nombre);
       setEligiendo(false);
-      if (eligiendo && nombre !== nombreElegida) {
-        // Sin fijarla, un cambio de medida podría poner a otra en su sitio.
-        setPulsada(nombreElegida ?? null);
-        setComparada(nombre);
-      } else {
-        setPulsada(nombre);
-        setComparada(null);
-      }
+      void setPulsada(otra ? paraLaUrl(otra) : null);
+      void setComparada(null);
     },
-    [eligiendo, nombreElegida],
+    [eligiendo, elegida, empresas, enfrentar, setPulsada, setComparada],
   );
 
   return {
@@ -143,38 +116,40 @@ export function useCompetencia() {
     error: data ? null : consulta.error,
     refetch: () => void consulta.refetch(),
 
-    tecnologias: { opciones, elegida: elegido, elegir: (valor: string) => void setFoco(valor) },
+    tecnologias: { opciones: mirando.opciones, elegida: mirando.elegido, elegir: mirando.elegir },
     tramo,
-    /** El periodo no se elige aquí si lo fija el ámbito o si se mira el mercado entero. */
-    clave: acotado && !rango.desde && !rango.hasta ? clave : null,
-    setClave: (valor: ClaveTramo) => void setPedido(valor === TRAMO_INICIAL ? null : valor),
+    /** El periodo que se mira; `null` si son las fechas del ámbito. */
+    clave: mirando.conFechas ? null : clave,
+    /** Se elige aquí, salvo que lo fije el ámbito o se mire el mercado entero. */
+    eligePeriodo: acotado && !mirando.conFechas,
+    // También los doce meses: sin periodo en la URL, UTEs mira todo el histórico.
+    setClave: (valor: ClaveTramo) => void mirando.setPeriodo(valor),
     /** Para pedir o exportar lo mismo que se ve. */
     propios,
     /** La tecnología que se mira, si no es la del ámbito. */
-    enfoque:
-      elegido === TODO_EL_MERCADO
-        ? TODO_EL_MERCADO
-        : tecnologias.length && tecnologias.join() !== delAmbito.join()
-          ? propios.tecnologia
-          : null,
+    enfoque: mirando.fueraDelAmbito,
 
     conImportes,
     metrica,
-    setMetrica,
+    setMetrica: (valor: typeof medida) => void setMetrica(valor),
     modo,
-    setModo,
+    setModo: (valor: typeof modo) => void setModo(valor),
     empresas,
     porImporte,
     dice,
 
     elegida,
+    /** La empresa de la URL no está entre las que llegan: el resumen es de otra. */
+    noEsLaPedida: pulsada !== null && !pedida,
     rival,
     eligiendo,
     setEligiendo,
     pulsar,
     /** La de la comparación pasa a ser la del resumen. */
     verRival: () => rival && pulsar(rival.nombre),
-    dejarDeComparar: () => setComparada(null),
+    dejarDeComparar: () => void setComparada(null),
+    /** Pone la tuya enfrente; `null` si no está entre ellas o la elegida también es tuya. */
+    compararConLaMia: tuyas && tuya && !esUnaDe(elegida, tuyas) ? () => enfrentar(tuya.nombre) : null,
 
     vigiladas,
     movimientos,

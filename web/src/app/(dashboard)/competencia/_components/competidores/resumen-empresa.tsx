@@ -87,6 +87,11 @@ function Resumen({ competencia, empresa }: { competencia: Competencia; empresa: 
 
   return (
     <>
+      {competencia.noEsLaPedida ? (
+        <p className="text-tf-body text-muted-foreground mb-3 text-pretty">
+          La empresa que mirabas no aparece con estos filtros. Esta es la primera.
+        </p>
+      ) : null}
       <Pista contenido={empresa.nombre}>
         <h3
           id={ID_RESUMEN}
@@ -169,12 +174,13 @@ function Resumen({ competencia, empresa }: { competencia: Competencia; empresa: 
 
       {novedades.length ? (
         <Apartado titulo="Novedades de 30 días">
-          <ul>
+          <ul className="space-y-1.5">
             {novedades.map((s) => (
               <Pista key={`${s.tipo}-${s.titulo}`} contenido={s.detalle}>
                 <li>
                   {s.titulo}
                   {s.fecha ? <span className="text-muted-foreground">, {diaCorto(s.fecha)}</span> : null}
+                  {s.motivo ? <span className="text-muted-foreground block">Te toca: {s.motivo}</span> : null}
                 </li>
               </Pista>
             ))}
@@ -228,6 +234,18 @@ function Resumen({ competencia, empresa }: { competencia: Competencia; empresa: 
         >
           Comparar
         </Button>
+        {competencia.compararConLaMia ? (
+          <Button
+            variant="outline"
+            className="col-span-2 h-11 md:h-10"
+            onClick={() => {
+              competencia.compararConLaMia?.();
+              requestAnimationFrame(() => llevarA(ID_RESUMEN));
+            }}
+          >
+            Comparar con la mía
+          </Button>
+        ) : null}
       </div>
     </>
   );

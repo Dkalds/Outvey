@@ -47,6 +47,9 @@ la otra fuente: TED republica, no origina.
 compra con su propio expediente, y el organismo que la paga, con el suyo:
 :func:`detect_contratos_en_varios_perfiles`.
 
+**Quinto caso, TED contra el portal catalán sin referencia que los una.** Lo que coincide es
+la adjudicación: :func:`detect_avisos_ted_de_pscp`.
+
 El SQL de esos detectores vive en ``db/repositories/dedupe.py`` (ADR-022). Aquí
 se queda la lógica de dominio: construir la clave, agrupar y elegir canónica.
 
@@ -57,6 +60,7 @@ evalúa filas nuevas de la pasada — sin full scan de pares.
 
 from __future__ import annotations
 
+import collections
 import re
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -1286,6 +1290,58 @@ def detect_contratos_en_varios_perfiles() -> DedupeResult:
     dedupe_repo.marcar_duplicados_por_referencia(marcas)
     if result.confirmados:
         log.info("dedupe_varios_perfiles_detected", **result.as_dict())
+    return result
+
+
+#: Lo que tarda como mucho TED en publicar una adjudicación de PSCP: casi siempre menos de
+#: 60 días. Un contrato que se renueva cada año con la misma empresa y el mismo importe daría
+#: el del año anterior, y más si TED llega antes que la adjudicación nueva de PSCP.
+_DIAS_DE_PSCP_A_TED = 180
+
+
+def detect_avisos_ted_de_pscp() -> DedupeResult:
+    """Marca el aviso de adjudicación de TED cuyo contrato ya trajo el portal catalán.
+
+    PSCP no publica el valor estimado y TED numera a menudo de otra forma, así que
+    :func:`detect_duplicados_por_referencia` no los junta: el mainframe del CTTI (11,2 M€)
+    le contaba dos veces a su adjudicataria.
+
+    Exige las mismas empresas con los mismos importes al céntimo, la misma división CPV y
+    que TED lo publique en los 180 días que siguen a la adjudicación, **sin ninguna otra
+    pareja posible** por ninguno de los dos lados. Medido el 2027-01-02: coincide con las 44
+    parejas que ya estaban confirmadas por otra vía y junta otras 62, 93 M€.
+
+    Solo PSCP: en PLACSP la misma regla da falsos, porque cada prórroga sale como un
+    contrato nuevo con la empresa y el importe del original.
+    """
+    result = DedupeResult(fuente=FUENTE_TED)
+    pares = [
+        p
+        for p in dedupe_repo.ted_adjudicadas_igual_en_pscp()
+        if (publicada := a_fecha(p["publicada"]))
+        and (adjudicada := a_fecha(p["adjudicada"]))
+        and 0 <= (publicada - adjudicada).days <= _DIAS_DE_PSCP_A_TED
+    ]
+    por_aviso = collections.Counter(p["duplicada"] for p in pares)
+    por_contrato = collections.Counter(p["canonica"] for p in pares)
+    marcas: list[tuple[str, str, str, float, str]] = []
+    for par in pares:
+        result.evaluadas += 1
+        if par["decidida"] or por_aviso[par["duplicada"]] > 1 or por_contrato[par["canonica"]] > 1:
+            continue
+        # `par` trae estado y fuente de la canónica; el aviso ya adjudica.
+        if _tapa_a_una_licitacion(par, {"fuente": FUENTE_TED}):
+            continue
+        marcas.append(
+            result.anotar(
+                {"id_externo": par["duplicada"], "fuente": FUENTE_TED},
+                {"id_externo": par["canonica"], "fuente": par["fuente"]},
+                f"{dedupe_repo.CLAVE_MISMA_ADJUDICACION}{par['canonica']}",
+            )
+        )
+    dedupe_repo.marcar_duplicados_por_referencia(marcas)
+    if result.confirmados:
+        log.info("dedupe_avisos_ted_de_pscp_detected", **result.as_dict())
     return result
 
 

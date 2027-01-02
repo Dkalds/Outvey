@@ -21,7 +21,13 @@ import { useTheme } from "next-themes";
 import { Command } from "cmdk";
 import { toast } from "@/lib/toast";
 import { AlignJustify, Bookmark, LayoutGrid, Link2, Moon, Sun, type LucideIcon } from "lucide-react";
-import { isSpaceVisible, CONSOLE_GROUP_ORDER, CONSOLE_SPACES, type ConsoleGroup } from "@/lib/console-spaces";
+import {
+  isSpaceVisible,
+  vistasVisibles,
+  CONSOLE_GROUP_ORDER,
+  CONSOLE_SPACES,
+  type ConsoleGroup,
+} from "@/lib/console-spaces";
 import { ICONO_CONCEPTO, ICONO_ENTIDAD } from "@/lib/iconos";
 
 /** Encabezados de los grupos del rail, en la paleta. */
@@ -249,10 +255,11 @@ function CommandPaletteInner() {
             value: `${space.label} ${space.description} ${space.terminos ?? ""}`.trim(),
             hint: undefined as string | undefined,
           };
-          if (!space.views || space.views.length < 2) return [base];
+          const vistas = vistasVisibles(space, acceso);
+          if (vistas.length < 2) return [base];
           return [
             base,
-            ...space.views.map((view) => ({
+            ...vistas.map((view) => ({
               icon: space.icon,
               href: `/${space.slug}?vista=${view.key}`,
               label: view.label,

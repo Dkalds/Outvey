@@ -69,6 +69,7 @@ from services.competitive.renovaciones import (
     cartera_en_juego,
     listado_renovaciones,
 )
+from services.competitive.segmento import motivos_para
 from services.competitive.socios import SugerenciaSocios, socios_del_segmento
 from services.segmento_renovaciones import Segmento
 from shared.cache import ainvalidate_organization_scoped
@@ -660,10 +661,11 @@ async def get_watchlist_movimientos(
     desde = (datetime.now(UTC).date() - timedelta(days=dias)).isoformat()
 
     def _trabajo() -> MovimientosVigiladasResult:
-        datos = movimientos_vigiladas(
-            int(ctx["user_id"]), int(ctx["organization_id"]), desde_iso=desde
+        organization_id = int(ctx["organization_id"])
+        datos = movimientos_vigiladas(int(ctx["user_id"]), organization_id, desde_iso=desde)
+        return construir_movimientos(
+            datos, dias=dias, desde=desde, motivo_de=motivos_para(organization_id)
         )
-        return construir_movimientos(datos, dias=dias, desde=desde)
 
     return await run_db(_trabajo)
 

@@ -91,6 +91,9 @@ it("hrefCompetidores devuelve a lo que se miraba, si allí se ofrece", () => {
   // Con varias tecnologías se miraba «Lo que vendes»; doce meses es como abre.
   expect(hrefCompetidores({ enfoque: ["SAP", "MICROSOFT"], clave: "12m" })).toBe("/competencia?vista=competidores");
   expect(hrefCompetidores({ enfoque: [], clave: "todo" })).toBe("/competencia?vista=competidores");
+  expect(hrefCompetidores({ enfoque: [], clave: "12m", empresaId: 7 })).toBe(
+    "/competencia?vista=competidores&empresa=7",
+  );
 });
 
 describe("fraseVencimientos", () => {

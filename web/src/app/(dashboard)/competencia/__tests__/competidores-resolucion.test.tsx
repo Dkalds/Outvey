@@ -5,8 +5,9 @@ import { renderToString } from "react-dom/server";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 
-const { fetchWithAuth } = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }));
+const { fetchWithAuth, useAdmin } = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), useAdmin: vi.fn(() => true) }));
 vi.mock("@/lib/api-client", () => ({ fetchWithAuth }));
+vi.mock("@/hooks/use-admin", () => ({ useAdmin }));
 
 import { empresasKeys } from "@/lib/query-keys";
 import { conProveedores } from "@/test/proveedores";
@@ -27,6 +28,14 @@ describe("CompetidoresResolucion", () => {
       "/competencia?vista=revision",
     );
     expect(fetchWithAuth).toHaveBeenCalledWith("/api/v1/empresas/stats");
+  });
+
+  it("a quien no puede resolver la cola le avisa sin mandarle a ella", async () => {
+    useAdmin.mockReturnValueOnce(false).mockReturnValueOnce(false);
+    fetchWithAuth.mockResolvedValue({ pct_importe: 91.8 });
+    render(<CompetidoresResolucion />, { wrapper: conProveedores() });
+    expect(await screen.findByRole("note")).toHaveTextContent("Cuotas aproximadas");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it.each([
