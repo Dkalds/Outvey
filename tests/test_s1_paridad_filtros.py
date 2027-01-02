@@ -94,21 +94,21 @@ def espiar(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_q_pliega_las_mismas_columnas_con_la_misma_cadena_y_sin_parametros() -> None:
-    """Las cuatro columnas de la frase tal cual y, por cada palabra, el órgano dos
-    veces: el ``LIKE`` que usa el índice y la regex que exige la palabra entera."""
+    """Por cada palabra, el órgano dos veces (el ``LIKE`` que usa el índice y la regex
+    que exige la palabra entera) y, detrás, las cuatro columnas de la frase tal cual."""
     sql_listado, params_listado = _listado(q="Murcía")
     sql_agregados, params_agregados = _agregados(q="Murcía")
 
     esperado = [
-        fold_expr(f"licitaciones.{c}") for c in (*_COLUMNAS_Q, *["organo_contratacion"] * 2)
+        fold_expr(f"licitaciones.{c}") for c in (*["organo_contratacion"] * 2, *_COLUMNAS_Q)
     ]
     assert _PLEGADO_RE.findall(sql_listado) == esperado
     assert _PLEGADO_RE.findall(sql_agregados) == esperado
-    # Lo único que viaja como parámetro es lo que se busca: la frase plegada
-    # una vez por columna, y después sus palabras.
+    # Lo único que viaja como parámetro es lo que se busca: sus palabras y, después,
+    # la frase plegada una vez por columna.
     assert params_listado == params_agregados
-    assert params_listado[: len(_COLUMNAS_Q)] == ["%murcia%"] * len(_COLUMNAS_Q)
-    assert set(params_listado[len(_COLUMNAS_Q) :]) == {"murcía", "%murcia%", r"\mmurciae?s?\M"}
+    assert params_listado[-len(_COLUMNAS_Q) :] == ["%murcia%"] * len(_COLUMNAS_Q)
+    assert set(params_listado[: -len(_COLUMNAS_Q)]) == {"murcía", "%murcia%", r"\mmurciae?s?\M"}
 
 
 def test_q_sin_alias_es_la_expresion_del_indice_propuesto() -> None:
