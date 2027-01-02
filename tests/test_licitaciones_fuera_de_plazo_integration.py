@@ -216,6 +216,16 @@ def test_por_tramos_sale_lo_mismo(sesion: Sesion, monkeypatch: pytest.MonkeyPatc
     assert _todas() == de_una
 
 
+def test_van_por_titulo_sin_contar_mayusculas_tambien_de_un_tramo_a_otro(
+    sesion: Sesion, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for id_externo, titulo in {"1": "servicio", "2": "Licencias", "3": "Zócalo"}.items():
+        sembrar_licitacion(id_externo, titulo, fecha_limite=None, tecnologia="SAP")
+    monkeypatch.setattr(licitaciones_fuera_de_plazo, "_TRAMO", 2)
+    titulos = [t for t in _cuerpo(sesion)["titulo"] if t != "Mantenimiento SAP"]
+    assert titulos == ["Licencias", "servicio", "Zócalo"]
+
+
 def test_los_ids_son_los_del_listado_con_los_mismos_filtros(sesion: Sesion) -> None:
     sembrar_licitacion("OTRA", "Soporte de Oracle", fecha_limite=None, tecnologia="ORACLE")
     for filtros in ({"q": "oracle"}, {"solo_abiertas": "true", "cierre_desde": _dia(0)}):

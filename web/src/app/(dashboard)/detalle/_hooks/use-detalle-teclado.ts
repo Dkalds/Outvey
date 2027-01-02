@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { teclaDeOtroControl } from "@/hooks/use-keyboard-shortcuts";
+import { enfocarFicha } from "../_lib/foco";
 import { pasosDeFicha } from "./use-ficha-completa";
 
 const FILA_DEL_CURSOR = '[data-detalle-row="cursor"]';
@@ -23,8 +24,8 @@ export interface DetalleTeclado {
 }
 
 /**
- * Teclado de la tabla: J/K recorren, ⏎ abre la ficha, S sigue la licitación, Esc
- * cierra. Se ignora si el foco está en un campo de texto.
+ * Teclado de la tabla: J/K recorren, ⏎ abre la ficha y, con ella al lado, entra en
+ * ella, S sigue la licitación, Esc cierra. Se ignora si el foco está en un campo de texto.
  *
  * J/K llevan el foco a la fila: la del cursor y la del foco son siempre la misma, y ⏎ o
  * S no pueden actuar sobre otra. Con una ficha abierta, abren la siguiente o la anterior.
@@ -86,6 +87,8 @@ export function useDetalleTeclado({
       }
       // Lo que ya ha atendido otro (la fila enfocada, las flechas del campo de filtrar) no se hace dos veces.
       if (event.defaultPrevented || teclaDeOtroControl(event)) return;
+      // Dentro de la ficha las flechas la desplazan y ⏎ despliega lo plegado: pasar a la siguiente es de J y K.
+      if ((event.key === "Enter" || event.key.startsWith("Arrow")) && target?.closest("[data-ficha-anclada]")) return;
       if (!mergedRows.length) return;
       const key = event.key.toLowerCase();
       if (fichaCompleta) {
@@ -128,7 +131,8 @@ export function useDetalleTeclado({
         // `preventDefault` lo cancelaba y abría la fila del cursor.
         if (target?.closest('a, button, select, [role="button"]')) return;
         event.preventDefault();
-        openDetail(current.id_externo);
+        // Con la suya ya al lado, entra en ella.
+        if (current.id_externo !== detailId || !enfocarFicha()) openDetail(current.id_externo);
       }
     };
     window.addEventListener("keydown", onKey);

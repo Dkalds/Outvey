@@ -9,6 +9,7 @@ import { Pista } from "@/components/ui/pista";
 import { cn } from "@/lib/utils";
 import { esCifra } from "../../_lib/en-plazo/catalogo";
 import { SIN_DATO, type Columna, type Dimension, type Fila } from "../../_lib/en-plazo/filtros";
+import { enfocarFicha } from "../../_lib/foco";
 import { Celda, Estrella, Valor, type Herramientas } from "./celdas";
 import { FIJA, FIJA_ULTIMA } from "./columnas";
 
@@ -86,6 +87,8 @@ export const FilaEnPlazo = memo(function FilaEnPlazo({
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
+          // Con su ficha ya al lado, Intro entra en ella: con el tabulador habría que pasar antes por todas las filas.
+          if (abierta && event.key === "Enter" && !event.ctrlKey && !event.metaKey && enfocarFicha()) return;
           abrirFicha(event);
         }
       }}

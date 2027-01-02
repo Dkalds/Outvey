@@ -119,6 +119,18 @@ export function EnPlazoView() {
     [todas, marcadas],
   );
   const seleccionadas = useMemo(() => filasMarcadas.map(({ lic }) => lic), [filasMarcadas]);
+  const enLista = useMemo(
+    () => (marcadas.size ? filtradas.filter((fila) => marcadas.has(fila.id)).length : 0),
+    [filtradas, marcadas],
+  );
+  const todasMarcadas = visibles.length > 0 && visibles.every((fila) => marcadas.has(fila.id));
+  const marcarLista = () => setMarcadas((previas) => new Set([...previas, ...filtradas.map(({ id }) => id)]));
+  /** Marca las que se ven; al desmarcar, toda la lista: las de debajo, sin verse, seguirían marcadas. */
+  const alternarTodas = () => {
+    if (!todasMarcadas) return marcarVarias(visibles.map(({ id }) => id));
+    const deLaLista = new Set(filtradas.map(({ id }) => id));
+    setMarcadas((previas) => new Set([...previas].filter((id) => !deLaLista.has(id))));
+  };
 
   // Las que se recorren con J/K: las que están en pantalla o, con la ficha completa en su sitio, la lista entera.
   const recorridas = useMemo(
@@ -189,8 +201,11 @@ export function EnPlazoView() {
       filas={recorridas}
       onIr={irA}
       seleccionadas={seleccionadas}
-      todasMarcadas={visibles.length > 0 && visibles.every((fila) => marcadas.has(fila.id))}
-      onAlternarTodas={() => marcarVarias(visibles.map((fila) => fila.id))}
+      enLista={enLista}
+      cuantas={filtradas.length}
+      todasMarcadas={todasMarcadas}
+      onAlternarTodas={alternarTodas}
+      onMarcarLista={marcarLista}
       onExportar={() => exportar(filasMarcadas, "seleccion")}
       onSeguir={async (ids) => {
         const fallidas = await favoritos.seguirVarias(ids);
@@ -203,8 +218,8 @@ export function EnPlazoView() {
         aria-label={TITULO_PLAZO[plazo]}
         className={cn(
           "md:border-divider flex min-w-0 flex-1 flex-col max-md:overflow-y-auto md:border-r",
-          // El alto de la barra de selección, que flota sobre el final de la lista.
-          filasMarcadas.length > 0 && "max-md:pb-16",
+          // El alto de la barra de selección, con sus dos líneas, que flota sobre el final de la lista.
+          filasMarcadas.length > 0 && "max-md:pb-28",
         )}
       >
         <SaltarALaLista />
@@ -234,6 +249,8 @@ export function EnPlazoView() {
             <>
               <TablaEnPlazo
                 {...propsLista}
+                todasMarcadas={todasMarcadas}
+                onAlternarTodas={alternarTodas}
                 onEnfocar={alEnfocar}
                 columnas={columnas}
                 conFicha={conFicha}
@@ -247,7 +264,7 @@ export function EnPlazoView() {
           {!esperando && mesa.error == null && filtradas.length === 0 && <VacioEnPlazo mesa={mesa} />}
         </div>
         {!mesa.cargando && mesa.error == null && (
-          <PieEnPlazo mesa={mesa} visibles={visibles.length} cuantas={filtradas.length} />
+          <PieEnPlazo mesa={mesa} visibles={visibles.length} cuantas={filtradas.length} conFicha={conFicha} />
         )}
       </section>
       {mesa.emergente && <EmergenteEnPlazo mesa={mesa} lista={lista} enTabla={columnas} />}

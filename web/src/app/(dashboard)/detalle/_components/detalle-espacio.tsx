@@ -44,8 +44,11 @@ export function DetalleEspacio({
   filas,
   onIr,
   seleccionadas,
+  enLista,
+  cuantas,
   todasMarcadas,
   onAlternarTodas,
+  onMarcarLista,
   onExportar,
   onSeguir,
   onLimpiar,
@@ -62,8 +65,13 @@ export function DetalleEspacio({
   filas: ReadonlyArray<{ id_externo: string }>;
   onIr: (indice: number, id: string) => void;
   seleccionadas: readonly Licitacion[];
+  /** De las seleccionadas, las que cumplen los filtros de ahora. */
+  enLista: number;
+  /** Las de la lista entera, también las que aún no se han pintado. */
+  cuantas: number;
   todasMarcadas: boolean;
   onAlternarTodas: () => void;
+  onMarcarLista: () => void;
   /** Exporta las seleccionadas. */
   onExportar: () => void;
   onSeguir: (ids: string[]) => void;
@@ -75,7 +83,7 @@ export function DetalleEspacio({
   const { Pieza: Inspector, ...inspector } = usePieza(ficha.activa ? null : cargarInspector, detailId);
   // Sin él tampoco llega su hoja: en una tableta, la ficha que lo dice va encima de la tabla en el mismo lado.
   const sinInspector = !Inspector && inspector.caida;
-  const anclado = pantalla.modo === "anclado";
+  const anclada = detailId != null && pantalla.modo === "anclado";
   const { Pieza: Seleccion, ...seleccion } = usePieza(cargarSeleccion, String(seleccionadas.length));
   const limpiar = () => {
     onLimpiar();
@@ -103,11 +111,19 @@ export function DetalleEspacio({
             {children}
             {/* El ancho de la ficha anclada se guarda aquí, y no en su trozo: al llegar, la tabla no salta. */}
             <div
+              // Otro al cerrarse: si tenía el foco, lo suelta y vuelve a la fila.
+              key={anclada ? "anclada" : "suelta"}
+              {...(anclada && {
+                role: "group",
+                "aria-label": "Ficha al lado de la lista",
+                "data-ficha-anclada": "",
+                tabIndex: -1,
+              })}
               className={
-                detailId && (anclado || sinInspector)
+                detailId && (anclada || sinInspector)
                   ? cn(
-                      "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none",
-                      !anclado && "fixed inset-y-0 right-0 z-30 shadow-lg",
+                      "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none focus-visible:-outline-offset-2!",
+                      !anclada && "fixed inset-y-0 right-0 z-30 shadow-lg",
                     )
                   : "contents"
               }
@@ -166,8 +182,11 @@ export function DetalleEspacio({
         {Seleccion && (
           <Seleccion
             seleccionadas={seleccionadas.length}
+            enLista={enLista}
+            cuantas={cuantas}
             todasMarcadas={todasMarcadas}
             onAlternarTodas={onAlternarTodas}
+            onMarcarLista={onMarcarLista}
             onComparar={pantalla.comparar}
             onExportar={onExportar}
             onSeguir={() => {

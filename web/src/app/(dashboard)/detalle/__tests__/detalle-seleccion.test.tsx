@@ -8,13 +8,21 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DetalleSeleccion } from "../_components/detalle-seleccion";
 
-function pintar(seleccionadas: number, todasMarcadas = false) {
+/** De entrada, las marcadas están todas en la lista y no hay más. */
+function pintar(
+  seleccionadas: number,
+  todasMarcadas = false,
+  { enLista = seleccionadas, cuantas = seleccionadas, onMarcarLista = vi.fn() } = {},
+) {
   const onAlternarTodas = vi.fn();
   render(
     <DetalleSeleccion
       seleccionadas={seleccionadas}
+      enLista={enLista}
+      cuantas={cuantas}
       todasMarcadas={todasMarcadas}
       onAlternarTodas={onAlternarTodas}
+      onMarcarLista={onMarcarLista}
       onComparar={vi.fn()}
       onExportar={vi.fn()}
       onSeguir={vi.fn()}
@@ -48,6 +56,26 @@ describe("DetalleSeleccion", () => {
     cleanup();
     pintar(51);
     expect(screen.getByRole("button", { name: "Seguir (máximo 50)" })).toBeDisabled();
+  });
+
+  it.each([
+    [2, 2, null],
+    [3, 1, "1 en esta lista"],
+    [2, 0, "Ninguna en esta lista"],
+  ])("de %i marcadas con %i en la lista, dice lo que no se ve: %s", (seleccionadas, enLista, nota) => {
+    pintar(seleccionadas, false, { enLista, cuantas: 9 });
+    expect(screen.queryByText(/en esta lista$/)?.textContent ?? null).toBe(nota);
+  });
+
+  it("marcadas las que se ven, ofrece las demás de la lista sin perder el foco", () => {
+    const onMarcarLista = vi.fn();
+    pintar(50, true, { cuantas: 45_463, onMarcarLista });
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar las 45.463" }));
+    expect(onMarcarLista).toHaveBeenCalledOnce();
+    expect(screen.getByRole("group", { name: "Selección" })).toHaveFocus();
+    cleanup();
+    pintar(45_463, true);
+    expect(screen.queryByRole("button", { name: /^Seleccionar las/ })).not.toBeInTheDocument();
   });
 
   it("al desmarcarlas todas, limpiar o seguir, lleva el foco a la fila del cursor antes de desaparecer", () => {

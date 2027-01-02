@@ -175,7 +175,15 @@ export function DetailInspector({
       {/* Una sola caja con scroll, `relative` para que los `sr-only` y los
           absolutos de dentro no tomen el viewport como bloque contenedor
           (docs/UX_AUDIT.md, «scroll fantasma»). Las pestañas van `sticky`. */}
-      <div ref={caja} className="relative min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={caja}
+        role="region"
+        aria-label={l.titulo ?? l.id_externo}
+        // Recibe el foco al entrar desde la tabla (`enfocarFicha`): las flechas la desplazan y el tabulador sigue por ella.
+        data-ficha-cuerpo=""
+        tabIndex={-1}
+        className="relative min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2!"
+      >
         <div ref={cabecera} className="flex flex-col gap-4 px-4 pt-4 pb-4">
           <div className="flex items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

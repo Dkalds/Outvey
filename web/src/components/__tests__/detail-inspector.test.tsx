@@ -164,6 +164,13 @@ beforeEach(() => {
 });
 
 describe("DetailInspector", () => {
+  it("marca la caja que se desplaza, para entrar en ella desde la tabla", () => {
+    pintar();
+    const caja = screen.getByRole("region", { name: LICITACION.titulo! });
+    expect(caja).toHaveAttribute("data-ficha-cuerpo");
+    expect(caja).toHaveAttribute("tabindex", "-1");
+  });
+
   it("pone la puntuación en su cota junto al título y la cifra exacta en el desglose", () => {
     pintar();
     const cota = screen.getByText("Puntuación", { selector: ".sr-only" }).parentElement!;

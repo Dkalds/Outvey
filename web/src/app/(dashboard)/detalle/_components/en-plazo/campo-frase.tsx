@@ -152,7 +152,7 @@ export function CampoFrase({ mesa }: { mesa: Mesa }) {
   return (
     <form
       role="search"
-      className="relative min-w-0 flex-1 md:max-w-[35rem] md:min-w-40"
+      className="relative min-w-0 flex-1 md:max-w-[35rem] md:min-w-36"
       onSubmit={(event) => {
         event.preventDefault();
         // Vaciar el texto que se estaba corrigiendo lo quita.

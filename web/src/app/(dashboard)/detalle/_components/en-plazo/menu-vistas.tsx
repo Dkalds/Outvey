@@ -35,14 +35,14 @@ export function MenuVistas({ mesa }: { mesa: Mesa }) {
   return (
     <div>
       <h2 className="text-tf-body px-2 pb-1 font-semibold">Vistas rápidas</h2>
-      {rapidas.map(({ nombre: rapida, puesta, deja, n }) => (
+      {rapidas.map(({ nombre: rapida, puesta, pulsar, n }) => (
         <OpcionMenu
           key={rapida}
           puesta={puesta}
           detalle={n != null && <span className="tf-tnum text-tf-meta text-muted-foreground">{formatNumber(n)}</span>}
           onClick={() => {
             cerrar();
-            cambiar(deja);
+            pulsar();
           }}
         >
           {rapida}

@@ -4,6 +4,7 @@ import { Download, GitCompareArrows, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { descargarBlob } from "@/lib/export";
+import { formatNumber } from "@/lib/utils";
 import { enfocarCursor } from "../_lib/foco";
 
 /** Descarga un CSV ya escrito, con la fecha del día en el nombre. */
@@ -50,16 +51,25 @@ function Rotulo({ texto, enMovil }: { texto: string; enMovil?: string }) {
  */
 export function DetalleSeleccion({
   seleccionadas,
+  enLista,
+  cuantas,
   todasMarcadas,
   onAlternarTodas,
+  onMarcarLista,
   onComparar,
   onExportar,
   onSeguir,
   onLimpiar,
 }: {
   seleccionadas: number;
+  /** De las seleccionadas, las que están en la lista: las demás se marcaron con otros filtros. */
+  enLista: number;
+  /** Las que hay en la lista, también las que aún no se han pintado. */
+  cuantas: number;
+  /** Marcadas todas las que se ven. */
   todasMarcadas: boolean;
   onAlternarTodas: () => void;
+  onMarcarLista: () => void;
   onComparar: () => void;
   onExportar: () => void;
   onSeguir: () => void;
@@ -71,6 +81,8 @@ export function DetalleSeleccion({
   // `body` y el lector perdería el sitio. Se lleva antes a la licitación del cursor.
   const devolverFoco = () => enfocarCursor({ preventScroll: true });
   const demasiadas = seleccionadas > MAXIMO_A_SEGUIR;
+  // Marcar todas marca las pintadas, y suelen quedar más debajo.
+  const quedanPorMarcar = todasMarcadas && enLista < cuantas;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(68px+var(--alto-barra-inferior))] z-40 flex justify-center max-md:bottom-(--alto-barra-inferior)">
@@ -79,7 +91,7 @@ export function DetalleSeleccion({
         aria-label="Selección"
         data-seleccion=""
         tabIndex={-1}
-        className="tf-glass-strong border-divider animate-in fade-in-0 slide-in-from-bottom-2 pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 shadow-md max-md:w-full max-md:gap-1 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:py-1 max-md:pr-1"
+        className="tf-glass-strong border-divider animate-in fade-in-0 slide-in-from-bottom-2 pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5 shadow-md max-md:w-full max-md:gap-1 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:py-1 max-md:pr-1"
       >
         <Checkbox
           className="diana-tactil relative h-3.5 w-3.5 max-md:mr-2 max-md:h-4 max-md:w-4 md:hidden pointer-fine:after:absolute pointer-fine:after:-inset-1.5 pointer-fine:after:content-['']" // la diana de la casilla de cada fila
@@ -91,8 +103,32 @@ export function DetalleSeleccion({
           }}
         />
         <span className="tf-tnum text-tf-body max-md:text-tf-micro font-semibold max-md:w-min max-md:text-center">
-          {seleccionadas} {seleccionadas === 1 ? "seleccionada" : "seleccionadas"}
+          {formatNumber(seleccionadas)} {seleccionadas === 1 ? "seleccionada" : "seleccionadas"}
         </span>
+        {(enLista < seleccionadas || quedanPorMarcar) && (
+          // En móvil, en su línea: encima de los botones.
+          <span className="text-tf-meta flex items-center gap-2 max-md:order-first max-md:basis-full">
+            {enLista < seleccionadas && (
+              <span className="text-muted-foreground tf-tnum">
+                {enLista ? `${formatNumber(enLista)} en esta lista` : "Ninguna en esta lista"}
+              </span>
+            )}
+            {quedanPorMarcar && (
+              <Button
+                variant="link"
+                size="sm"
+                className="px-0 max-md:h-11"
+                onClick={(event) => {
+                  // El botón se va con lo que ofrece: el foco se queda en la barra.
+                  event.currentTarget.closest<HTMLElement>("[data-seleccion]")?.focus();
+                  onMarcarLista();
+                }}
+              >
+                Seleccionar las {formatNumber(cuantas)}
+              </Button>
+            )}
+          </span>
+        )}
         <span className="bg-divider h-4.5 w-px max-md:hidden" aria-hidden="true" />
         <Button
           variant="outline"
