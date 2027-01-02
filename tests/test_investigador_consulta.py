@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from db.terminos_busqueda import casa_con_todos_sql, terminos_de, variantes_de
+from db.terminos_busqueda import casa_con_todos_sql, terminos_de, texto_libre_sql, variantes_de
 from services.investigador.consulta import (
     ALIAS_CCAA,
     MAX_TERMINOS,
@@ -573,3 +573,13 @@ def test_la_consulta_sql_busca_tambien_las_variantes() -> None:
     sql, params = casa_con_todos_sql("l", terminos_de("firewall"))
     assert {"firewalls", "tallafocs"} <= set(params)
     assert "plainto_tsquery('spanish', %s)" in sql
+
+
+def test_el_listado_mira_las_palabras_antes_de_plegar_los_textos() -> None:
+    """Al revés, «servicios» plegaba título y descripción de toda la tabla.
+
+    Su recuento en producción (141.634 filas, 2027-01-02): 2,2 s al revés y 0,3 s así.
+    """
+    sql, params = texto_libre_sql("l", "servicios de mantenimiento")
+    assert sql.index("l.search_vector @@") < sql.index("l.titulo") < sql.index("l.descripcion")
+    assert sql.count("%s") == len(params)
