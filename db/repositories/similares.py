@@ -7,6 +7,7 @@ se ordenan los similares, cuándo se declara `metodo`— está en
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any, TypedDict
 
 from db.database import connect_read
@@ -138,40 +139,49 @@ def candidatos_a_predecesor(
 
 
 def candidatos_a_similar(
-    *, id_externo: str, cpv4: str | None, limit: int = 100
+    *, id_externo: str, cpv4: str | None, genericas: Iterable[str] = (), limit: int = 100
 ) -> list[dict[str, Any]]:
-    """Expedientes de CUALQUIER órgano con el mismo CPV4.
+    """Los *limit* expedientes de CUALQUIER órgano con el mismo CPV4 que más se parecen.
 
     A diferencia del predecesor, aquí el órgano no importa: la pregunta es «qué
     más se está comprando parecido a esto», y acotarla al mismo comprador la
     convertiría en la anterior.
+
+    El corte es por las palabras del expediente que lleva el título del
+    candidato, y la fecha solo desempata: en un CPV4 con miles de expedientes,
+    los últimos cien son los de unas semanas. El orden fino lo pone el servicio, y
+    *genericas* son las palabras que él descarta: si contaran aquí, cien
+    «servicio de mantenimiento» de otra cosa dejarían fuera al parecido.
     """
     if not cpv4:
         return []
     del_cpv, params_cpv = cpv4_rango_sql(cpv4)
-    # Por fecha de publicación o, si falta, de extracción. En dos ramas y no con
-    # un COALESCE para que cada una lea su índice y pare en `limit`: con él se
-    # recorría la tabla entera. Las columnas anchas, solo de las que quedan.
-    comunes = (
-        f"{del_cpv} AND l.id_externo <> %s "
-        f"AND {exclude_duplicados_presentacion_sql('l.id_externo')} "
-        f"AND {excluir_contratos_menores_sql('l.id_externo')}"
-    )
+    # Recorre el CPV4 entero por su índice: en caliente, con el mayor de producción
+    # (16.700 expedientes), de 200 ms a 1 s según lo larga que sea la descripción del
+    # expediente (207 lexemas, la que más). Los pesos son {D,C,B,A}: del candidato cuenta
+    # solo el título (A). Sin normalizar por longitud, que dejaba fuera a los mejores.
+    # Un lexema con barra invertida se salta: `quote_literal` lo escribe como E'…',
+    # que no es un tsquery. Las columnas anchas, solo de las que quedan.
     sql = (
-        "WITH candidatas AS ("
-        "  (SELECT l.id_externo, l.fecha_publicacion AS fecha FROM licitaciones l "
-        f"   WHERE l.fecha_publicacion IS NOT NULL AND {comunes} "
-        "    ORDER BY l.fecha_publicacion DESC, l.id_externo LIMIT %s) "
-        "  UNION ALL "
-        "  (SELECT l.id_externo, l.fecha_extraccion FROM licitaciones l "
-        f"   WHERE l.fecha_publicacion IS NULL AND {comunes} "
-        "    ORDER BY l.fecha_extraccion DESC, l.id_externo LIMIT %s)"
-        "), ultimas AS ("
-        "  SELECT id_externo, fecha FROM candidatas ORDER BY fecha DESC, id_externo LIMIT %s"
+        "WITH objetivo AS MATERIALIZED ("
+        "  SELECT (SELECT string_agg(quote_literal(x), ' | ') "
+        "                 FILTER (WHERE strpos(x, chr(92)) = 0) "
+        "          FROM unnest(tsvector_to_array(search_vector)) AS x "
+        "          WHERE x <> ALL(tsvector_to_array(to_tsvector('spanish', %s))))::tsquery AS q "
+        "  FROM licitaciones WHERE id_externo = %s"
+        "), parecidas AS ("
+        "  SELECT l.id_externo, COALESCE(l.fecha_publicacion, l.fecha_extraccion) AS fecha, "
+        "         COALESCE(ts_rank('{0,0,0,1}', l.search_vector, "
+        "                          (SELECT q FROM objetivo)), 0) AS parecido "
+        "  FROM licitaciones l "
+        f"  WHERE {del_cpv} AND l.id_externo <> %s "
+        f"   AND {exclude_duplicados_presentacion_sql('l.id_externo')} "
+        f"   AND {excluir_contratos_menores_sql('l.id_externo')} "
+        "  ORDER BY parecido DESC, fecha DESC, l.id_externo LIMIT %s"
         ") "
-        f"SELECT {_COLS} FROM ultimas u JOIN licitaciones l ON l.id_externo = u.id_externo "
-        "ORDER BY u.fecha DESC, u.id_externo"
+        f"SELECT {_COLS} FROM parecidas p JOIN licitaciones l ON l.id_externo = p.id_externo "
+        "ORDER BY p.parecido DESC, p.fecha DESC, p.id_externo"
     )
-    rama = [*params_cpv, id_externo, limit]
+    params = [" ".join(genericas), id_externo, *params_cpv, id_externo, limit]
     with connect_read() as c:
-        return rows_to_dicts(c.execute(sql, [*rama, *rama, limit]))
+        return rows_to_dicts(c.execute(sql, params))

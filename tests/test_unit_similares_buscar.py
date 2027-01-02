@@ -187,6 +187,13 @@ def test_solo_el_predecesor_se_pide_acotado_al_organo(repo: _RepoDoble) -> None:
     assert "organo_id" not in repo.pedidos["similar"], "lo parecido es de cualquier órgano"
 
 
+def test_el_corte_de_similares_descarta_las_mismas_palabras_que_el_orden(repo: _RepoDoble) -> None:
+    mod.buscar("EXP-2026-100")
+
+    assert _terminos(" ".join(repo.pedidos["similar"]["genericas"])) == set()
+    assert "servicio" in repo.pedidos["similar"]["genericas"]
+
+
 def test_el_tope_de_similares_se_respeta_y_n_cuenta_todo_lo_mirado(repo: _RepoDoble) -> None:
     repo.otros = [_fila(f"EXP-2025-{i:03d}") for i in range(5)]
     repo.previos = repo.otros[:2]

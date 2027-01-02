@@ -91,7 +91,47 @@ def test_con_organo_id_manda_el_maestro_y_no_el_nombre(db) -> None:
     assert _ids(_predecesores(organo_id=71)) == ["DEL-PEDIDO"]
 
 
-def test_los_similares_son_de_cualquier_organo_mas_recientes_primero(db) -> None:
+def test_un_similar_antiguo_entra_antes_que_los_recientes_que_no_se_parecen(db) -> None:
+    """El corte a ``limit`` es por parecido: por fecha, lo antiguo no llegaba a compararse."""
+    _licitacion("OBJ", "2026-06-01")
+    _licitacion("ANTIGUA", "2017-09-04")
+    for n in range(3):
+        sembrar_licitacion(
+            f"RECIENTE-{n}",
+            "Alquiler de impresoras",
+            cpv="72260000",
+            # En la descripción no cuenta: el servicio ordena por el título.
+            descripcion="Soporte SAP",
+            fecha_publicacion=f"2026-12-0{n + 1}",
+        )
+
+    hallados = _ids(candidatos_a_similar(id_externo="OBJ", cpv4="7226", limit=2))
+
+    assert hallados == ["ANTIGUA", "RECIENTE-2"]
+
+
+def test_las_palabras_genericas_no_ocupan_el_sitio_de_lo_que_se_parece(db) -> None:
+    sembrar_licitacion("OBJ", "Servicio de mantenimiento de ascensores", cpv="72260000")
+    sembrar_licitacion("ASCENSORES", "Reparación de ascensores", cpv="72260000")
+    sembrar_licitacion("IMPRESORAS", "Servicio de mantenimiento de impresoras", cpv="72260000")
+
+    hallados = candidatos_a_similar(
+        id_externo="OBJ", cpv4="7226", genericas=["servicios", "mantenimiento"], limit=1
+    )
+
+    assert _ids(hallados) == ["ASCENSORES"]
+
+
+def test_un_titulo_con_comillas_y_operadores_no_rompe_la_busqueda(db) -> None:
+    titulo = r"Soporte d'aplicacions 'SAP' & C:\datos\copia | (L'Hospitalet) !"
+    sembrar_licitacion("OBJ", titulo, cpv="72260000")
+    sembrar_licitacion("RECIENTE", "Impresoras", cpv="72260000", fecha_publicacion="2026-12-01")
+    _licitacion("SAP")
+
+    assert _ids(candidatos_a_similar(id_externo="OBJ", cpv4="7226")) == ["SAP", "RECIENTE"]
+
+
+def test_los_similares_son_de_cualquier_organo_y_a_igual_parecido_el_mas_reciente(db) -> None:
     _licitacion("OBJ")
     _licitacion("VIEJO", "2024-05-01", organo_contratacion="Diputación de Soria")
     _licitacion("ANTES", "2026-09-01")
@@ -101,7 +141,7 @@ def test_los_similares_son_de_cualquier_organo_mas_recientes_primero(db) -> None
     _licitacion("REPUBLICADA", "2026-12-01")
     marcar("REPUBLICADA", "DESPUES", "pending")
 
-    # Sin publicación ordena por la extracción, y el corte es del conjunto, no de cada rama.
+    # Sin publicación ordena por la extracción.
     esperados = ["DESPUES", "SIN-FECHA", "ANTES", "VIEJO"]
     assert _ids(candidatos_a_similar(id_externo="OBJ", cpv4="7226", limit=10)) == esperados
     assert _ids(candidatos_a_similar(id_externo="OBJ", cpv4="7226", limit=2)) == esperados[:2]
