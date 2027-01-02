@@ -460,6 +460,32 @@ def test_un_cpv_que_nadie_ha_escrito_se_quita(ia: _Ia) -> None:
     assert _traducir("licitaciones de SAP").ficha == Ficha(tecnologias=("SAP",))
 
 
+@pytest.mark.parametrize(
+    ("frase", "se_queda"),
+    [
+        ("licitaciones abiertas donde el precio pese menos del 40%", False),
+        ("licitaciones abiertas de importe menor de 50.000 euros", False),
+        ("licitaciones abiertas con un peso menor del 40%", False),
+        ("licitaciones abiertas de importe menor de un millón de euros", False),
+        ("licitaciones abiertas de contratos menores de 50.000 euros", False),
+        ("licitaciones abiertas de contratos menores de 2026", True),
+        ("menores de informática que sigan abiertas", True),
+        ("licitaciones abiertas por contrato menor", True),
+        ("licitaciones abiertas de contratos menores de informática", True),
+        ("licitaciones abiertas, procedimiento abierto simplificado", True),
+        ("licitaciones abiertas supersimplificadas", True),
+        ("licitaciones abiertas del SDA de Madrid", True),
+        ("licitaciones abiertas por concurso de proyectos", True),
+        ("licitaciones abiertas de un concurso de limpieza", False),
+        ("contratos dados a dedo", True),
+    ],
+)
+def test_abiertas_es_el_plazo_y_no_el_procedimiento(ia: _Ia, frase: str, se_queda: bool) -> None:
+    ia.eligira = Eleccion("buscar", {"procedimiento": ["6", "9"], "peso_precio_max": 39})
+    procedimiento = ("6", "9") if se_queda else ()
+    assert _traducir(frase).ficha == Ficha(procedimiento=procedimiento, peso_precio_max=39)
+
+
 @pytest.mark.parametrize("frase", ["quítalo y enséñame todos", "ahora sin lo del 72"])
 def test_quitar_el_cpv_lo_quita_aunque_no_se_nombre(ia: _Ia, frase: str) -> None:
     ia.eligira = Eleccion("buscar", {"tecnologias": ["SAP"]})
@@ -553,14 +579,63 @@ def test_un_recuento_no_es_solo_de_las_abiertas(ia: _Ia, frase: str, situacion: 
     assert _traducir(frase).ficha == Ficha(salida="recuento", situacion=situacion)
 
 
-def test_las_anuladas_se_fechan_por_su_publicacion(ia: _Ia) -> None:
+@pytest.mark.parametrize(
+    ("frase", "leida", "se_queda"),
+    [
+        ("contratos ganados por pymes", "pyme", True),
+        ("contratos de SAP para pymes", "pyme", False),
+        ("contratos para pequeñas empresas", "pyme", False),
+        ("contratos ganados por empresas que no sean pymes", "pyme", False),
+        ("contratos de SAP sin UTE", "ute", False),
+        ("contratos que no ha ganado ninguna pyme", "pyme", False),
+        ("contratos excepto los adjudicados a una pyme", "pyme", False),
+        ("contratos sin contar los de las pymes", "pyme", False),
+        ("contratos sin UTE o pymes", "pyme", False),
+        ("contratos sin pymes ni UTE", "ute", False),
+        ("contratos que no sean de una UTE o de una pyme", "pyme", False),
+        ("contratos para pymes y UTE", "ute", False),
+        # Lo que se niega es otra cosa.
+        ("contratos sin prórroga ganados por pymes", "pyme", True),
+        ("contratos sin IVA ganados por pymes", "pyme", True),
+        ("contratos adjudicados por menos de 50000 a pymes", "pyme", True),
+        ("contratos sin subcontratar ganados por una UTE", "ute", True),
+        ("plataformas para pymes ganadas por una UTE", "ute", True),
+        ("contratos ganados por una UTE, no por pymes", "ute", True),
+    ],
+)
+def test_solo_filtra_por_como_es_la_ganadora(
+    ia: _Ia, frase: str, leida: Any, se_queda: bool
+) -> None:
+    ia.eligira = Eleccion("buscar", {"adjudicataria": leida})
+    assert _traducir(frase).ficha == Ficha(adjudicataria=leida if se_queda else None)
+
+
+def test_las_abiertas_no_tienen_ganadora(ia: _Ia) -> None:
+    ia.eligira = Eleccion("buscar", {"adjudicataria": "pyme", "situacion": "admite_ofertas"})
+    abiertas = Ficha(situacion="admite_ofertas")
+    assert _traducir("licitaciones abiertas de pymes").ficha == abiertas
+
+
+@pytest.mark.parametrize(
+    ("frase", "situacion"),
+    [
+        ("licitaciones anuladas en 2026", "anulada"),
+        ("licitaciones que quedaron desiertas en 2026", "desierta"),
+    ],
+)
+def test_las_que_no_gano_nadie_se_fechan_por_su_publicacion(
+    ia: _Ia, frase: str, situacion: Any
+) -> None:
     """No tienen fecha de adjudicación: con ese filtro no saldría ninguna."""
-    ia.eligira = Eleccion("buscar", {"situacion": "anulada", **_ESTE_ANIO})
-    assert _traducir("licitaciones anuladas en 2026").ficha == Ficha(
-        situacion="anulada",
+    ia.eligira = Eleccion("buscar", {"situacion": situacion, **_ESTE_ANIO})
+    assert _traducir(frase).ficha == Ficha(
+        situacion=situacion,
         publicada_desde=date(2026, 1, 1),
         publicada_hasta=date(2026, 12, 30),
     )
+
+
+def test_una_anulada_sin_fecha_en_la_frase_no_la_lleva(ia: _Ia) -> None:
     ia.eligira = Eleccion("buscar", {"situacion": "anulada", "salida": "recuento", **_ESTE_ANIO})
     sin_fecha = Ficha(situacion="anulada", salida="recuento")
     assert _traducir("cuántas licitaciones anuladas de SAP hay").ficha == sin_fecha
