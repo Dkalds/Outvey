@@ -480,16 +480,19 @@ def texto_libre_sql(alias: str, frase: str) -> tuple[str, list[object]]:
     respaldo, porque el listado pagina por cursor y cuenta en consultas
     aparte: un camino elegido según si el primero trajo filas daría totales de
     una búsqueda y páginas de otra.
+
+    Las palabras van delante: la fila que ya casa por ellas no pliega sus textos, y con
+    una palabra muy común eso era casi todo el tiempo de la consulta.
     """
     prefijo = f"{alias}." if alias else ""
-    patron = patron_literal(frase)
-    opciones = [f"{fold_expr(prefijo + c)} LIKE %s" for c in COLUMNAS_LITERALES]
-    params: list[object] = [patron] * len(COLUMNAS_LITERALES)
+    opciones: list[str] = []
+    params: list[object] = []
     terminos = terminos_de(frase)
     if not (terminos.vacio or es_literal(frase)):
-        condicion, valores = casa_con_todos_sql(alias, terminos)
+        condicion, params = casa_con_todos_sql(alias, terminos)
         opciones.append(condicion)
-        params += valores
+    opciones += [f"{fold_expr(prefijo + c)} LIKE %s" for c in COLUMNAS_LITERALES]
+    params += [patron_literal(frase)] * len(COLUMNAS_LITERALES)
     return "(" + " OR ".join(opciones) + ")", params
 
 
