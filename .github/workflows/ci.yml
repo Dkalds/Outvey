@@ -1269,12 +1269,15 @@ jobs:
       # de páginas, cada una con varias llamadas a través del proxy: sin subir
       # el techo, la suite se llenaría de 429 y fallaría por el motivo
       # equivocado. `/api/v1/health/ready` tampoco está exento.
+      # El proxy de Next guarda sus conexiones sin límite de tiempo y uvicorn las
+      # cierra a los 5 s: la petición que coincide con el cierre sale como un 500
+      # (ECONNRESET). Con 600 s no se cierra ninguna mientras dura la suite.
       - name: Start API
         env:
           APP_PROFILE: api
           API_RATE_LIMIT_MAX_CALLS: "100000"
         run: |
-          nohup python -m uvicorn api.app:app --host 0.0.0.0 --port 8080 > /tmp/uvicorn.log 2>&1 &
+          nohup python -m uvicorn api.app:app --host 0.0.0.0 --port 8080 --timeout-keep-alive 600 > /tmp/uvicorn.log 2>&1 &
           timeout 60 bash -c 'until curl -fsS http://localhost:8080/api/v1/health/ready > /dev/null; do sleep 1; done'
           echo "API lista"
 
