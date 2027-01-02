@@ -6,8 +6,10 @@ se simulan la Release de GitHub y, donde el modelo da igual, su carga.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,6 +24,7 @@ from db.model_registry import (
     list_versions,
     register_version,
 )
+from db.repositories import ml_dataset
 from db.repositories.ml_dataset import MlDatasetRepository
 from db.repositories.predicciones import PrediccionesRepository
 from scheduler.jobs import ml_predicciones as job
@@ -534,6 +537,28 @@ def test_la_baja_activa_se_compara_sobre_los_expedientes_que_sirvio(db):
     guardada = list_versions(BAJA)[0]["metrics"]["vigilancia"]
     assert guardada["en"] == date.today().isoformat()
     assert [c["alternativa"] for c in guardada["comparaciones"]] == [0, 1]
+
+
+def test_la_comparacion_calcula_las_bajas_reales_una_sola_vez(db, monkeypatch):
+    """El plan malo solo sale con miles de filas; aquí se fija lo que lo impide."""
+    planes: list[str] = []
+    original = ml_dataset.connect_read
+
+    @contextmanager
+    def espia():
+        with original() as c:
+
+            def execute(sql: str, params: list[Any]) -> Any:
+                planes.append(str(c.execute("EXPLAIN " + sql, params).fetchall()))
+                return c.execute(sql, params)
+
+            yield SimpleNamespace(execute=execute)
+
+    monkeypatch.setattr(ml_dataset, "connect_read", espia)
+    MlDatasetRepository().comparacion_baja_servida(2)
+
+    (plan,) = planes
+    assert "CTE reales" in plan
 
 
 def test_la_retencion_se_compara_con_lo_predicho_antes_de_la_sucesora(db):

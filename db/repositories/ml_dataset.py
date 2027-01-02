@@ -756,10 +756,18 @@ class MlDatasetRepository:
         en sombra. Solo cuentan los expedientes ya adjudicados que sirvió
         ``version``. La pérdida es el error absoluto de la mediana, y el error
         estándar es el de la diferencia **emparejada**.
+
+        ``MATERIALIZED``: recién cambiada la versión, Postgres cree que tiene una fila y
+        repetiría la agregación por cada una de las miles que son (5 min, 2027-01-02).
         """
         sql, params = _sql_agregado(None)
         envuelto = f"""
-            WITH pares AS (
+            WITH reales AS MATERIALIZED (
+                SELECT id_externo,
+                       (presupuesto_efectivo - total_adjudicado)
+                           / presupuesto_efectivo AS realizada
+                FROM ({sql}) t
+            ), pares AS (
                 SELECT s.model_version AS alternativa,
                        ABS(t2.realizada - pb.p50) AS activa,
                        ABS(t2.realizada - s.p50) AS otra
@@ -767,12 +775,7 @@ class MlDatasetRepository:
                 JOIN predicciones_baja pb ON pb.licitacion_id = s.licitacion_id
                                          AND pb.lote_numero IS NULL
                                          AND pb.model_version = %s
-                JOIN (
-                    SELECT id_externo,
-                           (presupuesto_efectivo - total_adjudicado)
-                               / presupuesto_efectivo AS realizada
-                    FROM ({sql}) t
-                ) t2 ON t2.id_externo = s.licitacion_id
+                JOIN reales t2 ON t2.id_externo = s.licitacion_id
                 WHERE s.model_version < %s
             )
             SELECT alternativa, COUNT(*) AS n,
@@ -781,7 +784,7 @@ class MlDatasetRepository:
             FROM pares GROUP BY alternativa ORDER BY alternativa
         """  # SQL propio del módulo; los valores van con %s.
         with connect_read() as c:
-            filas = rows_to_dicts(c.execute(envuelto, [version, *params, version]))
+            filas = rows_to_dicts(c.execute(envuelto, [*params, version, version]))
         return [
             ComparacionServida(
                 alternativa=int(f["alternativa"]),
