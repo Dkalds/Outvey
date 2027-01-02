@@ -108,12 +108,18 @@ test.describe("Con sesión", () => {
   }) => {
     const piezas = ["data-sonner-toaster", '"PushAlDia",', '"CorreoTelemetry",'];
     const { caidos, recuperar } = await tirarTrozos(page, new RegExp(piezas.join("|")));
+    let informes = 0;
+    page.on("request", (peticion) => {
+      if (peticion.url().endsWith("/security/client-error")) informes += 1;
+    });
     await page.addInitScript(() => localStorage.setItem("lsap:v1:avisos-push", '"0"'));
     await page.goto(`/detalle?lic=${SEED_LICITACION.id}&ficha=completa&correo=resumen`);
     // Dos veces cada una: la web reintenta una vez cada trozo que no llega.
     for (const pieza of piezas) {
       await expect.poll(() => caidos.filter((caida) => caida === pieza).length, { timeout: 20_000 }).toBeGreaterThan(1);
     }
+    // Nadie ve que faltan: queda registrado, una vez por pieza.
+    await expect.poll(() => informes).toBe(piezas.length);
 
     recuperar();
     await page.getByRole("button", { name: "Más acciones" }).click();

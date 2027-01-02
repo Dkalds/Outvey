@@ -21,6 +21,7 @@ type Llamada = (sonner: Sonner) => void;
 
 let sonner: Sonner | null = null;
 let carga: Promise<void> | null = null;
+// shortcut: los que no se pudieron enseñar salen todos con el siguiente, aunque sean de hace rato; darles caducidad si alguien los toma por el de ahora.
 let pendientes: Llamada[] = [];
 
 /** Descarga Sonner una vez y entrega lo que esperaba. Exportada para el `Toaster` y los tests. */

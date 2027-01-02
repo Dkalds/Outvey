@@ -19,13 +19,17 @@ import { quienActivoPush, quitarPush } from "@/lib/avisos-push";
 import { useDensity } from "@/lib/density";
 import { ICONO_ESPACIO } from "@/lib/iconos";
 import { cerrarSesion } from "@/lib/reautenticacion";
+import { reportError } from "@/lib/report-error";
 
 const PushAlDia = dynamic(
   () =>
     import("@/components/push-al-dia").then(
       (modulo) => modulo.PushAlDia,
-      // Sin ella no cambia nada a la vista, y el fallo se llevaría la aplicación entera.
-      () => () => null,
+      // No se ve: lo suyo espera a la próxima carga, en vez de llevarse la aplicación entera.
+      (motivo: unknown) => {
+        reportError("MenuCuenta.PushAlDia", motivo);
+        return () => null;
+      },
     ),
   { ssr: false },
 );

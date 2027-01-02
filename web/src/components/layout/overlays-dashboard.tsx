@@ -25,6 +25,7 @@ import { useFichaFlotante } from "@/components/ficha/enlace-ficha";
 import { useBandejaComparacion } from "@/hooks/use-comparacion";
 import { alQuedarOcioso } from "@/lib/al-quedar-ocioso";
 import { useAsistente } from "@/lib/asistente-store";
+import { reportError } from "@/lib/report-error";
 import { useUiStore } from "@/lib/ui-store";
 
 /**
@@ -82,8 +83,11 @@ const CorreoTelemetry = dynamic(
   () =>
     import("@/components/correo-telemetry").then(
       (modulo) => modulo.CorreoTelemetry,
-      // Sin ella no cambia nada a la vista, y el fallo se llevaría la aplicación entera.
-      () => () => null,
+      // No se ve: lo suyo espera a la próxima carga, en vez de llevarse la aplicación entera.
+      (motivo: unknown) => {
+        reportError("OverlaysDashboard.CorreoTelemetry", motivo);
+        return () => null;
+      },
     ),
   { ssr: false },
 );

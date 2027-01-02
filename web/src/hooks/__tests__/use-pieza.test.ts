@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { reportError } from "@/lib/report-error";
 import { usePieza } from "../use-pieza";
+
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+beforeEach(() => vi.mocked(reportError).mockClear());
 
 const Panel = () => null;
 const sinRed = new Error("sin red");
@@ -23,6 +27,8 @@ it("lo que vuelve a fallar lo dice, y no insiste hasta que se reintenta", async 
   const cargar = vi.fn().mockRejectedValue(sinRed);
   const { result, rerender } = renderHook(() => usePieza(cargar, "a"));
   await waitFor(() => expect(result.current.error).toBe(sinRed));
+  // Ya no llega al `error.tsx`, que es quien lo registraba.
+  expect(reportError).toHaveBeenCalledExactlyOnceWith("usePieza", sinRed);
   rerender();
   expect(cargar).toHaveBeenCalledTimes(1);
 

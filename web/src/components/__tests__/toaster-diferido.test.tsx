@@ -1,4 +1,4 @@
-/** El `Toaster` común, que llega con su propio trozo. */
+/** El `Toaster` común, que llega con su propio trozo. Que sin él la pantalla siga lo prueba `e2e/navigation.spec.ts`. */
 import { act, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { Toaster } from "@/components/toaster";
@@ -13,17 +13,12 @@ vi.mock("@/components/toaster-sonner", () => ({
   },
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn() }) }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
-it("si su trozo no llega la pantalla sigue, y el siguiente aviso lo vuelve a pedir", async () => {
-  render(
-    <>
-      <p>pantalla</p>
-      <Toaster />
-    </>,
-  );
+it("si su trozo no llegó, el siguiente aviso lo vuelve a pedir", async () => {
+  render(<Toaster />);
   await vi.waitFor(() => expect(trozo.pedido).toBe(1));
   await act(async () => {});
-  expect(screen.getByText("pantalla")).toBeInTheDocument();
   expect(screen.queryByText("avisos")).not.toBeInTheDocument();
 
   trozo.llega = true;

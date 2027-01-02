@@ -1,6 +1,7 @@
 "use client";
 
 import { type ComponentType, useEffect, useState } from "react";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Una pieza que llega con su propio `import()` y que, si no llega, no se lleva la pantalla.
@@ -24,7 +25,10 @@ export function usePieza<P>(
     if (!cargar || Pieza || error) return;
     cargar().then(
       (componente) => setPieza(() => componente),
-      (motivo: unknown) => setCaida({ de, error: motivo }),
+      (motivo: unknown) => {
+        reportError("usePieza", motivo);
+        setCaida({ de, error: motivo });
+      },
     );
   }, [cargar, Pieza, error, de]);
   return {
