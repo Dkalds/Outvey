@@ -30,9 +30,10 @@ const VIEWS: Record<string, React.ComponentType> = {
   renovaciones: dynamic(() => import("./_components/renovaciones-view"), { loading: () => <VistaEsqueleto /> }),
 };
 
-// Diferido como la vista: con él, su petición y su capa entrarían en el primer JS.
-const CalendarioSuscripcion = dynamic(() =>
-  import("@/components/pursuits/calendario-suscripcion").then((modulo) => modulo.CalendarioSuscripcion),
+// Diferido como la vista: con él, su petición y su capa entrarían en el primer JS. El hueco mide lo que su botón.
+const CalendarioSuscripcion = dynamic(
+  () => import("@/components/pursuits/calendario-suscripcion").then((modulo) => modulo.CalendarioSuscripcion),
+  { loading: () => <span className="size-8 md:size-7" /> },
 );
 
 /** `?vista=` heredados que se abren aquí con otro nombre: `pipeline` y `horizonte`. */

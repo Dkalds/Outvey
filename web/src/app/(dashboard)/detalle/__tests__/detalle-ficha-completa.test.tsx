@@ -1,5 +1,5 @@
 /** La ficha completa de /detalle: el marco (volver, anterior/siguiente, carga y error) y lo que enseña sin pestañas. */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { conProveedores } from "@/test/proveedores";
@@ -74,6 +74,9 @@ function pintar(props: Partial<React.ComponentProps<typeof DetalleFichaCompleta>
   return handlers;
 }
 
+// El cuerpo llega en su propio trozo, y su primera importación no cabe en la espera de un `findBy`.
+beforeAll(() => import("../_components/detalle-ficha-cuerpo"));
+
 beforeEach(() => {
   rol.activo = "member";
   // Los bloques de la ficha y la visita (`POST /visita`) se quedan cargando: aquí se mira el marco.
@@ -87,7 +90,7 @@ describe("DetalleFichaCompleta", () => {
       url.includes("/eventos") ? Promise.resolve({ items: [] }) : pendiente(),
     );
     pintar();
-    const ficha = within(screen.getByRole("article", { name: /Mantenimiento de la plataforma/ }));
+    const ficha = within(await screen.findByRole("article", { name: /Mantenimiento de la plataforma/ }));
     expect(ficha.getByText("Dirección General de Sistemas")).toBeInTheDocument();
     expect(ficha.getByText("Ofertas esperadas")).toBeInTheDocument();
     expect(ficha.getByText("Comunidad autónoma")).toBeInTheDocument();
@@ -138,24 +141,24 @@ describe("DetalleFichaCompleta", () => {
     expect(screen.queryByRole("button", { name: /^Licitación (anterior|siguiente)$/ })).not.toBeInTheDocument();
   });
 
-  it("si la puntuación se hizo sin el perfil de la empresa, lo avisa con el camino a completarlo", () => {
+  it("si la puntuación se hizo sin el perfil de la empresa, lo avisa con el camino a completarlo", async () => {
     pintar({ licitacion: { ...LICITACION, score_signals: SIN_PERFIL } });
-    const aviso = screen.getByRole("note");
+    const aviso = await screen.findByRole("note");
     expect(aviso).toHaveTextContent("No nos consta a qué se dedica tu empresa");
     expect(within(aviso).getByRole("link", { name: "Completar mi perfil" })).toHaveAttribute("href", "/mi-perfil");
   });
 
-  it("con «Solo lectura» ese aviso dice a quién pedirlo, sin un enlace que no le deja guardar", () => {
+  it("con «Solo lectura» ese aviso dice a quién pedirlo, sin un enlace que no le deja guardar", async () => {
     rol.activo = "viewer";
     pintar({ licitacion: { ...LICITACION, score_signals: SIN_PERFIL } });
-    const aviso = screen.getByRole("note");
+    const aviso = await screen.findByRole("note");
     expect(aviso).toHaveTextContent("Pide a quien administra tu equipo que lo elija en Equipo.");
     expect(within(aviso).queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("deja a la vista el dossier y el enlace al portal, con abrir la oportunidad por delante", () => {
+  it("deja a la vista el dossier y el enlace al portal, con abrir la oportunidad por delante", async () => {
     pintar();
-    const ficha = screen.getByRole("article");
+    const ficha = await screen.findByRole("article");
     expect(within(ficha).getByRole("button", { name: "Abrir oportunidad" })).toBeInTheDocument();
     expect(within(ficha).getByRole("button", { name: "Dossier PDF" })).toBeInTheDocument();
     expect(within(ficha).getAllByRole("link", { name: /PLACSP/ })[0]).toHaveAttribute("href", LICITACION.url);

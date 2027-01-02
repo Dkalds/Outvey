@@ -31,8 +31,9 @@ import type { SearchResult } from "../_lib/types";
 import { AccionesExpediente } from "./acciones-expediente";
 import { TiraPaginas } from "./mural-pliegos";
 
-const PaginaPliegoDialog = dynamic(() =>
-  import("@/components/pliego/pagina-pliego-dialog").then((modulo) => modulo.PaginaPliegoDialog),
+const PaginaPliegoDialog = dynamic(
+  () => import("@/components/pliego/pagina-pliego-dialog").then((modulo) => modulo.PaginaPliegoDialog),
+  { ssr: false },
 );
 
 /** Nombre legible de la clase de documento de un pasaje. */

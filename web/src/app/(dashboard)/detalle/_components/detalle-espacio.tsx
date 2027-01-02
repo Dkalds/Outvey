@@ -6,20 +6,20 @@ import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { pasosDeFicha } from "../_hooks/use-ficha-completa";
 import type { FichaEnPantalla } from "../_hooks/use-ficha-en-pantalla";
 import type { Licitacion } from "../_lib/en-plazo/filtros";
+import { DetalleFichaCompleta } from "./detalle-ficha-completa";
 
 // El inspector no pinta nada hasta que se abre una fila, y arrastra los once
 // bloques de la ficha (IA, documentos, eventos). Fuera del First Load de la
 // tabla, que es lo que se mide al entrar.
-const DetalleInspectorPanel = dynamic(() =>
-  import("./detalle-inspector-panel").then((modulo) => modulo.DetalleInspectorPanel),
-);
-// La ficha completa arrastra los mismos bloques: tampoco entra en el First Load.
-const DetalleFichaCompleta = dynamic(() =>
-  import("./detalle-ficha-completa").then((modulo) => modulo.DetalleFichaCompleta),
+const DetalleInspectorPanel = dynamic(
+  () => import("./detalle-inspector-panel").then((modulo) => modulo.DetalleInspectorPanel),
+  { ssr: false },
 );
 // El comparador solo existe con dos filas seleccionadas y tras pulsar
 // «Comparar»: su diálogo (Radix Dialog) y sus tablas llegan entonces.
-const DetalleComparador = dynamic(() => import("./detalle-comparador").then((modulo) => modulo.DetalleComparador));
+const DetalleComparador = dynamic(() => import("./detalle-comparador").then((modulo) => modulo.DetalleComparador), {
+  ssr: false,
+});
 // La barra de selección solo existe con filas marcadas. Exportar desde ella
 // importa el mismo módulo, que para entonces ya está descargado.
 const DetalleSeleccion = dynamic(() => import("./detalle-seleccion").then((modulo) => modulo.DetalleSeleccion), {
@@ -93,16 +93,25 @@ export function DetalleEspacio({
         ) : (
           <>
             {children}
-            <DetalleInspectorPanel
-              modo={pantalla.modo}
-              idExterno={detailId}
-              fila={fila}
-              licitacion={licitacion}
-              error={error}
-              onReintentar={onReintentar}
-              onClose={pantalla.closeDetail}
-              onExpandir={ficha.abrir}
-            />
+            {/* El ancho de la ficha anclada se guarda aquí, y no en su trozo: al llegar, la tabla no salta. */}
+            <div
+              className={
+                detailId && pantalla.modo === "anclado"
+                  ? "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none"
+                  : "contents"
+              }
+            >
+              <DetalleInspectorPanel
+                modo={pantalla.modo}
+                idExterno={detailId}
+                fila={fila}
+                licitacion={licitacion}
+                error={error}
+                onReintentar={onReintentar}
+                onClose={pantalla.closeDetail}
+                onExpandir={ficha.abrir}
+              />
+            </div>
           </>
         )}
 

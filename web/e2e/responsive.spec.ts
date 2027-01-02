@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "./base";
 import { SEED_LICITACION } from "./fixtures";
+import { retenerTrozos } from "./trozos";
 
 /**
  * Navegación móvil real (cierra el [P1] de docs/IMPROVEMENT_BACKLOG.md).
@@ -604,19 +605,7 @@ test.describe("Tableta vertical (768×1024)", () => {
   });
 
   test("mientras llegan la hoja y el diálogo del Radar, la lista sigue a la vista", async ({ page }) => {
-    // Sin descarga retenida no se ve: un `dynamic` sin frontera propia cambia la pantalla por su esqueleto.
-    let soltar = () => {};
-    const suelto = new Promise<void>((resolver) => (soltar = resolver));
-    const retenidos: string[] = [];
-    await page.route("**/_next/static/**/*.js", async (ruta) => {
-      const respuesta = await ruta.fetch();
-      const pieza = (await respuesta.text()).match(/Ficha de la señal|Restaurar las descartadas/)?.[0];
-      if (pieza) {
-        retenidos.push(pieza);
-        await suelto;
-      }
-      await ruta.fulfill({ response: respuesta });
-    });
+    const { retenidos, soltar } = await retenerTrozos(page, /Ficha de la señal|Restaurar las descartadas/);
     await page.goto("/radar");
     await expect.poll(() => retenidos, { timeout: 20_000 }).toEqual(["Ficha de la señal"]);
     const fila = page.locator("[data-active]").filter({ hasText: SEED_LICITACION.tituloRadar }).first();

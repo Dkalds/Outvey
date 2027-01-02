@@ -1,17 +1,51 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { PanelError, PanelLoading } from "@/components/console/panel";
 import { AvisoPestanaNueva } from "@/components/ui/aviso-pestana-nueva";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useHidratado } from "@/hooks/use-hidratado";
 import { fuenteLinkLabel } from "@/lib/fuentes";
 import { urlHttp } from "@/lib/url-http";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import { formatNumber } from "@/lib/utils";
 import type { PasoDeFicha, PasosDeFicha } from "../_hooks/use-ficha-completa";
-import { DetalleFichaCuerpo } from "./detalle-ficha-cuerpo";
+
+/** El alto de la cabecera y de la tira de cifras: la ficha no salta cuando llega. */
+function CuerpoEnCamino() {
+  return (
+    <div className="mx-auto flex max-w-[1360px] flex-col gap-5 px-4 py-5 md:px-6" aria-busy="true">
+      <PanelLoading height={96} />
+      <PanelLoading height={84} />
+      <PanelLoading height={320} />
+    </div>
+  );
+}
+
+// Los bloques de la ficha (IA, documentos, eventos) no entran en el trozo de la lista. Su barra sí: se
+// puede volver, y el foco tiene dónde estar, mientras llegan.
+const cargarCuerpo = () => import("./detalle-ficha-cuerpo").then((modulo) => modulo.DetalleFichaCuerpo);
+// eslint-disable-next-line no-restricted-syntax -- solo hidrata lo que ya pintó el servidor: con un `Suspense` propio, al repintarse la página se cambiaría por el hueco
+const CuerpoDelServidor = dynamic(cargarCuerpo);
+
+/**
+ * El contenido de la ficha: el que pintó el servidor o, si la abre el navegador, el que llega con su
+ * `import()`. Este va en estado y no con `dynamic`: `React.lazy` enseña el hueco 300 ms aunque el trozo ya esté.
+ */
+function useCuerpo(pintadoConDatos: boolean) {
+  const hidratado = useHidratado();
+  const [Cuerpo, setCuerpo] = useState<typeof CuerpoDelServidor | null>(() =>
+    !hidratado && pintadoConDatos ? CuerpoDelServidor : null,
+  );
+  const [fallo, setFallo] = useState<unknown>(null);
+  useEffect(() => {
+    if (!Cuerpo && !fallo) cargarCuerpo().then((componente) => setCuerpo(() => componente), setFallo);
+  }, [Cuerpo, fallo]);
+  return { Cuerpo, fallo, reintentar: () => setFallo(null) };
+}
 
 function BotonPaso({
   etiqueta,
@@ -83,6 +117,7 @@ export function DetalleFichaCompleta({
   const { posicion, anterior, siguiente } = pasos;
   const anuncio = urlHttp(licitacion?.url);
   const ficha = useRef<HTMLDivElement>(null);
+  const { Cuerpo, fallo, reintentar } = useCuerpo(licitacion !== null);
   return (
     <div
       ref={ficha}
@@ -121,27 +156,22 @@ export function DetalleFichaCompleta({
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        {licitacion ? (
-          <DetalleFichaCuerpo key={licitacion.id_externo} licitacion={licitacion} />
-        ) : error ? (
+        {licitacion && Cuerpo ? (
+          <Cuerpo key={licitacion.id_externo} licitacion={licitacion} />
+        ) : error || fallo ? (
           <div className="mx-auto max-w-[640px] px-4 py-8">
             <PanelError
               title="No se pudo cargar la licitación"
-              error={error}
+              error={error || undefined}
               onRetry={() => {
                 ficha.current?.focus();
-                onReintentar();
+                if (fallo) reintentar();
+                if (error) onReintentar();
               }}
             />
           </div>
         ) : (
-          // El alto de la cabecera y de la tira de cifras: la ficha no salta
-          // cuando llega.
-          <div className="mx-auto flex max-w-[1360px] flex-col gap-5 px-4 py-5 md:px-6" aria-busy="true">
-            <PanelLoading height={96} />
-            <PanelLoading height={84} />
-            <PanelLoading height={320} />
-          </div>
+          <CuerpoEnCamino />
         )}
       </div>
 

@@ -200,6 +200,13 @@ const restriccionesDeSintaxis = [
     message:
       "Una URL que llega de la API va por urlHttp() (@/lib/url-http) antes del href, y sin enlace si devuelve null.",
   },
+  // `next/dynamic` solo se envuelve en un `Suspense` con `ssr: false` o con `loading`. Los tests no lo
+  // ven: en vitest resuelve a la variante de `pages/`, que no suspende.
+  {
+    selector: "CallExpression[callee.name='dynamic'][arguments.length=1]",
+    message:
+      "Un dynamic() sin opciones no tiene frontera propia: mientras llega, la pantalla entera se cambia por su esqueleto y se pierde el foco. Pásale { ssr: false } si empieza cerrado, o { loading } si el servidor lo pinta.",
+  },
 ];
 
 // ── Aspecto de plantilla (auditoría anti-vibecode del 2026-09-26) ──────────
