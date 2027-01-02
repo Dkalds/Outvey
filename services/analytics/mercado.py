@@ -136,6 +136,11 @@ class AmbitoMercado(BaseModel):
     actual: int = 0
     por_mes: list[int] = Field(description="Una por cada mes de `meses`.")
     sin_importe: int = 0
+    marcos: int = Field(
+        default=0,
+        description="Acuerdos marco y sistemas dinámicos del último año con presupuesto. Cuentan en "
+        "`actual`, pero es un techo y no entra en `tramos` ni en el típico.",
+    )
     sin_comunidad: int = 0
     presupuesto_p25: float | None = None
     presupuesto_tipico: float | None = Field(
@@ -237,7 +242,8 @@ def _poner_cortes(
         hay_presupuesto = f["con_importe"] >= MINIMO
         if f["corte"] == "total":
             a.anterior, a.actual, a.organos = f["anterior"], f["actual"], f["organos"]
-            a.sin_importe = f["actual"] - f["con_importe"]
+            a.marcos = f["marcos"]
+            a.sin_importe = f["actual"] - f["con_importe"] - f["marcos"]
             if hay_presupuesto:
                 a.presupuesto_p25, a.presupuesto_p75 = f["p25"], f["p75"]
                 a.presupuesto_tipico = f["p50"]
@@ -400,7 +406,7 @@ def _calcular() -> MercadoResult:
     return resultado
 
 
-MERCADO = Precalculo("cm_mercado", TypeAdapter(MercadoResult), _calcular)
+MERCADO = Precalculo("cm_mercado_v2", TypeAdapter(MercadoResult), _calcular)
 
 
 def get_mercado() -> MercadoResult:

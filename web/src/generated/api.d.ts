@@ -8325,6 +8325,12 @@ export interface components {
              * @enum {string}
              */
             grupo: "todo" | "fabricante" | "proyecto" | "cpv";
+            /**
+             * Marcos
+             * @description Acuerdos marco y sistemas dinámicos del último año con presupuesto. Cuentan en `actual`, pero es un techo y no entra en `tramos` ni en el típico.
+             * @default 0
+             */
+            marcos: number;
             /** Nombre */
             nombre: string;
             /** Ofertas */

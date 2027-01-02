@@ -1220,6 +1220,8 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   comunidades licitan, en qué destaca cada una y dónde falta una plataforma.
 - El cambio solo cuenta las plataformas que están completas en los dos años. Lo demás
   se da aparte, y con pocos casos lo dice en vez de sacar una media.
+- Un acuerdo marco o un sistema dinámico cuenta como licitación, pero su presupuesto,
+  que es un techo, no entra en el típico ni en el total, y la pantalla dice cuántos son.
 - De cada cifra de lo que está en plazo sale a Licitaciones con esos mismos filtros, y
   de un órgano, a su ficha.
 

@@ -104,12 +104,19 @@ export function presupuesto(ambito: Ambito, todo: Ambito): { titulo: string; not
   const frente = `que en el conjunto de la tecnología, ${euros(todo.presupuesto_tipico)}.`;
   const grandes = tramos[tramos.length - 1];
   const importe = suma(tramos.map((t) => t.importe));
+  const cuales =
+    ambito.marcos === 1
+      ? "un acuerdo marco o sistema dinámico"
+      : `${mil(ambito.marcos)} acuerdos marco y sistemas dinámicos`;
+  const techos = ambito.marcos > 0 && `Sin contar ${cuales}, cuyo importe es un techo.`;
   return {
-    titulo: tipico == null ? "Muy pocas dicen su presupuesto" : `El presupuesto típico es de ${euros(tipico)}`,
+    titulo:
+      tipico == null ? "Muy pocos presupuestos para dar uno típico" : `El presupuesto típico es de ${euros(tipico)}`,
     nota: [
       tipico == null
-        ? `Con presupuesto sin IVA, ${mil(ambito.actual - ambito.sin_importe)} de ${mil(ambito.actual)}. Hacen falta ${POCAS} para dar uno típico.`
+        ? `Con presupuesto sin IVA, ${mil(ambito.actual - ambito.sin_importe - ambito.marcos)} de ${mil(ambito.actual)}. Hacen falta ${POCAS}.`
         : `Sin IVA. La mitad está entre ${euros(p25)} y ${euros(p75)}.`,
+      tipico == null && techos,
       veces > 1.2 && `Más ${frente}`,
       veces < 0.8 && `Menos ${frente}`,
     ]
@@ -119,6 +126,7 @@ export function presupuesto(ambito: Ambito, todo: Ambito): { titulo: string; not
       `En total, ${euros(importe)}.`,
       grandes.licitaciones > 2 &&
         `Las ${mil(grandes.licitaciones)} de más de ${millones(grandes.desde!)} millones son el ${pctEntero((100 * grandes.importe) / importe)}.`,
+      techos,
     ]
       .filter(Boolean)
       .join(" "),

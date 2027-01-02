@@ -26,6 +26,7 @@ from db.sql_fragments import (
     exclude_duplicados_presentacion_sql,
     organo_normalizado_sql,
     params_en_plazo,
+    sin_techos_de_marco_sql,
     tecnologia_tokens_sql,
 )
 from shared.dates import inicio_de_dia_de_plazo
@@ -84,6 +85,8 @@ class CorteFila(TypedDict):
     actual: int
     #: Lo que sigue, solo del último año.
     con_importe: int
+    #: Acuerdos marco y SDA con presupuesto: ni en ``con_importe`` ni en los cuartiles.
+    marcos: int
     organos: int
     p25: float | None
     p50: float | None
@@ -152,13 +155,19 @@ def _base(ventana: VentanaMercado) -> tuple[str, list[object]]:
     De los duplicados confirmados solo sale el que repite otro que aquí cuenta: miles de
     anuncios de Cataluña son copia de uno de las agregadas, que aquí no cuentan, y sin
     ellos parecería que Cataluña dejó de licitar.
+
+    ``importe`` es el presupuesto que se puede sumar: el de un acuerdo marco o un SDA es un
+    techo, y lo que se compra son sus contratos basados, que también están en la base.
     """
+    contrato = sin_techos_de_marco_sql("l")
     sql = f"""
 WITH base AS MATERIALIZED (
     SELECT l.id_externo, l.titulo, l.fecha_publicacion,
            substr(l.fecha_publicacion, 1, 7) AS mes,
            l.fecha_publicacion >= %s AS actual,
-           {_PRESUPUESTO_SQL} AS importe,
+           NOT {contrato} AS marco,
+           {_PRESUPUESTO_SQL} AS publicado,
+           CASE WHEN {contrato} THEN {_PRESUPUESTO_SQL} END AS importe,
            NULLIF(btrim(l.ccaa), '') AS ccaa,
            left(l.cpv, 8) AS cpv,
            {organo_normalizado_sql("l")} AS organo_norm,
@@ -206,6 +215,7 @@ SELECT codigo,
        COUNT(*) FILTER (WHERE NOT actual) AS anterior,
        COUNT(*) FILTER (WHERE actual) AS actual,
        COUNT(importe) FILTER (WHERE actual) AS con_importe,
+       COUNT(publicado) FILTER (WHERE actual AND marco) AS marcos,
        COUNT(DISTINCT organo_norm) FILTER (WHERE actual) AS organos,
        percentile_cont(0.25) WITHIN GROUP (ORDER BY importe) FILTER (WHERE actual) AS p25,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY importe) FILTER (WHERE actual) AS p50,
@@ -352,7 +362,7 @@ GROUP BY 1, 2"""
         base, params = _base(ventana)
         otras, params_otras = self._otras(ventana)
         sql = f"""{base}, {otras}, candidatas AS (
-    SELECT b.codigo, b.id_externo, b.titulo, b.fecha_publicacion, b.importe,
+    SELECT b.codigo, b.id_externo, b.titulo, b.fecha_publicacion, b.publicado AS importe,
            FALSE AS fuera_del_total
     FROM ambito b WHERE b.actual AND b.codigo = ANY(%s)
     UNION ALL
