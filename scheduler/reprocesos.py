@@ -589,7 +589,7 @@ REPROCESOS: tuple[Reproceso, ...] = (
             "services.organos_adscripcion:ministerio_de",
             "services.organos_adscripcion:sector_de",
         ),
-        huella="1be196bcaeb724ab",  # pragma: allowlist secret
+        huella="e19e1371fad9c67c",  # pragma: allowlist secret
     ),
     Reproceso(
         nombre="pago-administraciones",

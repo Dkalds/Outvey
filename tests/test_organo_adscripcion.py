@@ -250,6 +250,20 @@ def test_el_cruce_sigue_a_su_fuente(bd: ModuleType) -> None:
     assert _cadena_de(f"nombre:{_NOMBRE}") is None
 
 
+def test_un_cruce_que_deja_de_valer_pierde_su_jerarquia(bd: ModuleType) -> None:
+    """Aunque su nombre diga un sector: el ministerio que tenía ya no se sabe."""
+    clave = f"nombre:{_NOMBRE}"
+    repo.guardar([replace(_FILA, nombre=_NOMBRE)])
+    _licitacion(bd, "ted:1", fuente="ted", organo_contratacion=_NOMBRE)
+    repo.cruzar_por_nombre(lambda _: "cultura")
+    assert _cadena_de(clave) == _FILA.cadena
+    repo.guardar([replace(_FILA, clave="Z", nombre=_NOMBRE, cadena=("Otro",))])
+    repo.cruzar_por_nombre(lambda _: "cultura")
+    (fila,) = (f for f in repo.todas() if f.clave == clave)
+    assert (fila.cadena, fila.ministerio, fila.sector) == ((), None, "cultura")
+    assert repo.cruzar_por_nombre(lambda _: "cultura") == 0
+
+
 def test_sin_jerarquia_queda_el_sector_que_dice_el_nombre(bd: ModuleType) -> None:
     """TED y los RSS solo nombran al organismo: sin esto, lo que entra por ahí no tendría sector."""
     sectores = {"Ayuntamiento de Jaca": "administracion_general", "Hospital": "sanidad"}

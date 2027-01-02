@@ -170,9 +170,11 @@ def cruzar_por_nombre(sector_por_nombre: Callable[[str], str | None] = lambda _:
         if sector and clave not in con_cadena:
             cruzadas.append(FilaAdscripcion(clave, nombres[0], (), (), None, sector, _SIN_ANUNCIO))
     with connect() as c:
+        # También la que pierde su cadena: :func:`guardar` no la cambiaría por otra sin ella.
         borradas = c.execute(
-            "DELETE FROM organo_adscripcion WHERE visto_en = %s AND clave <> ALL(%s::text[])",
-            (_SIN_ANUNCIO, [f.clave for f in cruzadas]),
+            "DELETE FROM organo_adscripcion WHERE visto_en = %s AND (clave <> ALL(%s::text[]) "
+            "OR (cardinality(cadena) > 0 AND clave <> ALL(%s::text[])))",
+            (_SIN_ANUNCIO, [f.clave for f in cruzadas], list(con_cadena)),
         ).rowcount
     return (borradas or 0) + guardar(cruzadas)
 

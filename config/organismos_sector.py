@@ -172,7 +172,7 @@ NOMBRES_POR_SECTOR: dict[str, tuple[str, ...]] = {
         "promociones e iniciativas municipales de elche",
         "barcelona d'infraestructures municipals",
         "institut municipal d'urbanisme",
-        "desenvolupament urba",
+        "agencia de desenvolupament urba",
         "patronato municipal de la vivienda",
         "gerencia municipal de urbanismo",
     ),
