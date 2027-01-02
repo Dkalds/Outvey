@@ -363,13 +363,16 @@ forma de saberlo. Donde el texto de arriba diga otra cosa, manda esto:
    acotar por comunidad, tecnología, publicación y plazo, y avisa si casaban más
    fragmentos de los que puntúa.
 2. **Cuatro herramientas de mercado, en los dos perfiles:** `ficha_empresa`,
-   `ficha_organo`, `similares` y `vencimientos_mercado`. No calculan nada: llaman a los
-   servicios y repositorios de las pantallas de Competencia, Órganos, la ficha y
-   Renovaciones, y solo dan datos públicos del mercado, los mismos que un cliente ya ve en
-   la web. Como las demás tools de dominio, leen con la `DATABASE_URL` del servicio y SQL
-   fijo. Dos diferencias, que también dicen: Competencia suma las identidades que parecen
-   la misma empresa sin estar fusionadas y `ficha_empresa` da una sola; y
-   `vencimientos_mercado` no trae los contratos acabados que pueden seguir en prórroga.
+   `ficha_organo`, `similares` y `vencimientos_mercado`. Llaman a los servicios y
+   repositorios de las pantallas de Competencia, Órganos, la ficha y Renovaciones, y solo
+   dan datos públicos del mercado, los mismos que un cliente ya ve en la web. Como las
+   demás tools de dominio, leen con la `DATABASE_URL` del servicio y SQL fijo. Cuatro
+   diferencias: Competencia suma las identidades que parecen la misma empresa sin estar
+   fusionadas y `ficha_empresa` da una sola; `ficha_empresa` añade por año una fila con los
+   contratos sin fecha de adjudicación; `vencimientos_mercado` no trae los contratos
+   acabados que pueden seguir en prórroga; y `similares` añade `posibles_anteriores`,
+   concursos del mismo órgano de los que no consta quién ganó o por cuánto, que la ficha
+   no enseña porque no están confirmados.
 3. **Cupo diario por asistente.** En administración, 1.000 llamadas en 24 h con cada
    `client_id` y 3.000 entre todos los de una persona: una tarea automática desde un
    asistente dejaba sin consultas a los demás. El tope común existe porque volver a

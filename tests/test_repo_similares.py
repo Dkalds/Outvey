@@ -9,7 +9,12 @@ from __future__ import annotations
 from typing import Any
 
 from db.database import connect
-from db.repositories.similares import candidatos_a_predecesor, candidatos_a_similar, objetivo
+from db.repositories.similares import (
+    candidatos_a_predecesor,
+    candidatos_a_similar,
+    objetivo,
+    posibles_anteriores,
+)
 from db.sql_fragments import cpv4_rango_sql
 from tests.dedupe_comun import marcar
 from tests.escenarios import sembrar_licitacion
@@ -21,15 +26,17 @@ def _licitacion(id_externo: str, publicada: str | None = "2025-01-10", **campos:
     sembrar_licitacion(id_externo, "Soporte SAP", fecha_publicacion=publicada, **{**base, **campos})
 
 
+_DE_AVILA: dict[str, Any] = {
+    "id_externo": "OBJ",
+    "organo_id": None,
+    "organo_contratacion": "Ayuntamiento de Ávila",
+    "cpv4": "7226",
+    "antes_de": "2026-01-01",
+}
+
+
 def _predecesores(**cambios: Any) -> list[Any]:
-    args: dict[str, Any] = {
-        "id_externo": "OBJ",
-        "organo_id": None,
-        "organo_contratacion": "Ayuntamiento de Ávila",
-        "cpv4": "7226",
-        "antes_de": "2026-01-01",
-    }
-    return candidatos_a_predecesor(**{**args, **cambios})
+    return candidatos_a_predecesor(**{**_DE_AVILA, **cambios})
 
 
 def _ids(filas: list[Any]) -> list[str]:
@@ -50,6 +57,7 @@ def test_sin_cpv4_u_organo_no_hay_candidatos() -> None:
     assert _predecesores(cpv4=None) == []
     assert _predecesores(organo_contratacion="  ") == []
     assert candidatos_a_similar(id_externo="OBJ", cpv4=None) == []
+    assert posibles_anteriores(**{**_DE_AVILA, "cpv4": None}) == []
 
 
 def test_el_predecesor_es_adjudicado_anterior_y_del_mismo_organo_y_cpv4(db) -> None:
@@ -89,6 +97,46 @@ def test_con_organo_id_manda_el_maestro_y_no_el_nombre(db) -> None:
         sembrar_adjudicacion(lic, "ALFA SA", importe_adjudicado=80.0)
 
     assert _ids(_predecesores(organo_id=71)) == ["DEL-PEDIDO"]
+
+
+def test_los_posibles_anteriores_son_los_acabados_de_los_que_no_consta_el_ganador(db) -> None:
+    vencido = "2023-02-10T12:00:00+00:00"
+    _licitacion("OBJ", "2026-02-01", estado="RES")
+    _licitacion("SIN-NADIE", estado="RES")
+    _licitacion("SIN-IMPORTE", "2024-01-10", estado="ADJ")
+    # La fuente nunca los cerró: a dos se les acabó el plazo y del otro no consta.
+    _licitacion("VENCIDA", "2023-01-10", estado="PUB", fecha_limite=vencido)
+    _licitacion("SIN-ESTADO", "2023-01-09", estado=None, fecha_limite=vencido)
+    _licitacion("SIN-PLAZO", "2022-01-10", estado="EV", fecha_limite=None)
+    _licitacion("CON-GANADOR", estado="RES")
+    _licitacion("DESIERTA", estado="RES")
+    _licitacion("ANULADA", estado="ANUL")
+    _licitacion("ABIERTA", estado="PUB", fecha_limite="2999-01-01T12:00:00+00:00")
+    _licitacion("LISTA-DE-MENORES", estado="AGR")
+    _licitacion("ANUNCIO-PREVIO", estado="PRE", fecha_limite=vencido)
+    _licitacion("SDA-VIVO", estado="ADJ", sistema_contratacion="sda", fecha_fin="2999-01-01")
+    _licitacion("OTRO-ORGANO", estado="RES", organo_contratacion="Diputación de Soria")
+    _licitacion("OTRO-CPV", estado="RES", cpv="48000000")
+    _licitacion("POSTERIOR", "2026-03-01", estado="RES")
+    _licitacion("placsp_menores:1", estado="RES", fuente="placsp_menores")
+    sembrar_adjudicacion("SIN-IMPORTE", "ALFA SA")
+    sembrar_adjudicacion("CON-GANADOR", "ALFA SA", importe_adjudicado=80.0)
+    with connect() as c:
+        c.execute(
+            "INSERT INTO resultados_sin_adjudicar (licitacion_id, motivo, fecha_extraccion) "
+            "VALUES ('DESIERTA', 'desierto', '2026-10-01T00:00:00+00:00')"
+        )
+
+    filas = posibles_anteriores(**_DE_AVILA)
+    # Lo que no es predecesor porque no consta el importe sale aquí, con quién lo ganó.
+    assert [(f["id_externo"], f["adjudicatario"]) for f in filas] == [
+        ("SIN-NADIE", None),
+        ("SIN-IMPORTE", "ALFA SA"),
+        ("VENCIDA", None),
+        ("SIN-ESTADO", None),
+        ("SIN-PLAZO", None),
+    ]
+    assert _ids(_predecesores()) == ["CON-GANADOR"]
 
 
 def test_un_similar_antiguo_entra_antes_que_los_recientes_que_no_se_parecen(db) -> None:

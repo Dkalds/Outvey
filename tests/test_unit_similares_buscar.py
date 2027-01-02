@@ -94,6 +94,7 @@ class _RepoDoble:
         self.expediente: dict[str, Any] | None = _OBJETIVO
         self.previos: list[dict[str, Any]] = []
         self.otros: list[dict[str, Any]] = []
+        self.posibles: list[dict[str, Any]] = []
         self.pedidos: dict[str, dict[str, Any]] = {}
 
     def objetivo(self, id_externo: str) -> dict[str, Any] | None:
@@ -106,6 +107,10 @@ class _RepoDoble:
     def candidatos_a_similar(self, **kwargs: Any) -> list[dict[str, Any]]:
         self.pedidos["similar"] = kwargs
         return self.otros
+
+    def posibles_anteriores(self, **kwargs: Any) -> list[dict[str, Any]]:
+        self.pedidos["posibles"] = kwargs
+        return self.posibles
 
 
 def _fila(id_externo: str = "EXP-2025-001", titulo: str = _TITULO, **extra: Any) -> dict[str, Any]:
@@ -192,6 +197,28 @@ def test_el_corte_de_similares_descarta_las_mismas_palabras_que_el_orden(repo: _
 
     assert _terminos(" ".join(repo.pedidos["similar"]["genericas"])) == set()
     assert "servicio" in repo.pedidos["similar"]["genericas"]
+
+
+def test_los_posibles_anteriores_van_por_parecido_y_sin_los_que_nada_comparten(
+    repo: _RepoDoble,
+) -> None:
+    repo.posibles = [
+        _fila("NADA", "Obras de pavimentación"),
+        _fila("ALGO", "Sistemas de riego"),
+        _fila("IGUAL", adjudicatario="ALFA SA"),
+    ]
+
+    hallados = mod.posibles_anteriores("EXP-2026-100")
+    assert [(c.id_externo, c.adjudicatario) for c in hallados] == [
+        ("IGUAL", "ALFA SA"),
+        ("ALGO", None),
+    ]
+    assert [c.id_externo for c in mod.posibles_anteriores("EXP-2026-100", limite=1)] == ["IGUAL"]
+    pedido = repo.pedidos["posibles"]
+    assert (pedido["organo_id"], pedido["cpv4"], pedido["antes_de"]) == (5, "7250", "2026-01-15")
+
+    repo.expediente = None
+    assert mod.posibles_anteriores("NO-EXISTE") == []
 
 
 def test_el_tope_de_similares_se_respeta_y_n_cuenta_todo_lo_mirado(repo: _RepoDoble) -> None:

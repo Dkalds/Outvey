@@ -56,6 +56,11 @@ UMBRAL_SOLAPE_FTS = 0.35
 #: que no existe.
 UMBRAL_PREDECESOR = 0.72
 
+#: Parecido mínimo de título para un **posible** anterior, que se enseña sin confirmar.
+#: Medido con 2.500 anuncios abiertos: desde 0,5 casi todos lo son; entre 0,2 y 0,35, pocos,
+#: pero ahí están los que cambiaron de título.
+UMBRAL_POSIBLE_ANTERIOR = 0.2
+
 _PALABRA = re.compile(r"[a-záéíóúñü0-9]{4,}", re.IGNORECASE)
 
 #: Palabras que aparecen en casi todo objeto de contrato público y por tanto no
@@ -260,6 +265,31 @@ def predecesor_de(objetivo: ExpedienteDePartida) -> Predecesor:
         if score >= umbral:
             candidato = _a_candidato(mejor, score, con_adjudicacion=True)
     return Predecesor(candidato=candidato, metodo=metodo, n=len(previos))
+
+
+def posibles_anteriores(id_externo: str, *, limite: int = 3) -> list[Candidato]:
+    """Concursos del mismo órgano y CPV4 de los que no consta quién ganó o por cuánto.
+
+    De más a menos parecidos de título, sin los que siguen en plazo. No son un
+    predecesor: pueden serlo, ser un intento que quedó sin contrato, o no tener que ver.
+    """
+    objetivo = repo.objetivo(id_externo)
+    if objetivo is None:
+        return []
+    previos = repo.posibles_anteriores(
+        id_externo=id_externo,
+        organo_id=objetivo["organo_id"],
+        organo_contratacion=objetivo["organo_contratacion"],
+        cpv4=_cpv4(objetivo["cpv"]),
+        antes_de=objetivo["fecha_publicacion"],
+    )
+    puntuados = [(_solape(objetivo["titulo"], fila["titulo"]), fila) for fila in previos]
+    puntuados.sort(key=lambda par: par[0], reverse=True)
+    return [
+        _a_candidato(dict(fila), score, con_adjudicacion=True)
+        for score, fila in puntuados[:limite]
+        if score >= UMBRAL_POSIBLE_ANTERIOR
+    ]
 
 
 def buscar(id_externo: str, *, max_similares: int = 10) -> Similares | None:

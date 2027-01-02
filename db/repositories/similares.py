@@ -14,10 +14,12 @@ from db.database import connect_read
 from db.repositories.base import rows_to_dicts, typed_rows
 from db.sql_fragments import (
     PRESUPUESTO_DE_LA_BAJA_SQL,
+    abierta_hoy_sql,
     competidor_sql,
     cpv4_rango_sql,
     exclude_duplicados_presentacion_sql,
     excluir_contratos_menores_sql,
+    motivo_fallida_sql,
     organo_normalizado_sql,
     plegar_organo,
 )
@@ -30,8 +32,8 @@ _COLS = (
 )
 
 
-class ObjetivoSimilaresRow(TypedDict):
-    """``_COLS`` más la descripción: la fila de :func:`objetivo`."""
+class _ColsRow(TypedDict):
+    """``_COLS``."""
 
     id_externo: str
     titulo: str
@@ -43,7 +45,18 @@ class ObjetivoSimilaresRow(TypedDict):
     estado: str | None
     fecha_publicacion: str | None
     fecha_limite: str | None
+
+
+class ObjetivoSimilaresRow(_ColsRow):
+    """``_COLS`` más la descripción: la fila de :func:`objetivo`."""
+
     descripcion: str | None
+
+
+class PosibleAnteriorRow(_ColsRow):
+    """``_COLS`` más quién ganó, si consta: la fila de :func:`posibles_anteriores`."""
+
+    adjudicatario: str | None
 
 
 def objetivo(id_externo: str) -> ObjetivoSimilaresRow | None:
@@ -62,16 +75,15 @@ def objetivo(id_externo: str) -> ObjetivoSimilaresRow | None:
     return filas[0] if filas else None
 
 
-def candidatos_a_predecesor(
+def _anteriores_del_organo(
     *,
     id_externo: str,
     organo_id: int | None,
     organo_contratacion: str | None,
     cpv4: str | None,
     antes_de: str | None,
-    limit: int = 50,
-) -> list[dict[str, Any]]:
-    """Contratos **adjudicados** del MISMO órgano, anteriores, con CPV4 igual.
+) -> tuple[str, list[object]] | None:
+    """Condición «mismo órgano, mismo CPV4 y antes», con sus parámetros; ``None`` si falta algo.
 
     Las tres condiciones son las que hacen que la palabra «predecesor» signifique
     algo: mismo comprador, mismo tipo de objeto, y antes en el tiempo. Sin la
@@ -85,18 +97,11 @@ def candidatos_a_predecesor(
     (v146): con ``lower(btrim(...))``, que no lo tiene, cada consulta de un
     órgano sin resolver recorría la tabla entera — y la competencia esperada de
     la ficha pregunta por el predecesor cada vez que se abre un expediente.
-
-    La identidad del adjudicatario (`adjudicatario_clave`, la de
-    :func:`competidor_sql`; `empresa_id` y NIF) viaja para que la competencia
-    esperada pueda marcar al incumbente entre los rivales, enlazar su dossier y
-    reconocer a la propia organización. La respuesta de `/similares` no la
-    publica.
     """
     if not cpv4:
-        return []
+        return None
     condiciones = [
         "l.id_externo <> %s",
-        "a.importe_adjudicado IS NOT NULL",
         "l.cpv LIKE %s",
         exclude_duplicados_presentacion_sql("l.id_externo"),
         # Un contrato menor no es el contrato anterior de una licitación.
@@ -114,13 +119,41 @@ def candidatos_a_predecesor(
     else:
         # Sin órgano no hay predecesor posible: devolverlo sería llamar
         # «predecesor» a un contrato de otro comprador.
-        return []
+        return None
 
     if antes_de:
         condiciones.append("COALESCE(l.fecha_publicacion, l.fecha_extraccion) < %s")
         params.append(antes_de)
+    return " AND ".join(condiciones), params
 
-    params.append(limit)
+
+def candidatos_a_predecesor(
+    *,
+    id_externo: str,
+    organo_id: int | None,
+    organo_contratacion: str | None,
+    cpv4: str | None,
+    antes_de: str | None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Contratos **adjudicados** del MISMO órgano, anteriores, con CPV4 igual.
+
+    La identidad del adjudicatario (`adjudicatario_clave`, la de
+    :func:`competidor_sql`; `empresa_id` y NIF) viaja para que la competencia
+    esperada pueda marcar al incumbente entre los rivales, enlazar su dossier y
+    reconocer a la propia organización. La respuesta de `/similares` no la
+    publica.
+    """
+    acotados = _anteriores_del_organo(
+        id_externo=id_externo,
+        organo_id=organo_id,
+        organo_contratacion=organo_contratacion,
+        cpv4=cpv4,
+        antes_de=antes_de,
+    )
+    if acotados is None:
+        return []
+    where, params = acotados
     sql = (
         f"SELECT {_COLS}, a.importe_adjudicado, a.nombre AS adjudicatario, "
         "       a.fecha_adjudicacion, a.empresa_id AS adjudicatario_empresa_id, "
@@ -130,12 +163,55 @@ def candidatos_a_predecesor(
         "JOIN adjudicaciones a ON a.licitacion_id = l.id_externo "
         "LEFT JOIN lotes lo ON lo.id = a.lote_id "
         "LEFT JOIN empresas e ON e.empresa_id = a.empresa_id "
-        "WHERE " + " AND ".join(condiciones) + " "
+        f"WHERE {where} AND a.importe_adjudicado IS NOT NULL "
         "ORDER BY COALESCE(l.fecha_publicacion, l.fecha_extraccion) DESC "
         "LIMIT %s"
     )
     with connect_read() as c:
-        return rows_to_dicts(c.execute(sql, params))
+        return rows_to_dicts(c.execute(sql, [*params, limit]))
+
+
+def posibles_anteriores(
+    *,
+    id_externo: str,
+    organo_id: int | None,
+    organo_contratacion: str | None,
+    cpv4: str | None,
+    antes_de: str | None,
+    limit: int = 500,
+) -> list[PosibleAnteriorRow]:
+    """Los que :func:`candidatos_a_predecesor` no ve: no consta quién ganó o por cuánto.
+
+    Sin los que siguen en plazo ni los que se sabe que acabaron sin contrato, desiertos o
+    anulados. De muchos la fuente no lo dice, o nunca los cerró, y salen aquí.
+    """
+    acotados = _anteriores_del_organo(
+        id_externo=id_externo,
+        organo_id=organo_id,
+        organo_contratacion=organo_contratacion,
+        cpv4=cpv4,
+        antes_de=antes_de,
+    )
+    if acotados is None:
+        return []
+    where, params = acotados
+    # Ni una lista de contratos menores (`AGR`) ni un anuncio previo son un concurso anterior.
+    # shortcut: se corta por fecha antes de mirar el título; el órgano y CPV4 con más tiene 117
+    # (2027-01-02). Ordenar aquí por parecido si alguno se acerca al límite.
+    sql = (
+        f"SELECT {_COLS}, (SELECT string_agg(DISTINCT a.nombre, '; ') FROM adjudicaciones a "
+        "                  WHERE a.licitacion_id = l.id_externo) AS adjudicatario "
+        "FROM licitaciones l "
+        f"WHERE {where} AND {abierta_hoy_sql('l')} IS NOT TRUE "
+        "AND COALESCE(l.estado, '') NOT IN ('AGR', 'PRE', 'CPM') "
+        "AND NOT EXISTS (SELECT 1 FROM adjudicaciones a WHERE a.licitacion_id = l.id_externo "
+        "                AND a.importe_adjudicado IS NOT NULL) "
+        f"AND {motivo_fallida_sql('l')} IS NULL "
+        "ORDER BY COALESCE(l.fecha_publicacion, l.fecha_extraccion) DESC "
+        "LIMIT %s"
+    )
+    with connect_read() as c:
+        return typed_rows(PosibleAnteriorRow, rows_to_dicts(c.execute(sql, [*params, limit])))
 
 
 def candidatos_a_similar(
