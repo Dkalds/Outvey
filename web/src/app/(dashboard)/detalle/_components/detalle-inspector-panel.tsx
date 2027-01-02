@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DetailInspector } from "@/components/detail-inspector";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
 import type { ModoInspector } from "../../radar/_hooks/use-media-query";
 import type { Licitacion } from "../_lib/en-plazo/filtros";
+import { enfocarFicha } from "../_lib/foco";
 import { DetalleFichaEnCamino } from "./detalle-ficha-en-camino";
 
 /**
@@ -47,6 +49,11 @@ export function DetalleInspectorPanel({
   onClose: () => void;
   onExpandir: () => void;
 }) {
+  // Quien entró con ⏎ antes de que llegara tiene el foco en el hueco, donde las flechas no mueven nada.
+  useEffect(() => {
+    if (document.activeElement?.matches("[data-ficha-anclada]")) enfocarFicha();
+  }, [licitacion]);
+
   if (!idExterno) return null;
   const cuerpo = licitacion ? (
     // Como en el Radar, una ficha por expediente: así el scroll y el «Preguntar» pendiente no

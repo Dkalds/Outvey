@@ -17,7 +17,7 @@ export const FIJA_ULTIMA =
 
 /** Al llegar con el tabulador a un control de una columna que se desplaza, no se queda debajo de las fijas. */
 export const A_LA_DERECHA_DE_LAS_FIJAS =
-  "[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-78 max-xl:[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-70 max-lg:[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-61";
+  "[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-78 max-xl:[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-65 max-lg:[&_:is(td+td+td,th+th+th,thead_td+td)_:is(button,a)]:scroll-ml-61";
 
 /** Un campo de los menús y de la hoja del móvil: su fondo es el del panel, así que lo que lo dibuja es el borde. */
 export const CAMPO_DE_MENU = "border-muted-foreground/70 h-8 px-2 max-md:h-11";
@@ -69,7 +69,7 @@ export function conLaFicha(estado: Estado, amplia: boolean): readonly Columna[] 
  * las columnas de entrada: sin ellos, lo que pinta el servidor cambiaría de ancho al hidratar.
  */
 export const ANCHO_MINIMO =
-  "min-w-[var(--minimo,70rem)] max-xl:min-w-[var(--minimo-estrecho,58rem)] max-lg:min-w-[var(--minimo-tableta,38.75rem)]";
+  "min-w-[var(--minimo,70rem)] max-xl:min-w-[var(--minimo-estrecho,55.25rem)] max-lg:min-w-[var(--minimo-tableta,37.75rem)]";
 
 /**
  * Las que en una tableta (`max-lg`) no caben: con las cinco de entrada, la que ordena quedaba
@@ -87,7 +87,8 @@ export function noCaben(estado: Estado): readonly Columna[] {
 
 /**
  * Cuánto mide como poco la tabla con estas columnas: lo que suman, las casillas y unos 220 px
- * de título (unos 155 en una tableta, y sin las que no caben).
+ * de título (172 por debajo de `xl`, para que a 1024 px quepan las de entrada; unos 155 en una
+ * tableta, y sin las que no caben).
  */
 export function minimosDe(columnas: readonly Columna[], fuera: readonly Columna[]): Readonly<Record<string, string>> {
   const suma = (de: readonly Columna[], cual: 0 | -1, base: number) => {
@@ -97,7 +98,7 @@ export function minimosDe(columnas: readonly Columna[], fuera: readonly Columna[
   };
   return {
     "--minimo": suma(columnas, 0, 78),
-    "--minimo-estrecho": suma(columnas, -1, 70),
+    "--minimo-estrecho": suma(columnas, -1, 65),
     "--minimo-tableta": suma(
       columnas.filter((c) => !fuera.includes(c)),
       -1,

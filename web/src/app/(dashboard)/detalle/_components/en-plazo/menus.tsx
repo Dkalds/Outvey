@@ -12,7 +12,7 @@ import { NOMBRE_COLUMNA, NOMBRE_GRUPO } from "../../_lib/en-plazo/titular";
 import type { ListaEnPlazo } from "../../_hooks/use-lista-en-plazo";
 import type { Mesa } from "../../_hooks/use-mesa";
 import { Familias, nombreDeOpcion } from "./familias";
-import { FileteMenu, FiltroDeColumna, OpcionMenu } from "./menu-columna";
+import { FileteMenu, MenuColumna, OpcionMenu } from "./menu-columna";
 
 /** Al pulsar un valor de una fila: quedarse con él, sumarlo a los que haya o quitarlo de la lista. */
 export function MenuValor({ mesa, d, valor }: { mesa: Mesa; d: Dimension; valor: string }) {
@@ -97,10 +97,7 @@ export function MenuAnadir({ mesa }: { mesa: Mesa }) {
         {elegida === "etiqueta" ? (
           <MenuEtiqueta mesa={mesa} />
         ) : (
-          <>
-            <h2 className="text-tf-body px-2 pb-1 font-semibold">{NOMBRE_COLUMNA[elegida]}</h2>
-            <FiltroDeColumna mesa={mesa} columna={elegida} />
-          </>
+          <MenuColumna mesa={mesa} columna={elegida} soloFiltro ocultable={false} />
         )}
       </div>
     );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Check, ChevronDown, Columns3, Download, Plus, Redo2, Rows3, Undo2, X } from "lucide-react";
+import { BellPlus, Bookmark, Check, ChevronDown, Columns3, Download, Plus, Redo2, Rows3, Undo2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Segmented } from "@/components/console/panel";
 import { CampanaDiferida } from "@/components/layout/menus-diferidos";
@@ -13,6 +13,7 @@ import { useUiStore } from "@/lib/ui-store";
 import { cn, formatNumber } from "@/lib/utils";
 import { puestos, SIN_FILTROS } from "../../_lib/en-plazo/filtros";
 import { enFrase } from "../../_lib/en-plazo/titular";
+import { useAvisarme } from "../../_hooks/use-aviso";
 import type { Mesa } from "../../_hooks/use-mesa";
 import { useVistasRapidas } from "../../_hooks/use-vistas-rapidas";
 import { CampoFrase } from "./campo-frase";
@@ -38,7 +39,7 @@ function ElegirPlazo({ mesa: { estado, filtrar }, className }: { mesa: Mesa; cla
  * lado o en una tableta, las fijas se quedan en el menú: el sitio es para el titular y la tabla.
  */
 function Vistas({ mesa }: { mesa: Mesa }) {
-  const { cambiar, abrir } = mesa;
+  const { abrir } = mesa;
   const rapidas = useVistasRapidas(mesa);
   const boton = useRef<HTMLButtonElement>(null);
   // La paleta de comandos también las abre («Vistas guardadas»), desde cualquier pantalla.
@@ -57,7 +58,7 @@ function Vistas({ mesa }: { mesa: Mesa }) {
       <ElegirPlazo mesa={mesa} className="md:hidden" />
       {/* Sueltas y con «+», no en un grupo cerrado: se suman entre ellas y a los demás filtros. */}
       <div role="group" aria-label="Vistas" className="flex flex-none gap-1.5 md:@max-6xl/banda:hidden">
-        {rapidas.map(({ nombre, puesta, deja, n }) => {
+        {rapidas.map(({ nombre, puesta, pulsar, n }) => {
           const Icono = puesta ? Check : Plus;
           return (
             <Button
@@ -66,7 +67,7 @@ function Vistas({ mesa }: { mesa: Mesa }) {
               size="sm"
               className="max-md:h-11 md:h-8"
               aria-pressed={puesta}
-              onClick={() => cambiar(deja)}
+              onClick={pulsar}
             >
               <Icono aria-hidden="true" />
               {nombre}
@@ -123,9 +124,16 @@ function Mando({
   icono: Icono,
   nombre,
   menu,
+  cede,
   className,
   ...props
-}: React.ComponentProps<typeof Button> & { icono: LucideIcon; nombre: string; menu?: boolean }) {
+}: React.ComponentProps<typeof Button> & {
+  icono: LucideIcon;
+  nombre: string;
+  menu?: boolean;
+  /** Sale al filtrar: en un portátil se queda ya en su icono, que con el nombre la fila saltaría de línea. */
+  cede?: boolean;
+}) {
   const texto = useRef<HTMLSpanElement>(null);
   const [aLaVista, setALaVista] = useState(false);
   return (
@@ -133,9 +141,20 @@ function Mando({
       {/* En un `span`, como en `BotonIcono`. */}
       <TooltipTrigger asChild>
         <span className={cn("inline-flex", className)}>
-          <Button variant="ghost" size="sm" className="md:h-8 @max-6xl/banda:w-8 @max-6xl/banda:px-0" {...props}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "md:h-8 @max-6xl/banda:w-8 @max-6xl/banda:px-0",
+              cede && "@max-[82rem]/banda:w-8 @max-[82rem]/banda:px-0",
+            )}
+            {...props}
+          >
             <Icono aria-hidden="true" />
-            <span ref={texto} className="flex items-center gap-1.5 @max-6xl/banda:sr-only">
+            <span
+              ref={texto}
+              className={cn("flex items-center gap-1.5 @max-6xl/banda:sr-only", cede && "@max-[82rem]/banda:sr-only")}
+            >
               {nombre}
               {menu && <ChevronDown aria-hidden="true" />}
             </span>
@@ -165,6 +184,7 @@ export function Banda({
   onExportar: () => void;
 }) {
   const { estado, filtrar, deshacer, rehacer, abrir, cargando, buscando, volverABuscar } = mesa;
+  const avisarme = useAvisarme(mesa);
   return (
     <header className={cn(MARCO, "@container/banda relative z-20 flex-none")}>
       {/* El alto es el de un titular de dos líneas: poner o quitar filtros no mueve la tabla. */}
@@ -198,6 +218,9 @@ export function Banda({
               }}
             />
           )}
+          {avisarme && (
+            <Mando icono={BellPlus} nombre="Avísame" aria-label="Avísame cuando salga otra" onClick={avisarme} cede />
+          )}
           <Filete />
           <BotonIcono icono={Undo2} nombre="Deshacer" disabled={!deshacer} onClick={() => deshacer?.()} />
           <BotonIcono icono={Redo2} nombre="Rehacer" disabled={!rehacer} onClick={() => rehacer?.()} />
@@ -225,7 +248,7 @@ export function Banda({
           />
         </div>
       </div>
-      <TrozosMovil mesa={mesa} />
+      <TrozosMovil mesa={mesa} avisarme={avisarme} />
     </header>
   );
 }

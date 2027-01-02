@@ -29,6 +29,7 @@ import {
 } from "../_lib/en-plazo/filtros";
 import { PARAMETROS_FILTROS } from "../_lib/en-plazo/filtros-url";
 import type { RotuloValor } from "../_lib/en-plazo/orden";
+import { alFiltrar } from "../_lib/en-plazo/vistas";
 import { cargarColumnas, recordarColumnas, restaurarColumnas, useColumnasRecordadas } from "./use-columnas-recordadas";
 import { useEnPlazo, type EnPlazo } from "./use-en-plazo";
 
@@ -192,7 +193,7 @@ export function useMesa(): Mesa {
   );
   const filtrar = useCallback(
     (filtros: Filtros, plazo?: Plazo) => {
-      if (!plazo) return cambiar({ filtros });
+      if (!plazo) return cambiar(alFiltrar(filtros, alDia.current, useColumnasRecordadas.getState()));
       const { plazo: este } = alDia.current;
       const { cols } = escribirEstado(alDia.current);
       const suyas = useColumnasRecordadas.getState();

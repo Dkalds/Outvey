@@ -70,6 +70,12 @@ describe.each(["claro", "oscuro"] as const)("tema %s", (tema) => {
     expect(ratioContraste(color(tema, "input"), color(tema, superficie))).toBeGreaterThanOrEqual(AA_GRAFICO);
   });
 
+  // Lo único, además del texto, que dice cuál está elegida. En una banda del marco, los tokens son los del oscuro.
+  it.each(["card", "background", "popover"])("--primary pasa 3:1 como borde de lo elegido sobre --%s", (fondo) => {
+    expect(ratioContraste(color(tema, "primary"), color(tema, fondo))).toBeGreaterThanOrEqual(AA_GRAFICO);
+    expect(ratioContraste(color("oscuro", "primary"), color("claro", "rail"))).toBeGreaterThanOrEqual(AA_GRAFICO);
+  });
+
   it("todos los --chart-* pasan 3:1 sobre la tarjeta", () => {
     const series = [...TEMAS[tema].keys()].filter((token) => /^chart-\d+$/.test(token));
     expect(series.length).toBeGreaterThanOrEqual(10);

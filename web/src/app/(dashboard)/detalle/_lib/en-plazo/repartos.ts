@@ -22,13 +22,14 @@ export type Casan = ReadonlySet<string> | null;
 const alfabetico = new Intl.Collator("es").compare;
 
 /**
- * Los valores de una columna, de más a menos sobre el total y no sobre lo filtrado:
- * así la lista no cambia de orden mientras se marca, y se acierta en el siguiente.
+ * Los valores de una columna, de más a menos entre las que dejan los filtros de las demás: en la
+ * cabecera caben tres, y han de ser los que más quedan. Lo marcado o excluido en la propia no
+ * cuenta: así la lista no cambia de orden mientras se marca, y se acierta en el siguiente.
  * Con una comunidad elegida, sus provincias van antes que las demás.
  */
 export function valoresDe(filas: readonly Fila[], filtros: Filtros, d: Dimension, casan: Casan = null) {
   const { si, no } = filtros.cortes[d];
-  const cuenta = new Map<string, { n: number; total: number }>();
+  const cuenta = new Map<string, { n: number; total: number; pasan: number }>();
   const cerca = new Set<string>();
   // El lugar son dos columnas que se leen juntas: cuenta las que saldrían al elegir también ese sitio.
   const conSitio = new Map<string, Filtros>();
@@ -47,8 +48,9 @@ export function valoresDe(filas: readonly Fila[], filtros: Filtros, d: Dimension
     if (d === "provincia" && filtros.cortes.ccaa.si.includes(fila.valores.ccaa[0])) cerca.add(fila.valores[d][0]);
     for (const valor of fila.valores[d]) {
       let suya = cuenta.get(valor);
-      if (!suya) cuenta.set(valor, (suya = { n: 0, total: 0 }));
+      if (!suya) cuenta.set(valor, (suya = { n: 0, total: 0, pasan: 0 }));
       suya.total += 1;
+      if (pasaLosDemas) suya.pasan += 1;
       // Con dos tecnologías, la que está fuera se lleva la licitación aunque se elija la otra.
       if (pasaLosDemas && !(no.length && fila.valores[d].some((otro) => otro !== valor && no.includes(otro)))) {
         suya.n += 1;
@@ -56,19 +58,22 @@ export function valoresDe(filas: readonly Fila[], filtros: Filtros, d: Dimension
     }
   }
   // Un valor elegido que hoy no tiene ninguna sigue en la lista: si no, no habría dónde quitarlo.
-  for (const valor of [...si, ...no]) if (!cuenta.has(valor)) cuenta.set(valor, { n: 0, total: 0 });
+  for (const valor of [...si, ...no]) if (!cuenta.has(valor)) cuenta.set(valor, { n: 0, total: 0, pasan: 0 });
   return [...cuenta]
+    .sort(
+      ([a, deA], [b, deB]) =>
+        Number(cerca.has(b)) - Number(cerca.has(a)) ||
+        deB.pasan - deA.pasan ||
+        deB.total - deA.total ||
+        alfabetico(a, b),
+    )
     .map(([valor, { n, total }]): ValorDeColumna => ({
       valor,
       n,
       total,
       dentro: si.includes(valor),
       fuera: no.includes(valor),
-    }))
-    .sort(
-      (a, b) =>
-        Number(cerca.has(b.valor)) - Number(cerca.has(a.valor)) || b.total - a.total || alfabetico(a.valor, b.valor),
-    );
+    }));
 }
 
 /** Los que caben en la cabecera: los primeros, y los que llevan filtro aunque no lo sean. */

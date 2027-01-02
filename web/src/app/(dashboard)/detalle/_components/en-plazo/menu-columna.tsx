@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, EyeOff, ListPlus, Rows3 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Columns3, EyeOff, ListPlus, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import type { Plazo } from "@/lib/plazo-licitaciones";
@@ -163,6 +163,24 @@ export function MenuColumna({
         </>
       )}
       <FiltroDeColumna mesa={mesa} columna={filtro} />
+      {/* Filtrar por lo que la tabla no enseña no deja ver por qué sale cada una.
+          shortcut: a la que está elegida pero no cabe (tableta, ficha al lado) no se le ofrece; lo dice el menú
+          «Columnas». Si alguien la echa en falta, aquí también. */}
+      {soloFiltro && !estado.columnas.includes(filtro) && (
+        <div className="max-md:hidden">
+          <FileteMenu />
+          <OpcionMenu
+            icono={<Columns3 aria-hidden="true" />}
+            onClick={() => {
+              cerrar();
+              // La primera: detrás de las demás podría quedar fuera de la vista.
+              cambiar({ columnas: [filtro, ...estado.columnas] });
+            }}
+          >
+            Ver su columna en la tabla
+          </OpcionMenu>
+        </div>
+      )}
       {!soloFiltro && (agrupable || ocultable) && (
         <>
           <FileteMenu />

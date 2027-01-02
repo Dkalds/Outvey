@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { BellPlus, X } from "lucide-react";
 import { useEtiquetas } from "@/hooks/use-etiquetas";
 import { cn } from "@/lib/utils";
 import { sinPuesto } from "../../_lib/en-plazo/filtros";
@@ -177,8 +177,8 @@ export function Titular({ mesa, cuantas, conFicha }: { mesa: Mesa; cuantas: numb
   );
 }
 
-/** Los filtros puestos, en una fila que se desliza. */
-export function TrozosMovil({ mesa }: { mesa: Mesa }) {
+/** Los filtros puestos, en una fila que se desliza, y pedir que avise de las próximas. */
+export function TrozosMovil({ mesa, avisarme }: { mesa: Mesa; avisarme: (() => void) | null }) {
   const lista = useTrozos(mesa);
   if (!lista.length) return null;
   return (
@@ -194,6 +194,19 @@ export function TrozosMovil({ mesa }: { mesa: Mesa }) {
           <Quitar mesa={mesa} trozo={trozo} className="grid h-full w-11 place-items-center" />
         </li>
       ))}
+      {avisarme && (
+        <li className="flex-none">
+          <button
+            type="button"
+            aria-label="Avísame cuando salga otra"
+            onClick={avisarme}
+            className="tf-pressable text-tf-meta flex h-11 items-center gap-2 rounded-md px-3 font-medium"
+          >
+            <BellPlus aria-hidden="true" className="h-4 w-4" />
+            Avísame
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

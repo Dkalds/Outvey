@@ -202,6 +202,15 @@ describe("los repartos de la cabecera", () => {
     expect(valoresALaVista(valoresDe(FILAS, f, "tecnologia"), 2).map((v) => v.valor)).toEqual(["SAP", "ORACLE"]);
   });
 
+  it("con filtros en otras columnas van delante los que más quedan; lo excluido en la propia no los mueve", () => {
+    const orden = (filtros: Filtros) => valoresDe(FILAS, filtros, "tecnologia").map(({ valor }) => valor);
+    expect(orden(SIN_FILTROS)).toEqual(["SAP", SIN_DATO, "MICROSOFT", "ORACLE"]);
+    // Entre las que no publican importe, la única es la de Microsoft.
+    const sinImporte = conSinDato(conTramo(SIN_FILTROS, "importe", [1e9, null]), "importe", true);
+    expect(orden(sinImporte)).toEqual(["MICROSOFT", "SAP", SIN_DATO, "ORACLE"]);
+    expect(orden(conValor(sinImporte, "tecnologia", "MICROSOFT", "excluye"))).toEqual(orden(sinImporte));
+  });
+
   it("arrastrar sobre el importe acota lo que se ve, y se vuelve a pintar igual", () => {
     const escala = escalaDe("importe", HOY, FILAS, String);
     const tramo = tramoEntre(escala, 7, 6); // de 100 a 500 mil, arrastrado al revés

@@ -1,5 +1,5 @@
 /** CU-02 — el inspector de Licitaciones desde el clic: mientras llega la ficha y cuando no llega. */
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
@@ -8,6 +8,7 @@ vi.mock("@/components/detail-inspector", () => ({
     <>
       <h2>Entera: {licitacion.titulo}</h2>
       <button aria-label="Cerrar ficha" />
+      <div role="region" aria-label={licitacion.titulo} data-ficha-cuerpo="" tabIndex={-1} />
     </>
   ),
 }));
@@ -36,7 +37,13 @@ function pintar(props: Partial<ComponentProps<typeof DetalleInspectorPanel>> = {
       {...otras}
     />
   );
-  const { rerender } = render(panel(props));
+  // El hueco que le guarda `detalle-espacio.tsx`.
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <div data-ficha-anclada="" tabIndex={-1}>
+      {children}
+    </div>
+  );
+  const { rerender } = render(panel(props), { wrapper });
   return { ...fns, pasarA: (otras: typeof props) => rerender(panel(otras)) };
 }
 const ficha = () => within(screen.getByRole("complementary", { name: "Ficha de la licitación" }));
@@ -76,6 +83,14 @@ it("el foco que estaba dentro se queda en la ficha al reintentar y al llegar; el
   pasarA(ENTERA);
   await Promise.resolve();
   expect(document.body).toHaveFocus();
+});
+
+it("si se entró en la ficha antes de que llegara, al llegar el foco pasa a la caja que se desplaza", () => {
+  const { pasarA } = pintar();
+  const hueco = document.querySelector<HTMLElement>("[data-ficha-anclada]")!;
+  hueco.focus();
+  pasarA({ licitacion: { id_externo: "a", titulo: "Soporte SAP" } as LicitacionDetail });
+  expect(screen.getByRole("region", { name: "Soporte SAP" })).toHaveFocus();
 });
 
 it("de un enlace a una que no está en la lista, dice su expediente", () => {

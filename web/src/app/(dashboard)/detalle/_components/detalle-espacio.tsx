@@ -41,8 +41,11 @@ export function DetalleEspacio({
   filas,
   onIr,
   seleccionadas,
+  enLista,
+  cuantas,
   todasMarcadas,
   onAlternarTodas,
+  onMarcarLista,
   onExportar,
   onSeguir,
   onLimpiar,
@@ -59,8 +62,13 @@ export function DetalleEspacio({
   filas: ReadonlyArray<{ id_externo: string }>;
   onIr: (indice: number, id: string) => void;
   seleccionadas: readonly Licitacion[];
+  /** De las seleccionadas, las que cumplen los filtros de ahora. */
+  enLista: number;
+  /** Las de la lista entera, también las que aún no se han pintado. */
+  cuantas: number;
   todasMarcadas: boolean;
   onAlternarTodas: () => void;
+  onMarcarLista: () => void;
   /** Exporta las seleccionadas. */
   onExportar: () => void;
   onSeguir: (ids: string[]) => void;
@@ -69,6 +77,7 @@ export function DetalleEspacio({
   children: ReactNode;
 }) {
   const { detailId, ficha, intencion, comparando, dejarDeComparar } = pantalla;
+  const anclada = detailId != null && pantalla.modo === "anclado";
   const limpiar = () => {
     onLimpiar();
     dejarDeComparar();
@@ -95,9 +104,17 @@ export function DetalleEspacio({
             {children}
             {/* El ancho de la ficha anclada se guarda aquí, y no en su trozo: al llegar, la tabla no salta. */}
             <div
+              // Otro al cerrarse: si tenía el foco, lo suelta y vuelve a la fila.
+              key={anclada ? "anclada" : "suelta"}
+              {...(anclada && {
+                role: "group",
+                "aria-label": "Ficha al lado de la lista",
+                "data-ficha-anclada": "",
+                tabIndex: -1,
+              })}
               className={
-                detailId && pantalla.modo === "anclado"
-                  ? "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none"
+                anclada
+                  ? "bg-card flex w-[clamp(30rem,40vw,46rem)] flex-none focus-visible:-outline-offset-2!"
                   : "contents"
               }
             >
@@ -117,8 +134,11 @@ export function DetalleEspacio({
 
         <DetalleSeleccion
           seleccionadas={seleccionadas.length}
+          enLista={enLista}
+          cuantas={cuantas}
           todasMarcadas={todasMarcadas}
           onAlternarTodas={onAlternarTodas}
+          onMarcarLista={onMarcarLista}
           onComparar={pantalla.comparar}
           onExportar={onExportar}
           onSeguir={() => {

@@ -23,7 +23,7 @@ const GENERAL_SHORTCUTS: ShortcutRow[] = [
 const LICITACIONES_SHORTCUTS: ShortcutRow[] = [
   { keys: ["J"], description: "Bajar a la siguiente" },
   { keys: ["K"], description: "Subir a la anterior" },
-  { keys: ["⏎"], description: "Abrir la ficha" },
+  { keys: ["⏎"], description: "Abrir la ficha; otra vez, entrar en ella" },
   { keys: ["S"], description: "Seguir; queda en Mi Watchlist" },
   { keys: ["Mayús", "clic"], description: "Ordenar también por esa columna" },
   { keys: ["Ctrl", "Z"], description: "Deshacer el último cambio de la lista" },
