@@ -2,11 +2,15 @@
 
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { Aviso } from "@/components/console/panel";
+import { Button } from "@/components/ui/button";
 import type { LicitacionDetail } from "@/lib/licitacion-detail";
+import { getErrorMessage } from "@/lib/query-feedback";
 import { cn } from "@/lib/utils";
 import { pasosDeFicha } from "../_hooks/use-ficha-completa";
 import type { FichaEnPantalla } from "../_hooks/use-ficha-en-pantalla";
 import type { Licitacion } from "../_lib/en-plazo/filtros";
+import { enfocarCursor } from "../_lib/foco";
 import { usePieza } from "../_hooks/use-pieza";
 import { DetalleFichaCompleta } from "./detalle-ficha-completa";
 import { DetalleFichaEnCamino } from "./detalle-ficha-en-camino";
@@ -72,7 +76,7 @@ export function DetalleEspacio({
   // Sin él tampoco llega su hoja: en una tableta, la ficha que lo dice va encima de la tabla en el mismo lado.
   const sinInspector = !Inspector && inspector.caida;
   const anclado = pantalla.modo === "anclado";
-  const { Pieza: Seleccion } = usePieza(cargarSeleccion, String(seleccionadas.length));
+  const { Pieza: Seleccion, ...seleccion } = usePieza(cargarSeleccion, String(seleccionadas.length));
   const limpiar = () => {
     onLimpiar();
     dejarDeComparar();
@@ -137,6 +141,28 @@ export function DetalleEspacio({
           </>
         )}
 
+        {seleccionadas.length > 0 && seleccion.error !== null && (
+          <Aviso
+            tone="danger"
+            title="No se pudieron cargar las acciones de la selección"
+            className="bg-card fixed inset-x-3 bottom-[calc(68px+var(--alto-barra-inferior))] z-40 mx-auto w-fit shadow-md max-md:bottom-[calc(12px+var(--alto-barra-inferior))]"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // El aviso se quita con el foco dentro: se lleva antes a la licitación del cursor.
+                  enfocarCursor({ preventScroll: true });
+                  seleccion.reintentar();
+                }}
+              >
+                Reintentar
+              </Button>
+            }
+          >
+            {getErrorMessage(seleccion.error)}
+          </Aviso>
+        )}
         {Seleccion && (
           <Seleccion
             seleccionadas={seleccionadas.length}

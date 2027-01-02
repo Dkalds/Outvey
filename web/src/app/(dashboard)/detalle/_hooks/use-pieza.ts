@@ -19,7 +19,7 @@ export function usePieza<P>(
 ) {
   const [Pieza, setPieza] = useState(() => deEntrada);
   const [caida, setCaida] = useState<{ de: string | null; error: unknown } | null>(null);
-  const error = caida?.de === de ? caida.error : null;
+  const error = !Pieza && caida?.de === de ? caida.error : null;
   useEffect(() => {
     if (!cargar || Pieza || error) return;
     cargar().then(

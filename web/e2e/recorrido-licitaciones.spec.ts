@@ -130,16 +130,36 @@ for (const ancho of [1280, 1024]) {
   });
 }
 
-test("si no llega la barra de selección la lista sigue, y al marcar otra fila se vuelve a pedir", async ({ page }) => {
-  const { caidos, recuperar } = await tirarTrozos(page, /Limpiar selección/);
-  await page.goto("/detalle");
-  const casillas = page.getByRole("row").getByRole("checkbox", { name: /^Seleccionar / });
-  await expect.poll(() => caidos.length, { timeout: 20_000 }).toBeGreaterThan(0);
-  await casillas.nth(1).click();
-  recuperar();
-  await casillas.nth(2).click();
-  await expect(page.getByRole("button", { name: "Limpiar selección" })).toBeVisible();
-});
+for (const [como, volverAPedir] of [
+  [
+    "al marcar otra fila",
+    (page: Page) =>
+      page
+        .getByRole("checkbox", { name: /^Seleccionar / })
+        .nth(3)
+        .click(),
+  ],
+  ["al reintentar", (page: Page) => page.getByRole("button", { name: "Reintentar" }).press("Enter")],
+] as const) {
+  test(`si no llega la barra de selección la lista sigue, lo dice, y ${como} se vuelve a pedir`, async ({ page }) => {
+    const { caidos, recuperar } = await tirarTrozos(page, /Limpiar selección/);
+    await page.goto("/detalle");
+    await expect.poll(() => caidos.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await page
+      .getByRole("row")
+      .getByRole("checkbox", { name: /^Seleccionar / })
+      .nth(1)
+      .click();
+    const aviso = page.getByText("No se pudieron cargar las acciones de la selección");
+    await expect(aviso).toBeVisible();
+
+    recuperar();
+    await volverAPedir(page);
+    await expect(page.getByRole("group", { name: "Selección" })).toBeVisible();
+    await expect(aviso).toBeHidden();
+    await expect(page.locator("body")).not.toBeFocused();
+  });
+}
 
 // El titular dice los filtros y «Quitar todos» aparece con el primero: si algo saltara de línea, la tabla bajaría.
 for (const ancho of [768, 1130, 1280]) {

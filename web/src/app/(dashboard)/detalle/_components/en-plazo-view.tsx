@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDataFreshness } from "@/hooks/use-data-freshness";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useDensity } from "@/lib/density";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { filasDe } from "../_lib/en-plazo/estado";
 import type { Fila } from "../_lib/en-plazo/filtros";
@@ -157,9 +158,9 @@ export function EnPlazoView() {
   const esperando = mesa.cargando || (mesa.buscando && filtradas.length === 0);
 
   const exportar = (filas: readonly Fila[], nombre: string) =>
-    void Promise.all([import("./detalle-seleccion"), import("../_lib/en-plazo/csv")]).then(
-      ([{ descargarCsv }, { csvDeLista }]) => descargarCsv(csvDeLista(filas, estado, rotulo), nombre),
-    );
+    void Promise.all([import("./detalle-seleccion"), import("../_lib/en-plazo/csv")])
+      .then(([{ descargarCsv }, { csvDeLista }]) => descargarCsv(csvDeLista(filas, estado, rotulo), nombre))
+      .catch(() => toast.error("No se pudo exportar la lista", { description: "Recarga la página y repítelo." }));
   const exportarLista = () => exportar(filtradas, `licitaciones_${plazo}`);
   const nombres = NOMBRE_PLAZO[plazo][1];
   const conFicha = modo === "anclado" && detailId != null;

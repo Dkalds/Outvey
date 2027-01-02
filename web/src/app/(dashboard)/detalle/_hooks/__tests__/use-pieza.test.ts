@@ -32,6 +32,16 @@ it("lo que vuelve a fallar lo dice, y no insiste hasta que se reintenta", async 
   await waitFor(() => expect(result.current.Pieza).toBe(Panel));
 });
 
+it("con la pieza ya aquí no se vuelve a decir el fallo de antes", async () => {
+  const cargar = vi.fn().mockRejectedValueOnce(sinRed).mockResolvedValue(Panel);
+  const { result, rerender } = renderHook(({ de }) => usePieza(cargar, de), { initialProps: { de: "a" } });
+  await waitFor(() => expect(result.current.error).toBe(sinRed));
+  rerender({ de: "b" });
+  await waitFor(() => expect(result.current.Pieza).toBe(Panel));
+  rerender({ de: "a" });
+  expect(result.current.error).toBeNull();
+});
+
 it("no pide lo que aún no hace falta, ni lo que ya tiene", () => {
   const cargar = vi.fn();
   expect(renderHook(() => usePieza(null, null)).result.current.Pieza).toBeNull();
