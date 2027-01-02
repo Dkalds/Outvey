@@ -67,6 +67,7 @@ Los horarios son UTC. El porqué, cuando lo hay, está en la cabecera del ficher
 | `puntuaciones_acta` | cola | tenderflow-api (ADR-028 §G) |
 | `indexado_adjunto` | cola | tenderflow-api (ADR-028 §G) |
 | `revision_documento` | cola | tenderflow-api (ADR-028 §G) |
+| `borrador_memoria` | cola | tenderflow-api (ADR-028 §G) |
 | `solicitud_acceso` | cola | tenderflow-api (ADR-028 §G) |
 | `acceso_invitado` | cola | tenderflow-api (ADR-028 §G) |
 | `custodia` | cola | tenderflow-api (ADR-028 §G) |
@@ -77,7 +78,7 @@ Los horarios son UTC. El porqué, cuando lo hay, está en la cabecera del ficher
 | `avisos_push` | cola | tenderflow-api (ADR-028 §G) |
 | `paso_pipeline` | pipeline | cierre de la pasada (Actions) |
 
-**30 jobs, todos con plano verificado.**
+**31 jobs, todos con plano verificado.**
 
 ## Ratchet TID251 — acceso directo a BD fuera de repositories
 
@@ -109,9 +110,9 @@ Los horarios son UTC. El porqué, cuando lo hay, está en la cabecera del ficher
 
 ## Superficie de la API
 
-**389 endpoints** expuestos.
+**391 endpoints** expuestos.
 
-Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada uno con su motivo: **111** (`scripts/check_api_surface.py`).
+Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada uno con su motivo: **113** (`scripts/check_api_surface.py`).
 
 <details><summary>Ver listado</summary>
 
@@ -447,6 +448,8 @@ Línea base congelada: **278** (solo puede decrecer). Añadidos después, cada u
 | GET | `/api/v1/pursuits/{pursuit_id}/kit/documentos/{plantilla}` |
 | GET | `/api/v1/pursuits/{pursuit_id}/kit/documentos/{plantilla}.docx` |
 | POST | `/api/v1/pursuits/{pursuit_id}/kit/responsable` |
+| GET | `/api/v1/pursuits/{pursuit_id}/memoria` |
+| POST | `/api/v1/pursuits/{pursuit_id}/memoria` |
 | GET | `/api/v1/pursuits/{pursuit_id}/preguntas` |
 | POST | `/api/v1/pursuits/{pursuit_id}/preguntas` |
 | PATCH | `/api/v1/pursuits/{pursuit_id}/preguntas/{clave}` |

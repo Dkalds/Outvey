@@ -59,6 +59,10 @@ _POR_USER_ID = {
     "services.gdpr._pursuit_repo.anonymize_user_references": call(5),
     "services.gdpr._pursuit_task_repo.anonymize_user_references": call(5),
     "services.gdpr._organization_repo.remove_memberships_for_user": call(5),
+    # Por la organización personal, la 9: la fila no dice quién la escribió.
+    "services.gdpr.pursuit_memoria.borrar_de_organizacion": call(9),
+    # En cada organización suya, antes de salir de ella: después ya no se sabe cuáles eran.
+    "services.gdpr.pursuit_memoria.olvidar_a": call(9, 5),
 }
 _OTROS_BORRADOS = (
     "services.gdpr._watchlist_repo",
@@ -84,6 +88,13 @@ def test_el_borrado_alcanza_todo_lo_que_se_guarda_por_user_id(
     with ExitStack() as pila:
         for ruta in _OTROS_BORRADOS:
             pila.enter_context(patch(ruta))
+        pila.enter_context(patch("services.gdpr._organization_repo.personal_de", return_value=9))
+        pila.enter_context(
+            patch(
+                "services.gdpr._organization_repo.export_memberships_for_user",
+                return_value=[{"organization_id": 9}],
+            )
+        )
         dobles = {ruta: pila.enter_context(patch(ruta)) for ruta in _POR_USER_ID}
         gdpr.anonymize_user_data("clave", user_id=user_id)
 

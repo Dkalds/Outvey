@@ -187,6 +187,7 @@ def _sembrar(quien: str, client: TestClient | None = None) -> Equipo:
         exp,
         required_documents=[hecho(pliego, "DEUC", name="DEUC", scope="sobre_a")],
         certifications=[hecho(pliego, "ISO 27001", name="ISO 27001", scope="company")],
+        award_criteria=[hecho(pliego, "Plan", name="Plan", criterion_type="judgement")],
     )
     pid = int(abrir_oportunidad(duena, exp, oid)["id"])
     presentar(duena, pid, oid=oid, motivo=marca, offer_price_eur=1000)
@@ -260,6 +261,16 @@ def _sembrar(quien: str, client: TestClient | None = None) -> Equipo:
         created_at=_ALTA,
         payload_json="{}",
         estado="failed",
+    )
+    ids["apartado_id"] = insertar(
+        "pursuit_memoria",
+        organization_id=oid,
+        pursuit_id=pid,
+        clave="plan",
+        orden=1,
+        criterio="Plan",
+        estado="listo",
+        texto_ia=marca,
     )
     ids["job_id"] = insertar("jobs", tipo="export_pdf", payload_json="{}", organization_id=oid)
     for para in ("invitation_id", "invitacion_a_reenviar"):
@@ -742,6 +753,12 @@ _CAMPOS: list[Campo] = [
         ("responsable_user_id",),
         lambda yo, o: ({}, {"clave": yo["papel"], "responsable_user_id": o["persona"]}),
         _NO_ES_DEL_EQUIPO,
+    ),
+    Campo(
+        "POST /api/v1/pursuits/{pursuit_id}/memoria",
+        ("apartado_id",),
+        lambda yo, o: ({}, {"apartado_id": o["apartado_id"]}),
+        "no existe en esta memoria",
     ),
     _control("oferta_id", lambda yo, o: o["attachment_id"]),
     _control("justificante_id", lambda yo, o: o["attachment_id"]),

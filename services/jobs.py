@@ -81,6 +81,9 @@ TIPO_INDEXADO_ADJUNTO = "indexado_adjunto"
 #: Revisión de UN documento de la oferta contra su pliego (CU-64). La pide una persona
 #: con ``services.revision_oferta.pedir``.
 TIPO_REVISION_DOCUMENTO = "revision_documento"
+#: Los apartados de la memoria técnica que falten por redactar en UNA oportunidad
+#: (ADR-057). Lo encola ``services.memoria_tecnica.pedir_borrador``.
+TIPO_BORRADOR_MEMORIA = "borrador_memoria"
 #: Revisión de UNA solicitud de acceso con la regla del correo corporativo
 #: (``services.concesion_automatica``). La encola el formulario público después
 #: de responder; el payload lleva solo el id, nunca la dirección.
@@ -128,6 +131,9 @@ class TipoJob:
     handler: str
     clave_dedupe: str | None
     descripcion: str
+    #: ``False``: solo deduplica contra el que espera turno. El que ya corre pudo mirar lo
+    #: pendiente antes de que llegara esto, y darlo por equivalente lo dejaría sin trabajo.
+    dedupe_en_marcha: bool = True
 
 
 #: Tipos que **pide un usuario** y consume el worker de Render.
@@ -175,6 +181,13 @@ TIPOS_A_DEMANDA: dict[str, TipoJob] = {
         # Quien la pide ya mira si hay otra en marcha, antes de marcarla pendiente.
         clave_dedupe=None,
         descripcion="Revisa un documento de la oferta contra su pliego.",
+    ),
+    TIPO_BORRADOR_MEMORIA: TipoJob(
+        nombre=TIPO_BORRADOR_MEMORIA,
+        handler="scheduler.worker:ejecutar_borrador_memoria",
+        clave_dedupe="pursuit_id",
+        descripcion="Redacta un apartado de una memoria técnica (LLM) y, si quedan, sigue.",
+        dedupe_en_marcha=False,
     ),
     TIPO_SOLICITUD_ACCESO: TipoJob(
         nombre=TIPO_SOLICITUD_ACCESO,
@@ -333,13 +346,23 @@ class CuotaDeJobsExcedida(RuntimeError):
 #: cola es un FIFO global: sin tope por organización, una sola puede dejar sin
 #: turno a las demás (auditoría de seguridad 2026-11, G1-2-4 / G1-3-3).
 TIPOS_CON_CUOTA: frozenset[str] = frozenset(
-    {TIPO_FICHA_PLIEGO, TIPO_EXPORT_PDF, TIPO_INDEXADO_ADJUNTO, TIPO_REVISION_DOCUMENTO}
+    {
+        TIPO_FICHA_PLIEGO,
+        TIPO_EXPORT_PDF,
+        TIPO_INDEXADO_ADJUNTO,
+        TIPO_REVISION_DOCUMENTO,
+        TIPO_BORRADOR_MEMORIA,
+    }
 )
 
 #: Jobs ``pending``/``running`` por organización y tipo. shortcut: constante fija
 #: y no ajuste, 20 cubre el uso humano de una consola; subirla a ajuste si una
 #: organización legítima la toca.
 MAX_JOBS_ACTIVOS_POR_ORG = 20
+
+#: Los que tienen uno menor: cada memoria son hasta tres minutos de modelo por apartado y
+#: vuelve a la cola mientras le queden.
+CUPO_PROPIO: dict[str, int] = {TIPO_BORRADOR_MEMORIA: 3}
 
 
 def _cargar_json(crudo: str | None) -> dict[str, Any]:
@@ -402,8 +425,12 @@ def enqueue(
     organization_id: int | None = None,
     run_after: datetime | None = None,
     deduplicar: bool = True,
+    continuacion: bool = False,
 ) -> int:
     """Encola un job y devuelve su id (o el del equivalente ya en cola).
+
+    ``continuacion`` es para el handler que deja el resto de su trabajo al final de la
+    cola: no gasta cupo, porque ocupa el sitio del que acaba.
 
     La deduplicación es un ``SELECT`` seguido de un ``INSERT`` y no un índice
     único: dos peticiones simultáneas pueden colarse ambas. El coste de esa
@@ -416,8 +443,8 @@ def enqueue(
         JobDesconocido: si el tipo no está declarado. Encolar un tipo que nadie
             sabe ejecutar dejaría una fila girando hasta agotar intentos.
         CuotaDeJobsExcedida: si la organización ya tiene
-            :data:`MAX_JOBS_ACTIVOS_POR_ORG` jobs activos de un tipo de
-            :data:`TIPOS_CON_CUOTA`. Se comprueba **después** de la
+            :data:`MAX_JOBS_ACTIVOS_POR_ORG` jobs activos (o su :data:`CUPO_PROPIO`) de
+            un tipo de :data:`TIPOS_CON_CUOTA`. Se comprueba **después** de la
             deduplicación: repetir una petición ya en cola no gasta cupo.
     """
     declarado = TIPOS.get(tipo)
@@ -433,14 +460,15 @@ def enqueue(
                 valor=str(valor),
                 organization_id=organization_id,
                 filtrar_organizacion=True,
+                en_marcha=declarado.dedupe_en_marcha,
             )
             if existente is not None:
                 log.info("job_deduplicado", tipo=tipo, job_id=int(existente["id"]))
                 return int(existente["id"])
 
-    if organization_id is not None and tipo in TIPOS_CON_CUOTA:
+    if organization_id is not None and tipo in TIPOS_CON_CUOTA and not continuacion:
         activos = _repo.contar_activos(tipo=tipo, organization_id=organization_id)
-        if activos >= MAX_JOBS_ACTIVOS_POR_ORG:
+        if activos >= CUPO_PROPIO.get(tipo, MAX_JOBS_ACTIVOS_POR_ORG):
             log.warning("job_cuota_excedida", tipo=tipo, organization_id=organization_id)
             raise CuotaDeJobsExcedida(
                 f"Tu organización ya tiene {activos} trabajos de este tipo en cola. "

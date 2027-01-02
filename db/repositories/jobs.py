@@ -361,10 +361,12 @@ class JobsRepository:
         organization_id: int | None = None,
         filtrar_organizacion: bool = False,
         anticipadas: bool = True,
+        en_marcha: bool = True,
     ) -> JobRow | None:
         """Job ``pending``/``running`` de ese tipo cuyo payload lleva ``campo=valor``.
 
-        Con ``anticipadas=False`` no cuenta el que lleva ``anticipada`` y espera turno.
+        Con ``anticipadas=False`` no cuenta el que lleva ``anticipada`` y espera turno; con
+        ``en_marcha=False``, el que ya corre.
 
         Sirve a dos cosas a la vez, y por eso es una sola consulta: la
         deduplicación al encolar (dos clics en «Extraer ficha» no lanzan dos
@@ -404,8 +406,11 @@ class JobsRepository:
             fila = c.execute(
                 f"SELECT {_SELECT} FROM jobs "
                 "WHERE tipo = %s AND estado IN ('pending', 'running') "
-                "AND payload_json::jsonb ->> %s = %s" + filtro_org + filtro_anticipadas + " "
-                "ORDER BY id LIMIT 1",
+                "AND payload_json::jsonb ->> %s = %s"
+                + filtro_org
+                + filtro_anticipadas
+                + ("" if en_marcha else " AND estado = 'pending'")
+                + " ORDER BY id LIMIT 1",
                 tuple(params),
             ).fetchone()
         return _fila(fila) if fila else None

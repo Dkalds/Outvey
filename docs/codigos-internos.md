@@ -55,7 +55,7 @@ estás leyendo, es la otra.
 | `D30` | Go/no-go: cinco criterios fijos con pesos por organización |
 | `D31` | Preautorización de migraciones y workflows de aquel plan; sin efecto hoy: manda `AGENTS.md` §6 |
 | `D32` | Los hitos del procedimiento no se construyen: CODICE no publica los eventos de apertura (0 % de 735 entradas medidas) |
-| `D33` | El guion de la oferta técnica es un esquema de puntos con citas, nunca prosa |
+| `D33` | El guion de la oferta técnica es un esquema de puntos con citas, nunca prosa; el borrador de la memoria sí la lleva ([ADR-057](adr/ADR-057-borrador-de-la-memoria-tecnica.md)) |
 | `D34` | Probabilidad por etapa con valores por defecto, editable por owner y admin |
 | `D35` | CRM por plantilla de webhook y CSV; conector nativo, solo a petición escrita |
 | `D36` | Sin boletín público hasta tener dominio propio y política para suscriptores |

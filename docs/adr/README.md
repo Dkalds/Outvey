@@ -43,7 +43,7 @@ el cuerpo.
 
 <!-- BEGIN indice-adr (generado por scripts/gen_adr_index.py — no editar a mano) -->
 
-**48 ADR**, de los cuales **44** están vigentes. `accepted` 44 · `rejected` 1 · `superseded` 3.
+**49 ADR**, de los cuales **45** están vigentes. `accepted` 45 · `rejected` 1 · `superseded` 3.
 
 Esta tabla se genera con `python scripts/gen_adr_index.py` a partir del frontmatter de cada ADR; CI la verifica con `--check`, igual que `make check-agent-docs` y la suite (`tests/test_unit_ratchet_indice_adr.py`). Un ADR sin `id` o `status` —o con un estado fuera del vocabulario— la hace fallar.
 
@@ -104,5 +104,6 @@ Esta tabla se genera con `python scripts/gen_adr_index.py` a partir del frontmat
 | [ADR-047](ADR-047-ampliar-contraer-y-ensayar.md) | Una migración se prepara en otra, se ensaya en una copia y las dependencias mayores entran solas | `accepted` | 2026-12-30 | — |
 | [ADR-049](ADR-049-cada-umbral-tiene-consecuencia.md) | Cada umbral de verdad del dato tiene una consecuencia, y solo se afloja solo si cambió el corpus | `accepted` | 2026-12-30 | — |
 | [ADR-050](ADR-050-identidad-outvey.md) | El producto se llama Outvey; lo que ya está conectado conserva el nombre anterior | `accepted` | 2026-12-30 | — |
+| [ADR-057](ADR-057-borrador-de-la-memoria-tecnica.md) | La IA redacta el borrador de la memoria técnica solo con el pliego, y el código quita lo que no se sostiene | `accepted` | 2027-01-02 | — |
 
 <!-- END indice-adr -->

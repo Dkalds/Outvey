@@ -21,7 +21,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
 from llm.catalogo import MARGEN_RAZONAMIENTO, es_candidato, familia_de
@@ -216,7 +216,9 @@ _ESPERA_CANDIDATO = 90.0
 # ``tests/test_tender_fact_sheet.py::test_extraction_question_fits_llm_limit``.
 MAX_QUESTION_LEN = 2000
 MAX_INTERNAL_QUESTION_LEN = 12_000
-_INTERNAL_PROMPT_MODES: frozenset[str] = frozenset({"extraction", "clasificacion", "resumen"})
+_INTERNAL_PROMPT_MODES: frozenset[str] = frozenset(
+    {"extraction", "clasificacion", "resumen", "memoria"}
+)
 _MIN_QUESTION_LEN = 3
 _MAX_DOCS = 50
 _MAX_HISTORY_MESSAGES = 20
@@ -537,7 +539,7 @@ def stream_llm_response(
     stop: threading.Event | None = None,
     datos_calculados: str = "",
     reservas: Sequence[str] = (),
-) -> Iterator[str]:
+) -> Generator[str]:
     """Genera tokens LLM en streaming delegando al proveedor correcto.
 
     Args:

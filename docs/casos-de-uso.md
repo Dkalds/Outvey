@@ -1381,6 +1381,22 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   recibe un aviso con el plazo de la nueva. Uno por concurso, y solo mientras admite
   ofertas.
 
+### CU-66 — Tener un primer borrador de la memoria técnica
+
+- **Quién:** equipo de preventa. **Dónde:** la oportunidad, por la API con la sesión
+  iniciada; todavía no tiene pantalla.
+- Pide el borrador y va viendo cómo se redacta, apartado a apartado. Hay uno por cada
+  criterio de juicio de valor del pliego, con su peso. Si el pliego no trae esos
+  criterios, lo dice y no propone otra estructura. Salen los de todos los lotes; si dos
+  comparten nombre, se ve lo que dice cada uno.
+- El texto sale solo del pliego. Lo que la IA afirma de la empresa se cambia por un hueco
+  «[Completar: …]» y se enseña aparte, igual que las cifras y los nombres sin fuente. No lo
+  detecta todo: hay que leerlo entero antes de presentarlo.
+- Puede pedir otra vez un solo apartado, sin que cambien los demás.
+- Si se acaba el uso de la IA a mitad, lo redactado se queda y luego sigue por donde iba.
+  Cada apartado cuenta en el uso de quien lo pidió.
+- Quien solo lee lo ve, pero no lo pide. Nada se envía a ningún sitio.
+
 ## Trazabilidad
 
 <!-- trazabilidad: generado por scripts/check_casos_uso.py — no editar a mano -->
@@ -1452,7 +1468,8 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
 | **CU-63** Ver quién se presentó y quién perdió | [test_escenario_licitadores.py](../tests/test_escenario_licitadores.py) (x2) | — | [ficha-licitadores.test.tsx](../web/src/components/ficha/__tests__/ficha-licitadores.test.tsx) |
 | **CU-64** Revisar un documento de la oferta antes de presentarlo | [test_escenario_revision_documento.py](../tests/test_escenario_revision_documento.py) | — | [test_unit_revision_oferta.py](../tests/test_unit_revision_oferta.py)<br>[oferta.test.tsx](../web/src/app/(dashboard)/oportunidades/[id]/__tests__/oferta.test.tsx) |
 | **CU-65** Llegar a la segunda vuelta de un concurso que nadie ganó | [test_escenario_relanzamientos.py](../tests/test_escenario_relanzamientos.py) | — | [test_resultados_sin_adjudicar.py](../tests/test_resultados_sin_adjudicar.py)<br>[ficha-relanzamiento.test.tsx](../web/src/components/ficha/__tests__/ficha-relanzamiento.test.tsx) |
+| **CU-66** Tener un primer borrador de la memoria técnica | [test_escenario_borrador_memoria.py](../tests/test_escenario_borrador_memoria.py) | — | — |
 
-**65 casos**, 65 con recorrido y 0 sin él (ver `SIN_RECORRIDO` en `scripts/check_casos_uso.py`).
+**66 casos**, 66 con recorrido y 0 sin él (ver `SIN_RECORRIDO` en `scripts/check_casos_uso.py`).
 
 <!-- fin trazabilidad -->

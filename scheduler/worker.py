@@ -25,8 +25,9 @@ Vida del lock
 de latir, no los que tardan. Si aun así dos workers llegaran a ejecutar el
 mismo job (la BD caída más de dos latidos), los handlers son idempotentes —el
 upsert de la ficha, el maquetado del PDF, el ``guardar`` de las puntuaciones del acta, que reemplaza el expediente
-entero, y el indexado de un adjunto, que sustituye sus fragmentos, lo son—, así
-que el peor caso es trabajo repetido, no dato corrupto.
+entero, el indexado de un adjunto, que sustituye sus fragmentos, y el apartado de
+una memoria, que reemplaza su borrador, lo son—, así que el peor caso es trabajo
+repetido (y, con el modelo, pagado dos veces), no dato corrupto.
 """
 
 from __future__ import annotations
@@ -359,6 +360,33 @@ def ejecutar_indexado_adjunto(job: Job) -> dict[str, object]:
         extraer=_paginas_de_adjunto,
         ultimo_intento=job.intentos >= jobs_max_intentos(),
     )
+
+
+def ejecutar_borrador_memoria(job: Job) -> dict[str, object]:
+    """Redacta un apartado de una memoria técnica y, si quedan, vuelve al final de la cola.
+
+    Un fallo del apartado, o quedarse sin IA, lo anota ``redactar_siguiente`` en él. Lo que
+    llega aquí y no se cura repitiendo es que la oportunidad ya no esté (ADR-057).
+    """
+    from services.jobs import JobSinReintento, enqueue
+    from services.memoria_tecnica import redactar_siguiente
+    from services.pursuits_reglas import PursuitNotFoundError
+
+    if job.organization_id is None:
+        raise JobSinReintento("borrador_memoria sin organización")
+    pursuit_id = int(job.payload["pursuit_id"])
+    try:
+        quedan = redactar_siguiente(job.organization_id, pursuit_id)
+    except PursuitNotFoundError as exc:
+        raise JobSinReintento(str(exc)) from exc
+    if quedan:
+        enqueue(
+            job.tipo,
+            {"pursuit_id": pursuit_id},
+            organization_id=job.organization_id,
+            continuacion=True,
+        )
+    return {"pursuit_id": pursuit_id, "quedan": quedan}
 
 
 def ejecutar_export_pdf(job: Job) -> dict[str, Any]:

@@ -6704,6 +6704,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pursuits/{pursuit_id}/memoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Borrador de la memoria técnica, apartado a apartado
+         * @description Lo redactado, sus fuentes, lo que hay que revisar y si sigue en marcha.
+         */
+        get: operations["get_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria_get"];
+        put?: never;
+        /**
+         * Encolar el borrador de la memoria, o un apartado otra vez
+         * @description Redacta lo que falte o, con ``apartado_id``, ese apartado otra vez.
+         */
+        post: operations["post_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pursuits/{pursuit_id}/preguntas": {
         parameters: {
             query?: never;
@@ -8346,6 +8370,35 @@ export interface components {
             objetivos?: components["schemas"]["ObjetivoSugerido"][];
         };
         /**
+         * ApartadoMemoria
+         * @description Un apartado: lo que pide el pliego y el borrador de la IA.
+         */
+        ApartadoMemoria: {
+            /** Avisos */
+            avisos?: components["schemas"]["AvisoBorrador"][];
+            /** Criterio */
+            criterio: string;
+            /** Descripcion */
+            descripcion?: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "pendiente" | "listo" | "error";
+            /** Fuentes */
+            fuentes?: components["schemas"]["FuentePliego"][];
+            /** Generado At */
+            generado_at?: string | null;
+            /** Id */
+            id: number;
+            /** Motivo */
+            motivo?: string | null;
+            /** Peso Pct */
+            peso_pct?: number | null;
+            /** Texto Ia */
+            texto_ia?: string | null;
+        };
+        /**
          * ArregloDelPerfil
          * @description El primer cambio que le falta a la licitación para ser para ti. Puede no bastar solo.
          */
@@ -8576,6 +8629,19 @@ export interface components {
             resource?: string | null;
             /** Ts */
             ts: string;
+        };
+        /**
+         * AvisoBorrador
+         * @description Algo que la comprobación quitó del borrador o que hay que mirar.
+         */
+        AvisoBorrador: {
+            /**
+             * Motivo
+             * @enum {string}
+             */
+            motivo: "empresa" | "cifra" | "nombre" | "enlace" | "compromiso" | "cita" | "sin_cita" | "precio";
+            /** Texto */
+            texto: string;
         };
         /**
          * AvisoDeExpediente
@@ -14225,6 +14291,20 @@ export interface components {
             ultimo_dato: string;
         };
         /**
+         * FuentePliego
+         * @description La página del pliego en la que se apoya una frase del borrador.
+         */
+        FuentePliego: {
+            /** Afirmacion */
+            afirmacion: string;
+            /** Documento Id */
+            documento_id: number;
+            /** Filename */
+            filename?: string | null;
+            /** Page Number */
+            page_number?: number | null;
+        };
+        /**
          * FueraDePlazo
          * @description Una lista por columna, todas en el orden de ``id_externo``.
          *
@@ -16124,6 +16204,30 @@ export interface components {
              * @description La URL que se pega en el asistente
              */
             url: string;
+        };
+        /**
+         * MemoriaTecnica
+         * @description El borrador entero y en qué punto está.
+         */
+        MemoriaTecnica: {
+            /** Apartados */
+            apartados?: components["schemas"]["ApartadoMemoria"][];
+            /**
+             * En Marcha
+             * @default false
+             */
+            en_marcha: boolean;
+            /** Licitacion Id */
+            licitacion_id: string;
+            /**
+             * Pliego Cambiado
+             * @default false
+             */
+            pliego_cambiado: boolean;
+            /** Pursuit Id */
+            pursuit_id: number;
+            /** Sin Estructura */
+            sin_estructura?: string | null;
         };
         /** MercadoResult */
         MercadoResult: {
@@ -18665,6 +18769,14 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /**
+         * PedirMemoria
+         * @description Qué se redacta: lo que falte o, con ``apartado_id``, ese apartado otra vez.
+         */
+        PedirMemoria: {
+            /** Apartado Id */
+            apartado_id?: number | null;
         };
         /**
          * PerdidaPorMotivo
@@ -43346,6 +43458,147 @@ export interface operations {
             };
             /** @description El documento no está en el kit de esta oportunidad */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Error: cualquier código no listado (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria_get: {
+        parameters: {
+            query?: {
+                organization_id?: number | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                pursuit_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoriaTecnica"];
+                };
+            };
+            /** @description La oportunidad es de otra organización */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La oportunidad no existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La petición no pasó la validación (``errors`` por campo). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Error: cualquier código no listado (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    post_pursuit_memoria_api_v1_pursuits__pursuit_id__memoria_post: {
+        parameters: {
+            query?: {
+                organization_id?: number | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                pursuit_id: number;
+            };
+            cookie?: {
+                session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedirMemoria"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoriaTecnica"];
+                };
+            };
+            /** @description La oportunidad es de otra organización o tu rol es de lectura */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description La oportunidad o el apartado no existen */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El pliego no trae criterios de juicio de valor, o falta su ficha */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Presupuesto LLM agotado, IA apagada o demasiados en cola */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

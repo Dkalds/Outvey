@@ -63,6 +63,9 @@ _HEAVY_ENDPOINT_PATTERNS: tuple[tuple[re.Pattern[str], int], ...] = (
     (re.compile(r"^/api/v1/organizations/[^/]+/alcance$"), 10),
     # /models/{name}/activate/{version}
     (re.compile(r"^/api/v1/models/[^/]+/activate/[^/]+$"), 10),
+    # Con el método delante solo cuenta ese: encolar el borrador pide hasta una redacción por
+    # apartado, y el GET de la misma ruta lo sondea la pantalla cada pocos segundos.
+    (re.compile(r"^POST /api/v1/pursuits/[^/]+/memoria$"), 10),
 )
 
 
@@ -227,8 +230,8 @@ def _rate_bucket(path: str, client: str) -> tuple[str, int | None]:
     return f"api:{client}", None
 
 
-def _regla_pesada(path: str) -> tuple[str, int] | None:
-    """Regla de endpoint pesado aplicable a ``path``: ``(etiqueta, límite)``.
+def _regla_pesada(path: str, method: str = "") -> tuple[str, int] | None:
+    """Regla de endpoint pesado aplicable a la petición: ``(etiqueta, límite)``.
 
     Si varias matchean gana la **más restrictiva** (el mínimo): pasarse de
     estricto cuesta un 429 recuperable, quedarse corto deja el endpoint caro sin
@@ -243,7 +246,7 @@ def _regla_pesada(path: str) -> tuple[str, int] | None:
     reglas: list[tuple[str, int]] = [
         (pattern.pattern, limit)
         for pattern, limit in _HEAVY_ENDPOINT_PATTERNS
-        if pattern.match(path)
+        if pattern.match(path) or pattern.match(f"{method} {path}")
     ]
     exact = _HEAVY_ENDPOINT_LIMITS.get(path)
     if exact is not None:
@@ -381,7 +384,7 @@ class RateLimitMiddleware:
         #
         # La etiqueta viene de la regla y no del path, así que el bypass por
         # path params que motivó el cubo por cliente sigue cerrado.
-        regla = _regla_pesada(path)
+        regla = _regla_pesada(path, conexion.scope.get("method", ""))
         if regla is None:
             effective_max = tope_propio or self._max
         else:
