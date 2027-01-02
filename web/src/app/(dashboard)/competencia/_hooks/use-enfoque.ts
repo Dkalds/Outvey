@@ -49,7 +49,10 @@ export function enfoque(
         ]
       : catalogo.length
         ? [todoElMercado, ...sueltas(catalogo).sort((a, b) => a.label.localeCompare(b.label, "es"))]
-        : [];
+        : foco === LO_PROPIO || foco === TODO_EL_MERCADO
+          ? []
+          : // Sin catálogo con que comprobarla, vale la tecnología del enlace.
+            [todoElMercado, { value: foco, label: nombreCortoTecnologia(foco) }];
   // Cambiar el ámbito puede dejar fuera lo que estaba elegido.
   const elegido = opciones.some((o) => o.value === foco) ? foco : (opciones[0]?.value ?? LO_PROPIO);
   const base = delAmbito.length ? delAmbito : propias;

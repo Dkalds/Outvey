@@ -23489,7 +23489,7 @@ export interface components {
             licitacion_id?: string | null;
             /**
              * Motivo
-             * @description Por qué le toca a la organización, como en el correo. Null si no le toca.
+             * @description Por qué le toca a la organización, como en el correo. Null si no le toca o si no se pudo comprobar.
              */
             motivo?: string | null;
             /**

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.concurrency import run_db
 from api.cupo_busqueda import con_cupo_de_busqueda
 from api.routes.dual_auth import require_any_auth
+from api.tenancy import resolver_organizacion
 from observability.logging import get_logger
 from services.cuentas import (
     anadir_organos,
@@ -41,6 +42,7 @@ from services.cuentas import (
     quitar_organo,
     resumen_cuentas,
 )
+from shared.cache import ainvalidate_organization_scoped
 from shared.dto import (
     CuentaObjetivo,
     CuentaObjetivoCreate,
@@ -95,6 +97,12 @@ def _user_id(ctx: Principal) -> int:
     return int(ctx["user_id"])
 
 
+async def _refrescar_novedades(ctx: Principal, organization_id: int | None) -> None:
+    """Las novedades de las empresas vigiladas dicen «en X, que sigues»."""
+    resuelta, _ = await resolver_organizacion(_user_id(ctx), organization_id)
+    await ainvalidate_organization_scoped("analytics", "get_watchlist_movimientos", resuelta)
+
+
 # ── Cuentas objetivo (F1.5) ─────────────────────────────────────────────────
 
 
@@ -139,7 +147,7 @@ async def post_cuenta(
     obligaría al cliente a tratar dos casos que para el usuario son el mismo
     —«ya lo sigo»— y el estado final es idéntico.
     """
-    return await run_db(
+    cuenta = await run_db(
         crear_cuenta,
         _user_id(ctx),
         organo=body.organo,
@@ -148,6 +156,8 @@ async def post_cuenta(
         nota=body.nota,
         organization_id=organization_id,
     )
+    await _refrescar_novedades(ctx, organization_id)
+    return cuenta
 
 
 @router.get("/cuentas/resumen", summary="Qué pasa hoy en cada cuenta, en cuatro números")
@@ -197,6 +207,7 @@ async def delete_organo_seguido(
     )
     if not ok:
         raise HTTPException(status_code=404, detail="Ninguna cuenta sigue ese órgano.")
+    await _refrescar_novedades(ctx, organization_id)
 
 
 @router.get(
@@ -240,6 +251,7 @@ async def patch_cuenta(
     )
     if cuenta is None:
         raise HTTPException(status_code=404, detail=_NO_EXISTE)
+    await _refrescar_novedades(ctx, organization_id)
     return cuenta
 
 
@@ -267,6 +279,7 @@ async def post_organos_de_cuenta(
     )
     if cuenta is None:
         raise HTTPException(status_code=404, detail=_NO_EXISTE)
+    await _refrescar_novedades(ctx, organization_id)
     return cuenta
 
 
@@ -295,6 +308,7 @@ async def delete_organo_de_cuenta(
     )
     if cuenta is None:
         raise HTTPException(status_code=404, detail="Ese órgano no está en esa cuenta.")
+    await _refrescar_novedades(ctx, organization_id)
     return cuenta
 
 
@@ -312,6 +326,7 @@ async def delete_cuenta(
     ok = await run_db(dejar_de_seguir, _user_id(ctx), cuenta_id, organization_id=organization_id)
     if not ok:
         raise HTTPException(status_code=404, detail=_NO_EXISTE)
+    await _refrescar_novedades(ctx, organization_id)
 
 
 # ── Etiquetas (F1.6) ────────────────────────────────────────────────────────

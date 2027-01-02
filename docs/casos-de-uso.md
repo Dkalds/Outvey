@@ -416,7 +416,8 @@ consola se reorganiza, el caso se queda y su recorrido se actualiza.
   vigila, la compara con otra o, en un clic, con la suya, o abre su análisis completo, con
   el mismo periodo. Si es una que vigila, ve sus novedades y por qué le tocan.
 - Lo que elige se queda en la dirección de la página: la comparte, la recarga o vuelve
-  atrás y ve lo mismo. En UTEs sigue en la tecnología y el periodo que miraba.
+  atrás y ve lo mismo. En UTEs sigue en la tecnología y el periodo que eligió; si no
+  eligió periodo, UTEs mira todo el histórico.
 - En la tabla ve señalada la suya con su puesto, aunque no esté entre las primeras;
   si la organización no ha declarado su NIF, ve dónde se hace. Lo ve cualquiera del
   equipo, aunque no pueda leer los NIF.

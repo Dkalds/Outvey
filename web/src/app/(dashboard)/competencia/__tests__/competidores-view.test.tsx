@@ -181,6 +181,16 @@ describe("al entrar", () => {
     await titulo("Acme y Gamma Redes");
   });
 
+  it("si la empresa del enlace no está, dice que enseña la primera", async () => {
+    await abrir({}, "empresa=404");
+    await titulo("Acme Sistemas");
+    const aviso = "La empresa que mirabas no aparece con estos filtros. Esta es la primera.";
+    expect(resumen().getByText(aviso)).toBeInTheDocument();
+    fireEvent.click(tabla().getByRole("button", { name: "Beta Consulting" }));
+    await titulo("Beta Consulting");
+    expect(resumen().queryByText(aviso)).not.toBeInTheDocument();
+  });
+
   it("lo que se elige queda en la URL, y lo de siempre no se escribe", async () => {
     const onUrlUpdate = vi.fn();
     await abrir({}, "", undefined, { onUrlUpdate });
@@ -390,6 +400,13 @@ describe("tu empresa en la tabla", () => {
     await titulo("Beta Consulting");
     fireEvent.click(resumen().getByRole("button", { name: "Comparar con la mía" }));
     await titulo("Beta y Acme");
+  });
+
+  it("si la organización tiene varias, tampoco se ofrece en la segunda", async () => {
+    deLaCasa({ empresas_propias: [8, 9] });
+    await abrir({}, "empresa=9");
+    await titulo("Beta Consulting");
+    expect(resumen().queryByRole("button", { name: "Comparar con la mía" })).not.toBeInTheDocument();
   });
 
   it("sale con su puesto aunque vaya detrás de las primeras", async () => {

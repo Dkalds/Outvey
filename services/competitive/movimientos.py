@@ -60,7 +60,10 @@ class SenalCompetitiva(BaseModel):
     importe: float | None = None
     motivo: str | None = Field(
         default=None,
-        description="Por qué le toca a la organización, como en el correo. Null si no le toca.",
+        description=(
+            "Por qué le toca a la organización, como en el correo. Null si no le toca "
+            "o si no se pudo comprobar."
+        ),
     )
 
 

@@ -116,9 +116,15 @@ async def post_pursuit(
     )
     if created:
         # Ya está decidida: sale de la bandeja «De mis alertas» de todo el equipo.
-        await ainvalidate_organization_scoped("analytics", "scoring", pursuit.organization_id)
+        await _invalidar_por_fase(pursuit.organization_id)
         await _lanzar_ficha_si_falta(pursuit.licitacion_id, pursuit.organization_id, ctx)
     return pursuit
+
+
+async def _invalidar_por_fase(organization_id: int) -> None:
+    """El Radar, y las novedades de empresas vigiladas: dicen qué tienes abierto."""
+    await ainvalidate_organization_scoped("analytics", "scoring", organization_id)
+    await ainvalidate_organization_scoped("analytics", "get_watchlist_movimientos", organization_id)
 
 
 async def _lanzar_ficha_si_falta(licitacion_id: str, organization_id: int, ctx: Principal) -> None:
@@ -583,7 +589,7 @@ async def patch_pursuit(
     )
     if body.status is not None or body.outcome is not None:
         # El Radar enseña la fase de lo que ya tiene oportunidad, y el resultado la fija.
-        await ainvalidate_organization_scoped("analytics", "scoring", pursuit.organization_id)
+        await _invalidar_por_fase(pursuit.organization_id)
     return pursuit
 
 

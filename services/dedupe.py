@@ -1293,9 +1293,10 @@ def detect_contratos_en_varios_perfiles() -> DedupeResult:
     return result
 
 
-#: Lo que tarda como mucho TED en publicar una adjudicación de PSCP. Más allá, un contrato
-#: que se renueva cada año con la misma empresa y el mismo importe daría el del año anterior.
-_DIAS_DE_PSCP_A_TED = 365
+#: Lo que tarda como mucho TED en publicar una adjudicación de PSCP: casi siempre menos de
+#: 60 días. Un contrato que se renueva cada año con la misma empresa y el mismo importe daría
+#: el del año anterior, y más si TED llega antes que la adjudicación nueva de PSCP.
+_DIAS_DE_PSCP_A_TED = 180
 
 
 def detect_avisos_ted_de_pscp() -> DedupeResult:
@@ -1306,9 +1307,9 @@ def detect_avisos_ted_de_pscp() -> DedupeResult:
     le contaba dos veces a su adjudicataria.
 
     Exige las mismas empresas con los mismos importes al céntimo, la misma división CPV y
-    que TED lo publique en el año que sigue a la adjudicación, **sin ninguna otra pareja
-    posible** por ninguno de los dos lados. Medido el 2027-01-02: coincide con las 47
-    parejas que ya estaban confirmadas por otra vía y junta otras 63, 94 M€.
+    que TED lo publique en los 180 días que siguen a la adjudicación, **sin ninguna otra
+    pareja posible** por ninguno de los dos lados. Medido el 2027-01-02: coincide con las 44
+    parejas que ya estaban confirmadas por otra vía y junta otras 62, 93 M€.
 
     Solo PSCP: en PLACSP la misma regla da falsos, porque cada prórroga sale como un
     contrato nuevo con la empresa y el importe del original.

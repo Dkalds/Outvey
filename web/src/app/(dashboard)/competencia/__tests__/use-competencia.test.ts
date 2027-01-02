@@ -36,6 +36,12 @@ describe("enfoque", () => {
     expect(enfoque("SAP", [], [], catalogo).tecnologias).toEqual(["SAP"]);
   });
 
+  it("si el catálogo no llega, el enlace sigue mirando su tecnología y deja salir de ella", () => {
+    const enlace = enfoque("SAP", [], []);
+    expect(nombres(enlace)).toEqual(["Todo el mercado", "SAP"]);
+    expect(enlace.tecnologias).toEqual(["SAP"]);
+  });
+
   it("lo elegido que ya no se ofrece deja de contar", () => {
     expect(enfoque("*", ["ORACLE", "SAP"], ["SAP"])).toMatchObject({
       elegido: "propio",

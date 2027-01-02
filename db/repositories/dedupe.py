@@ -593,7 +593,8 @@ def ted_adjudicadas_igual_en_pscp() -> list[GemelaDePscp]:
 
     Casa por ``empresa_id`` y no por NIF: TED a veces trae solo el nombre. Si a un
     adjudicatario le falta la empresa o el importe, la fila no entra. Cuando la de PSCP ya
-    está escondida, la canónica es la suya. Si el par es el mismo contrato lo decide
+    está escondida, la canónica es la suya, si trae adjudicación: sin ella, esconder también
+    la de TED dejaría el contrato sin contar. Si el par es el mismo contrato lo decide
     ``services.dedupe.detect_avisos_ted_de_pscp``.
 
     Coste: agrega las adjudicaciones de las dos fuentes, unos 5 s en producción
@@ -625,6 +626,7 @@ def ted_adjudicadas_igual_en_pscp() -> list[GemelaDePscp]:
         JOIN licitaciones c ON c.id_externo = COALESCE(m.canonical_id, p.licitacion_id)
         WHERE t.fuente = 'ted' AND c.fuente <> 'ted' AND {_publicable_sql("c")}
           AND {exclude_duplicados_presentacion_sql("c.id_externo")}
+          AND EXISTS (SELECT 1 FROM adjudicaciones a WHERE a.licitacion_id = c.id_externo)
         ORDER BY t.licitacion_id, c.id_externo, p.adjudicada DESC
     """
     with connect_read() as c:

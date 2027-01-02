@@ -79,6 +79,16 @@ def test_integration_el_aviso_ted_queda_detras_del_contrato_catalan(db: Any) -> 
 
 def test_integration_si_el_catalan_ya_esta_escondido_va_a_su_canonica(db: Any) -> None:
     _adjudicada(_PSCP, "2026-03-24", "2026-05-07")
+    _adjudicada(_AGREGADA, "2026-03-24", "2026-05-07")
+    marcar(_PSCP, _AGREGADA)
+    _ted()
+    assert detect_avisos_ted_de_pscp().confirmados == 1
+    assert marcas()[_TED][0] == _AGREGADA
+
+
+def test_integration_no_se_esconde_tras_una_canonica_que_aun_no_adjudica(db: Any) -> None:
+    """Con el catalán y el de TED escondidos, el contrato no lo contaría nadie."""
+    _adjudicada(_PSCP, "2026-03-24", "2026-05-07")
     sembrar(
         {
             "id_externo": _AGREGADA,
@@ -90,8 +100,7 @@ def test_integration_si_el_catalan_ya_esta_escondido_va_a_su_canonica(db: Any) -
     )
     marcar(_PSCP, _AGREGADA)
     _ted()
-    assert detect_avisos_ted_de_pscp().confirmados == 1
-    assert marcas()[_TED][0] == _AGREGADA
+    assert detect_avisos_ted_de_pscp().confirmados == 0
 
 
 @pytest.mark.parametrize(
@@ -103,9 +112,9 @@ def test_integration_si_el_catalan_ya_esta_escondido_va_a_su_canonica(db: Any) -
         ("2026-06-05", [(None, 11217168)], {}),
         ("2026-06-05", [], {"cpv": "48000000"}),
         ("2026-05-06", [], {}),
-        ("2027-05-08", [], {}),
+        ("2026-11-04", [], {}),
     ],
-    ids=["importe", "empresa", "otro lote", "sin empresa", "cpv", "antes", "un año después"],
+    ids=["importe", "empresa", "otro lote", "sin empresa", "cpv", "antes", "a los 181 días"],
 )
 def test_integration_si_la_adjudicacion_no_es_la_misma_son_dos_contratos(
     db: Any, publicada: str, ganadoras: list[Any], campos: dict[str, Any]
@@ -115,11 +124,26 @@ def test_integration_si_la_adjudicacion_no_es_la_misma_son_dos_contratos(
     assert detect_avisos_ted_de_pscp().confirmados == 0
 
 
-def test_integration_con_dos_parejas_posibles_no_se_elige(db: Any) -> None:
+def test_integration_el_ultimo_dia_de_la_ventana_entra(db: Any) -> None:
+    _adjudicada(_PSCP, "2026-03-24", "2026-05-07")
+    _ted(_TED, "2026-11-03")
+    assert detect_avisos_ted_de_pscp().confirmados == 1
+
+
+def test_integration_si_ted_llega_antes_no_se_queda_con_el_del_ano_anterior(db: Any) -> None:
     hcis = ("Dedalus", 165289.26)
-    _adjudicada("pscp:a:27SER0809", "2026-07-17", "2026-08-24", hcis)
     _adjudicada("pscp:b:26SER0809", "2025-10-01", "2025-11-12", hcis)
     _ted("ted:670471-2026", "2026-09-29", hcis)
+    assert detect_avisos_ted_de_pscp().confirmados == 0
+    _adjudicada("pscp:a:27SER0809", "2026-07-17", "2026-08-24", hcis)
+    assert detect_avisos_ted_de_pscp().confirmados == 1
+    assert marcas()["ted:670471-2026"][0] == "pscp:a:27SER0809"
+
+
+def test_integration_con_dos_parejas_posibles_no_se_elige(db: Any) -> None:
+    _adjudicada(_PSCP, "2026-03-24", "2026-05-07")
+    _adjudicada("pscp:b:CTTI-2026-54", "2026-03-24", "2026-05-07")
+    _ted()
     assert detect_avisos_ted_de_pscp().confirmados == 0
 
 

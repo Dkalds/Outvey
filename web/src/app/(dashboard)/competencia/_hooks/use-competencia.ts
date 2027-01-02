@@ -5,7 +5,7 @@
  * tecnología y el periodo (`useEnfoque`), la empresa del resumen y con quién se compara.
  *
  * Todo va en la URL, para compartir lo que se ve y para encontrarlo puesto al recargar o
- * al volver del análisis. Lo que se ve sin elegir nada no se escribe.
+ * al volver atrás. Lo que se ve sin elegir nada no se escribe.
  */
 
 import { useCallback, useMemo, useState } from "react";
@@ -81,7 +81,8 @@ export function useCompetencia() {
   const tecnologia = tecnologias.length === 1 ? nombreCortoTecnologia(tecnologias[0]) : null;
   const dice = data ? respuestas(data, empresas, metrica, { tecnologia, ...tramo }) : null;
 
-  const elegida = empresas.find((e) => esLaDeLaUrl(e, pulsada)) ?? empresas[0];
+  const pedida = empresas.find((e) => esLaDeLaUrl(e, pulsada));
+  const elegida = pedida ?? empresas[0];
   const rival = empresas.find((e) => esLaDeLaUrl(e, comparada) && e !== elegida);
   // La tuya, para ponerla enfrente sin buscarla; la primera si la organización tiene varias.
   const tuya = tuyas ? empresas.find((e) => esUnaDe(e, tuyas)) : undefined;
@@ -121,7 +122,8 @@ export function useCompetencia() {
     clave: mirando.conFechas ? null : clave,
     /** Se elige aquí, salvo que lo fije el ámbito o se mire el mercado entero. */
     eligePeriodo: acotado && !mirando.conFechas,
-    setClave: (valor: ClaveTramo) => void mirando.setPeriodo(valor === TRAMO_INICIAL ? null : valor),
+    // También los doce meses: sin periodo en la URL, UTEs mira todo el histórico.
+    setClave: (valor: ClaveTramo) => void mirando.setPeriodo(valor),
     /** Para pedir o exportar lo mismo que se ve. */
     propios,
     /** La tecnología que se mira, si no es la del ámbito. */
@@ -137,6 +139,8 @@ export function useCompetencia() {
     dice,
 
     elegida,
+    /** La empresa de la URL no está entre las que llegan: el resumen es de otra. */
+    noEsLaPedida: pulsada !== null && !pedida,
     rival,
     eligiendo,
     setEligiendo,
@@ -144,8 +148,8 @@ export function useCompetencia() {
     /** La de la comparación pasa a ser la del resumen. */
     verRival: () => rival && pulsar(rival.nombre),
     dejarDeComparar: () => void setComparada(null),
-    /** Pone la tuya enfrente; `null` si no está entre ellas o ya es la elegida. */
-    compararConLaMia: tuya && tuya !== elegida ? () => enfrentar(tuya.nombre) : null,
+    /** Pone la tuya enfrente; `null` si no está entre ellas o la elegida también es tuya. */
+    compararConLaMia: tuyas && tuya && !esUnaDe(elegida, tuyas) ? () => enfrentar(tuya.nombre) : null,
 
     vigiladas,
     movimientos,

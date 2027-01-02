@@ -87,6 +87,11 @@ function Resumen({ competencia, empresa }: { competencia: Competencia; empresa: 
 
   return (
     <>
+      {competencia.noEsLaPedida ? (
+        <p className="text-tf-body text-muted-foreground mb-3 text-pretty">
+          La empresa que mirabas no aparece con estos filtros. Esta es la primera.
+        </p>
+      ) : null}
       <Pista contenido={empresa.nombre}>
         <h3
           id={ID_RESUMEN}

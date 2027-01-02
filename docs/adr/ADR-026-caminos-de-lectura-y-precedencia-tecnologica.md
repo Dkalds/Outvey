@@ -787,14 +787,16 @@ PSCP no publica el valor estimado y TED numera a menudo el expediente de otra fo
 la referencia no los junta: el mainframe del CTTI (11,2 M€) contaba dos veces.
 
 - `detect_avisos_ted_de_pscp` los casa por la adjudicación: las mismas empresas del maestro
-  con los mismos importes al céntimo, la misma división CPV, y TED publicado en los 365 días
+  con los mismos importes al céntimo, la misma división CPV, y TED publicado en los 180 días
   que siguen a la adjudicación. Solo si ninguno de los dos tiene otra pareja posible. La
-  canónica es la de PSCP, o la suya si ya estaba escondida.
+  canónica es la de PSCP, o la suya si ya estaba escondida y trae adjudicación.
 - Una pareja ya decidida no se reescribe. Corre tras cada ingesta de TED o de PSCP
   (`dedupe_ted_pscp`).
-- **Medido el 2027-01-02 en producción:** propone las 47 parejas ya confirmadas por otra vía,
-  sin ninguna discrepancia, y junta 63 más, 94 M€.
+- **Medido el 2027-01-02 en producción:** propone 44 parejas ya confirmadas por otra vía,
+  sin ninguna discrepancia, y junta 62 más, 93 M€. Nueve de cada diez tardan menos de 60 días.
 - **Solo PSCP.** En PLACSP cada prórroga es un contrato nuevo con la empresa y el importe del
   original, y la misma regla los confundiría.
-- Quedan fuera unas ocho parejas con más de un año de diferencia (3,3 M€): a esa distancia no
-  se distinguen de un contrato que se renueva cada año.
+- Quedan fuera unas doce parejas con más de 180 días de diferencia (4,4 M€): a esa distancia
+  no se distinguen de un contrato que se renueva cada año, sobre todo si el aviso de TED llega
+  antes que la adjudicación nueva de PSCP. TED solo da el importe con un único adjudicatario,
+  así que los avisos con varios tampoco entran.
